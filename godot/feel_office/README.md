@@ -15,7 +15,7 @@ solid, simulate what's alive in the air.
 | `feel_office.gd` | Translator: scan subtree, attach effects, live retune, save/load recipes |
 | `feel_effects.gd` | GPUParticles3D builders: haze / drip / motes / spore, soft radial sprites |
 | `recipes/feel_recipes.json` | One recipe per feel (13): glorpy, slippery, sticky, sinewy, crunchy, barky, glossy, soft, glow, hard, pokey, stinky, drippy |
-| `pulse.gdshader` | Vein pulse by branch depth: `pulse_phase` baked into vertex COLOR alpha, surge travels trunk → twig |
+| `pulse.gdshader` | Vein pulse by branch depth: `pulse_phase` packed in UV.x, vein glow in UV.y (stored 1-glow, Godot flips glTF V), COLOR.rgb keeps baked bark; surge trunk → twig |
 | `feel_dev_panel.gd` | Developer panel: plain-word sliders (How many / How fast / How big / Glow), live, Save JSON. F9 toggles |
 | `demo/` | Sandbox scene: one tagged primitive per feel + headless test + proof screenshot |
 
@@ -57,9 +57,13 @@ Proof screenshot: `demo/feel-office-demo.png` (stinky haze soft, panel live).
   enable Custom Properties on glTF export). Reader checks metadata,
   `extras`/`gltf_extras` dicts, and name tags; a real tagged GLB import
   still needs one end-to-end proof in the game project.
-- Pulse shader expects the bake pass to put `pulse_phase` in COLOR alpha;
-  that bake mapping is not built yet.
-- One effect per tagged node, at node origin — no surface-area scaling,
+- Pulse shader expects the export pass to pack `pulse_phase` in UV.x and
+  vein glow in UV.y (COLOR.rgb = baked surface colour). Packing UV
+  replaces the mesh's texture UVs — a piece that needs both a texture
+  and the pulse wants the pulse in UV2 and a shader variant.
+- One effect per tagged node, spawning across the mesh AABB (box, not
+  true surface sampling — a ring's hole can still catch spawns); no
+  surface-area scaling,
   no wind/player reaction yet.
 - Gloss recipe value is carried but not yet applied to imported materials.
 - Demo labels are small; proof is primitives, not a real model.

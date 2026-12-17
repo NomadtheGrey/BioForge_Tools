@@ -56,11 +56,16 @@ func apply_to(root: Node) -> int:
 		if not recipes.has(feel):
 			continue # unknown feel: undefined is OK, untagged is not
 		var recipe: Dictionary = recipes[feel]
-		var particles := FeelEffects.build(str(recipe.get("effect", "none")), recipe)
+		var bounds := AABB()
+		if entry.node is MeshInstance3D:
+			bounds = entry.node.get_aabb() # local; spawn across the piece
+		var particles := FeelEffects.build(str(recipe.get("effect", "none")),
+			recipe, bounds)
 		if particles != null:
 			particles.name = "FeelEffect_" + feel
 			entry.node.add_child(particles)
-		_wired.append({"node": entry.node, "feel": feel, "particles": particles})
+		_wired.append({"node": entry.node, "feel": feel,
+			"particles": particles, "bounds": bounds})
 		count += 1
 	return count
 
@@ -81,7 +86,7 @@ func set_feel_value(feel: String, key: String, value: Variant) -> void:
 		if is_instance_valid(w.particles):
 			w.particles.queue_free()
 		var p := FeelEffects.build(str(recipes[feel].get("effect", "none")),
-			recipes[feel])
+			recipes[feel], w.get("bounds", AABB()))
 		if p != null:
 			p.name = "FeelEffect_" + feel
 			w.node.add_child(p)

@@ -8,16 +8,21 @@
 class_name FeelEffects
 extends RefCounted
 
-static func build(effect: String, recipe: Dictionary) -> GPUParticles3D:
+# bounds = tagged mesh's local AABB (empty = spawn at node origin).
+# Spawning across the mesh bounds instead of the origin is what stops
+# glorpy drips forming a dotted grid at a portal's centre: membrane
+# and rim origins both sit mid-door, their bounds cover the piece.
+static func build(effect: String, recipe: Dictionary,
+		bounds := AABB()) -> GPUParticles3D:
 	match effect:
-		"haze": return _particles(recipe, Vector3(0, 0.25, 0), 0.35, true)
-		"drip": return _particles(recipe, Vector3(0, -1, 0), 0.05, false)
-		"motes": return _particles(recipe, Vector3(0, 0.35, 0), 0.6, true)
-		"spore": return _particles(recipe, Vector3(0, 0.18, 0), 0.8, true)
+		"haze": return _particles(recipe, Vector3(0, 0.25, 0), 0.35, true, bounds)
+		"drip": return _particles(recipe, Vector3(0, -1, 0), 0.05, false, bounds)
+		"motes": return _particles(recipe, Vector3(0, 0.35, 0), 0.6, true, bounds)
+		"spore": return _particles(recipe, Vector3(0, 0.18, 0), 0.8, true, bounds)
 	return null # "none" feels (barky, hard, pokey...) get material only
 
 static func _particles(recipe: Dictionary, dir: Vector3, spread: float,
-		soft: bool) -> GPUParticles3D:
+		soft: bool, bounds := AABB()) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = maxi(1, int(recipe.get("amount", 16)))
 	p.lifetime = float(recipe.get("lifetime", 2.5))
@@ -31,6 +36,12 @@ static func _particles(recipe: Dictionary, dir: Vector3, spread: float,
 	mat.gravity = Vector3(0, -2.2, 0) if dir.y < 0.0 else Vector3(0, 0.05, 0)
 	mat.scale_min = 0.7
 	mat.scale_max = 1.4
+	if bounds.size.length() > 0.0:
+		# Spawn across the piece, slightly inside its bounds so drips
+		# start on the surface volume, not in empty air beside it.
+		mat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		mat.emission_box_extents = bounds.size * 0.42
+		p.position = bounds.get_center()
 	var c: Array = recipe.get("color", [1, 1, 1, 1])
 	mat.color = Color(c[0], c[1], c[2], c[3])
 	p.process_material = mat
