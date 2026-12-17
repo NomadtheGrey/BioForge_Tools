@@ -19,7 +19,7 @@ Spoon-feeding is just good interface design with honesty.
 | `addons/weird-gauntlet/` | A vascular gauntlet on a hand: vein bundle squished at the wrist, branching to the fingers, leaf scales, bone wrist ribs. Hand toggle included. |
 | `addons/weird-overgrowth/` | Vines, thorns, alien leaves and moss grown over any model you select. Your model is never modified. |
 | `addons/weird-forge/` | A mossy-branch forge with a split carapace chamber where items gestate. Glossy shell, matte plants. |
-| `addons/weird-homestead/` | 1 m root floor, chitin-glass wall and briar fence tiles that snap and tile, with a 1.7 m human scale reference. |
+| `addons/weird-homestead/` | 2.5 m root floor slab, chitin-glass wall, Iris Door (wall included) and briar fence tiles that snap and tile, with a 1.7 m human scale reference. |
 | `addons/genre-reroll/` | Pretty / Horror / Grotesque theming bolt-on. Reroll a seed, lock a feel, step back/forward. Works on any tagged piece. |
 
 ## Install
@@ -53,7 +53,7 @@ Every generated object tags itself at build time — see `TAGGING.md`,
 with the canonical feel vocabulary in `FEELS.md` and the canonical
 building dimensions in `DIMENSIONS.md`.
 Components carry a *feel*: glorpy, slippery, sticky, sinewy/chewy, crunchy,
-barky, glossy-hard, soft, glow, hard, pokey. Materials, genre theming and
+barky, glossy-hard, soft, glow, hard, pokey, stinky, drippy. Materials, genre theming and
 future effects all read the same tags. Models that know what they are.
 
 ## Status

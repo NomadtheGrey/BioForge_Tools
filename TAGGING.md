@@ -26,7 +26,7 @@ and which consumers know which words — lives in `FEELS.md`. Summary:
 Design language first, anatomy second:
 
 - **glorpy / liquid** — blobby-wet: resin sacs, membrane beds, growth blobs
-- **slippery** — sleek-wet: iris petals, snail body, wet membrane
+- **slippery** — sleek-wet: snail body, wet membrane (iris petals tag **soft** today)
 - **sticky** — resin sap, nectar, slow gloss
 - **sinewy / chewy** — tough-wet fibre: vines, tendons, skin
 - **crunchy** — dry shell, chitin plates, brittle leaf
@@ -36,6 +36,8 @@ Design language first, anatomy second:
 - **glow** — veins, seams, lifeblood light
 - **hard** — bone, pegs, mounts
 - **pokey / ouchy** — thorns, spikes, teeth; sharp silhouette
+- **stinky** — smell made visible: rot sacs, spore vents, carrion blooms
+- **drippy** — slow liquid leaving: sap drips, membrane weep, nectar
 
 Genre Reroll themes by feel, so a piece can mix feels freely:
 glossy chamber, barky branches, soft moss, glow seam — each lockable.

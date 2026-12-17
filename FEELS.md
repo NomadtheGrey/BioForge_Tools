@@ -15,7 +15,7 @@ Tag values are lowercase, one word, no hyphen: `glorpy`, not
 | Tag value | Plain words | Typical components | In code today |
 |---|---|---|---|
 | `glorpy` | blobby-wet, translucent, slow glow | resin sacs, membrane beds, growth blobs | everywhere |
-| `slippery` | sleek-wet, smooth slide | iris petals, snail body, wet membrane | feel_office + docs |
+| `slippery` | sleek-wet, smooth slide | snail body, wet membrane, resin sac skin | feel_office + docs |
 | `sticky` | resin sap, nectar, slow gloss, strings | sap seams, honey traps, resin drips | feel_office + docs |
 | `sinewy` | tough-wet fibre, matte, warm | vines, tendons, skin | everywhere |
 | `crunchy` | dry shell, brittle snap | chitin plates, thorn husks, brittle leaf | feel_office + docs |
@@ -33,6 +33,9 @@ Tag values are lowercase, one word, no hyphen: `glorpy`, not
 - **Everywhere** = materials library, Genre Reroll, samples, and
   feel_office all know the word. These seven — glorpy, sinewy, barky,
   glossy, soft, glow, hard — are Genre Reroll's theming set.
+- Iris petals read slippery but **tag `soft`** today (petal is a
+  `soft` typical component); `slippery` typicals are membrane/resin
+  surfaces until the materials/genre lane retags deliberately.
 - **feel_office + docs** = the Godot feel_office recipes and the docs
   know the word, but the Blender side does not tag it yet: the
   materials library has no alias or component mapping for slippery,

@@ -11,17 +11,22 @@ increments both ways.
 
 Units are metres. Blender is Z-up (datum z=0); Godot is Y-up (datum
 y=0). The datum is the **top surface of the floor slab** — the surface
-you stand on. Wall bottoms sit on the datum. The iris sill is flush
-with the datum: step over, no climb, no threshold lip.
+you stand on. Wall bottoms sit on the datum. The iris tube bottom
+sits 0.04 m above the datum and is stepped over; the walkable
+aperture bottom is higher — see the build-unit audit state below.
+"Sill flush" in older docs meant no pedestal climb, not a floor-level
+opening.
 
 ## The table
 
 | Piece | Footprint / size | Height / thickness | Datum / origin | Provenance |
 |---|---|---|---|---|
 | Chitin-glass wall panel | 2.5 × 2.5 m | story height exactly 2.5 m | bottom on datum (z=0) | Adam pin; Homestead v1.3 |
-| Iris wall socket panel | 2.5 × 2.5 m | story height exactly 2.5 m | bottom on datum, sill flush | Adam pin; Homestead v1.3 |
+| Iris Door panel (wall included) | 2.5 × 2.5 m | story height exactly 2.5 m | bottom on datum | Adam pin; Homestead v1.4 |
+| Iris hole (CSG cut) | outer ellipse minus overlap slider (0–4 cm, default 1.5) | hole radii 1.135 × 1.215 m at default | centre 1.27 m above datum | Adam CSG ruling; Homestead v1.4 |
+| Flat roof tile (Outer) | 2.5 × 2.5 m plan | same 0.1 m band as the slab | story top; Inner membrane ceiling underside | Adam pin 2026-12-17; not built yet |
 | Root floor slab | 2.5 × 2.5 m | 0.1 m thick | top surface = datum (z=0 / Godot y=0), bottom −0.1 | Adam pin; Homestead v1.3 |
-| House iris ring (outer) | 2.30 m wide × 2.46 m tall ellipse | opening ~1.86 m tall | centre 1.27 m above datum, sill flush | Iris v1.12 house preset (tube 0.15, oval 1.08) |
+| House iris ring (outer) | 2.30 m wide × 2.46 m tall ellipse | aperture (inner ring) 1.70 m wide, bottom 0.34 m, top 2.20 m | centre 1.27 m above datum, tube bottom 0.04 m | Iris v1.12 house preset (tube 0.15, oval 1.08) |
 | Briar fence | 1 m wide | height slider, default 2.5 m | bottom on datum | Pre-pin piece, kept; see divergences |
 | Caulk trim allowance | inside the footprint in plan | protrudes ~2–4 cm per face in depth | along every junction | Adam ruling; Homestead v1.3 |
 
@@ -42,18 +47,50 @@ So seams are forgiven by design, not by precision:
   in depth, where it can swallow misalignment.
 - Trim amount/size sliders are shared by floor, wall, and socket so
   the caulk matches across a junction.
-- The socket doorway bottom stays clear of trim; the sill stays flush.
+- The socket doorway bottom stays clear of trim.
+- Caulk is for **outer junctions only**. The iris-to-wall join needs
+  none: it is a CSG cut the iris pops into (below).
 
-## The socket is parametric
+## The socket is a CSG cut, and the door is one build unit
 
-The iris wall socket's filler wedges run from the iris ring out to the
-square panel edge, with a collar overlapping the iris tube on both
-faces — no gap between door and wall. The filler must be derived from
-the iris outer ellipse, never hardcoded to one size: iris tube/oval/
-centre sliders change the ring, and a hardcoded socket would silently
-stop fitting. Passage stays open (no filler geometry inside the
-opening), and collision must never block the membrane slit — the
-walkable opening is the slit at full open, ~1.86 m tall.
+Adam, 2026-12-17: the v1.3 filler wedges showed black/pink seam
+bits, so the socket is now a **boolean elliptical cut** — the house
+iris shape (outer ellipse 2.30 × 2.46 m, centre 1.27 m) CSG-cut out
+of one solid 2.5 × 2.5 m wall panel. No wedges, no collar, no caulk
+at the join; the iris pops into the wall. The cut hole is smaller
+than the iris tube's outside by the **Iris overlap into wall**
+slider (0–4 cm, default 1.5), so the tube overlaps the cut edge all
+round and there is no gap. The cut must stay derived from the iris
+outer ellipse, never hardcoded to one size: iris tube/oval/centre
+sliders change the ring, and a hardcoded hole would silently stop
+fitting. Passage stays open.
+
+Adam, same day: **Iris Door (wall included)** — the socketed wall
+and the house iris portal are ONE build unit. When the player
+builds the iris, its socketed wall panel comes with it; nobody
+builds a holed wall on its own, and the socket is addon-internal,
+not a generic wall piece. As documented in the homestead README
+(v1.4): one placement, one recipe/cost, dissolve removes the whole
+unit, collision is panel-minus-slit (passage walkable,
+petals/membrane non-blocking when open), one animated tagged GLB
+(door_open + bf_feel extras), genre themes wall+iris together,
+orientation = panel facing (petals both faces, so no wrong-side
+door), stacking = one 2.5 m story panel in a wall run, never a
+free-standing hole.
+
+Audit state (2026-12-17, carried from the homestead README — owed,
+not resolved):
+
+- **Tangent top**: iris outer top is tangent to the panel top
+  (centre 1.27 + outer radius 1.23 = 2.50), so the CSG hole (top
+  2.485 at default overlap) leaves a 15 mm radial sliver at top
+  centre — verify in geometry; centre-drop vs caulk-knot fix is
+  Adam's call, not yet chosen.
+- **Aperture**: inner ring 1.70 m wide, bottom 0.34 m, top 2.20 m.
+  The sill is NOT flush at floor datum; the tube bottom (0.04 m)
+  is stepped over. Membrane slit width is unpinned.
+- **Collision is owed**: panel-minus-slit collision has not landed
+  in game; the proof is not game-ready until it does.
 
 ## Stories and the slab band
 
@@ -65,28 +102,46 @@ territory, not a modelling error. The same slab piece is floor above
 and ceiling below: roots/moss on the top face, smoother underside as
 the ceiling face. It is never flipped.
 
+## Inner and Outer: slab, roof, stairs
+
+Adam's taxonomy, 2026-12-17: **Inner** pieces face the room,
+**Outer** pieces face the weather. The floor/ceiling slab is Inner
+on both faces. The roof is a separate Outer piece — and for now it
+is **flat**: Adam ruled the player wants a flat ceiling more than a
+pitched roof; an A-frame is for another day, if ever, and is not
+wanted yet. The flat roof tile matches the floor and wall
+dimensions: 2.5 × 2.5 m in plan, occupying the same 0.1 m band a
+slab would at the story top, Outer crowned face up (slight crown so
+weather sheds, no standard shingles), Inner membrane underside as
+the ceiling, caulk eaves overhanging the seams. One piece, two
+faces, no extra story height, no new increment. Pinned, not built
+yet.
+
+There is **no stair piece**. Getting between stories is the vine
+ladder and the bounce-shroom (web-game traversal, both Adam's
+methods). A stair rising 2.5 m inside one 2.5 m footprint would be
+ship's-ladder steep (~45°); if a stair ever lands it probably
+wants two tiles of run or an L-shape, and it lands on this table
+when it arrives.
+
 ## Known divergences and open questions
 
-Audited against origin main `a9e15b3` (2026-12-17). Listed, not
+Audited against origin main `be1cae1` (2026-12-17). Listed, not
 silently fixed — code changes belong to their owning lanes.
 
 - **Briar fence is 1 m wide**, off-increment by design (a fence run,
   not a room wall), but its height slider now defaults to 2.5 m via
   the shared height control. Five fence widths = two wall panels.
   Whether fence should gain a 2.5 m run option is open.
-- **Stale 1 m floor wording**: the homestead README's piece list still
-  calls the root floor a "1×1 m bark slab" and the root README calls
-  homestead "1 m root floor... tiles". The slab is 2.5 × 2.5 m since
-  v1.3; those lines predate the pin.
-- **Whole-metre origin snap**: homestead's build origin snaps to whole
-  metres (toggleable). On a 2.5 m increment, whole-metre snapping can
-  park a panel half a metre off the room grid; snap should probably
-  follow the 2.5 m increment (or 1.25 m half-increment).
 - **Corner posts** are a wall/socket toggle (default on, size slider),
   not a separate corner piece. Two panels meeting at 90° each bring a
   post; the caulk corner knot is expected to hide the doubling.
-- **No roof tile or stair piece yet**; both must land on this table
-  (2.5 m footprint, datum rules) when they arrive.
+- **Flat roof tile pinned, not built** (above); **no stair piece**
+  (ladder/shroom traversal). Both land on this table when built.
+- **Tangent top, aperture, collision** are owed as listed in the
+  build-unit audit state above: centre-drop vs caulk-knot is Adam's
+  call, membrane slit width is unpinned, panel-minus-slit collision
+  has not landed in game.
 - **Pedestal iris is a different scale**: the Departure-portal variant
   (ring 2.24 m across, centre 1.2 m, trunk pedestal) is a monument,
   not a house door, and does not socket into a 2.5 m panel. Only the
