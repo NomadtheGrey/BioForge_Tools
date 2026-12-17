@@ -56,6 +56,12 @@
 # face's petals unfurl out around the ring on their OWN side
 # (a deeper swing rolled front petals behind the plane and let
 # the back set invade the front view). Stagger unchanged.
+# v1.12: dimension ruling (Adam, 2026-12-17): walls are 2.5x2.5 m
+# standard panels, iris socketed into ONE panel. People 1.7-1.8 m,
+# doors ~2 m, so the house torus is thicker and taller: tube 0.15,
+# oval 1.08, outer 2.30 wide x 2.46 tall, centre 1.27 m, inner
+# opening ~1.86 m tall. Homestead socket filler matches this
+# ellipse (IRIS_OUTER_RX/RZ there) -- keep the two in step.
 # v1.8: HOUSE variant (Adam, 2026-12-17). The pedestal trunk is for
 # the wilderness/Departure portal; a house door needs a flat
 # threshold you step over, not climb. House = web-version scale:
@@ -132,7 +138,7 @@
 bl_info = {
     "name": "BioForge Weird Iris Portal",
     "author": "Adam Bailey / Marlowe",
-    "version": (1, 11, 0),
+    "version": (1, 12, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Iris; Add > Mesh",
     "description": "Parametric iris portal grown as one fused organic unit, with sliders",
@@ -1468,9 +1474,10 @@ def ring_rx(p):
 
 def ring_center(p):
     if is_house(p):
-        # Web iris: centre 1.2 m, frame 2.24 m across (r 1.0 + tube
-        # 0.12), bottom ~0.08 m over a flat threshold sill.
-        return Vector((0, 0, 1.2)), 1.0
+        # House iris in a 2.5 m wall panel: centre 1.27 m, oval
+        # rz 1.08 + tube 0.15 = outer 2.46 m tall, bottom ~0.04 m
+        # over a flat threshold sill.
+        return Vector((0, 0, 1.27)), 1.08
     rz = p.ring_radius * p.ring_oval
     return Vector((0, 0, p.Y_cut + rz - p.tube * 0.95)), rz
 
@@ -2257,13 +2264,14 @@ def grow_organic(p):
     disp = disp * (tt * tt * (3 - 2 * tt))
     new_pts = pts + normals * disp[:, None]
     if is_house(p):
-        # Pin grown frame to web scale exactly: 2.24 m across,
-        # 2.32 m tall, sill bottom on z=0 (centre then ~1.2 m).
+        # Pin grown frame exactly: 2.30 m across, 2.46 m tall,
+        # sill bottom on z=0 (centre then ~1.27 m) -- fits one
+        # 2.5x2.5 m wall panel with filler all around.
         lo = new_pts.min(axis=0); hi = new_pts.max(axis=0)
         new_pts[:, 0] = (new_pts[:, 0] - (hi[0] + lo[0]) / 2) * \
-            2.24 / max(hi[0] - lo[0], 1e-6)
+            2.30 / max(hi[0] - lo[0], 1e-6)
         new_pts[:, 2] = (new_pts[:, 2] - lo[2]) * \
-            2.32 / max(hi[2] - lo[2], 1e-6)
+            2.46 / max(hi[2] - lo[2], 1e-6)
     me.vertices.foreach_set("co", new_pts.reshape(-1).astype(np.float32))
     # colour: bark gradient, dark rim -> green core in the channel
     tcol = 0.5 + 0.5 * ridge
@@ -2512,7 +2520,7 @@ class WEIRDIRIS_OT_house(bpy.types.Operator):
         p = context.scene.weird_iris
         # set fields without triggering rebuild per field: variant
         # last, its update rebuilds once with everything in place.
-        p.tube = 0.12; p.ring_radius = 1.0; p.ring_oval = 1.0
+        p.tube = 0.15; p.ring_radius = 1.0; p.ring_oval = 1.08
         p.portal_width = 1.0; p.petal_length = 1.08
         p.petal_width = 0.30; p.petal_curl = 270.0  # 3/4 furled
         p.petal_phase_end = 0.75; p.membrane_phase_start = 0.35  # overlap

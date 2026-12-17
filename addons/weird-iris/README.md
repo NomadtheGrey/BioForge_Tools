@@ -1,4 +1,13 @@
-# BioForge Weird Iris Portal — Blender add-on (v1.11.0)
+# BioForge Weird Iris Portal — Blender add-on (v1.12.0)
+
+## v1.12: dimension ruling — thicker/taller torus (2026-12-17)
+
+Adam: walls 2.5x2.5 m standard panels, iris socketed into one
+panel; people 1.7-1.8 m, doors ~2 m. House preset now tube 0.15,
+oval 1.08, centre 1.27 m: outer ellipse 2.30 wide x 2.46 tall,
+inner opening ~1.86 m tall, sill bottom on z=0. Homestead's Iris
+Wall Socket filler matches this ellipse — keep the two in step.
+Test: `test_v111.py` (updated) house dims assert.
 
 ## v1.11: overlapping door timers (2026-12-17)
 

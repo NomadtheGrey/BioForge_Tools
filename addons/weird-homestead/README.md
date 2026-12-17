@@ -1,11 +1,29 @@
-# BioForge Weird Homestead — Blender addon v1.2.0
+# BioForge Weird Homestead — Blender addon v1.3.0
 
-1 m grown building tiles, sibling to Weird Iris / Gauntlet / Overgrowth /
+Grown building tiles on Adam's 2026-12-17 dimension ruling,
+sibling to Weird Iris /
 Forge. Install `bioforge-weird-homestead-addon.zip` via
 Edit → Preferences → Add-ons → Install, enable **BioForge Weird
 Homestead**, then use the **Weird Homestead** tab in the 3D Viewport
 sidebar (N). Source: `make_weird_homestead.py` (the zip holds the same
 file as `bioforge_weird_homestead.py`).
+
+## Canonical dimensions (Adam pin, 2026-12-17)
+
+| piece | size | datum |
+|---|---|---|
+| Chitin-glass wall panel | 2.5 x 2.5 m | bottom z=0, story height exactly 2.5 m |
+| Iris wall socket panel | 2.5 x 2.5 m | bottom z=0, sill flush with floor datum |
+| House iris ring (outer) | 2.30 x 2.46 m | centre z=1.27 m, opening ~1.86 m tall |
+| Root floor slab | 2.5 x 2.5 m, 0.1 m thick | top surface z=0 (Godot y=0), bottom z=-0.1 |
+| Briar fence | 1 m wide, height slider (default 2.5 m) | bottom z=0 |
+| Caulk trim allowance | vine/border trim inside footprint in plan, protrudes ~2-4 cm in depth per face | hides wall/floor, panel/panel, slab/slab seams + corners; socket doorway bottom left clear, sill flush |
+
+People are 1.7-1.8 m, doors ~2 m. One wall panel = one floor slab
+edge, so a room is counted in 2.5 m increments both ways. Junctions
+are hidden by grown vine/border "3D modeling caulk" trim (Adam,
+2026-12-17): **Caulk trim amount/size** sliders in Size & Thickness,
+shared by floor/wall/socket so seams match.
 
 ## Pieces (piece selector, top of the panel)
 
@@ -16,9 +34,26 @@ file as `bioforge_weird_homestead.py`).
   **Root Floor panel:** root count/thickness/wander, gap fill
   (moss/membrane/soil/mixed) + amount, vein glow, edge overlap, wear;
   seed in Seed & Variation.
-- **Chitin-Glass Wall** — 1 m wide carapace frame (posts, rails,
-  segment ridges, bone rivets), translucent bulging membrane pane with
-  glowing vein branching and resin tips, moss, a climbing vine.
+- **Chitin-Glass Wall** — one 2.5x2.5 m panel: carapace frame
+  (posts, rails, segment ridges, bone rivets), translucent bulging
+  membrane pane, glowing vein branching on both faces, moss,
+  climbing vines, bark corner posts.
+  **Chitin-Glass Wall panel:** height/thickness, frame width/gloss
+  (gloss mirrors Materials carapace gloss), pane clear (0 frosted →
+  1 clear chitin-glass) + tint (mirrors membrane colour) +
+  thickness/bulge, vein density/glow/thickness, wall moss/vines,
+  corner post toggle/size, mid rail; seed in Seed & Variation.
+- **Iris Wall Socket** — one 2.5x2.5 m panel around the house iris
+  ring (outer ellipse 2.30x2.46 m, centre 1.27 m): membrane/bark
+  filler wedges run ring → square edge with carapace ribs and a
+  collar overlapping the iris tube, so the door sits in a wall
+  with no gap; passage stays open, bottom rail is a step-over
+  threshold. **Iris Wall Socket panel:** width/height, filler
+  segments, filler style (mixed/membrane/bark), rib/collar size;
+  frame/pane/vein/moss/vine/corner dials shared with the wall panel
+  so the socket matches the side walls. **Build Tiled Patch** with
+  the socket selected builds the assembly: floor patch + socket +
+  one flanking 2.5 m wall panel each side, flush.
 - **Briar Wall / Fence** — 1 m wide gnarled thorn posts + rails, woven
   withies/strands + sweeping diagonals (concept v1, Adam-liked), hooked
   bone thorns, alien leaves, dark berry clusters, green vein threads,
@@ -30,25 +65,28 @@ file as `bioforge_weird_homestead.py`).
 
 ## Tiling contract
 
-Every piece is **exactly 1.000 m in its tiling footprint** (floor
-1×1 m; walls 1 m wide, height slider defaulting to 1 m for a square
-tile). Decoration is clamped inside the footprint — cut faces sit flush
-on the seam — so tiles snap edge-to-edge on a 1 m grid with no overlap
-or gap. Root/strand edge anchors sit at fixed fractions, so roots meet
-across seams at any seed; only the interiors wander. The build origin
-snaps to whole metres (toggleable). **Build Tiled Patch** lays a
-Cols×Rows floor patch with a wall row (alternating chitin-glass /
-briar) along the back edge — the quick way to eyeball seams.
+Floor slabs are **exactly 2.5 m**; chitin-glass wall and iris
+socket panels are **exactly 2.5 m wide** (height slider defaults
+2.5 m, square standard panel); briar fence stays 1 m wide.
+Decoration is clamped inside the footprint — cut faces sit flush
+on the seam — so panels snap edge-to-edge with no overlap or gap.
+Root/strand edge anchors sit at fixed fractions, so roots meet
+across seams at any seed; only the interiors wander. The build
+origin snaps to whole metres (toggleable). **Build Tiled Patch**
+lays a Cols×Rows floor patch with a wall row along the back edge
+(2.5 m chitin panels flush, or alternating briar/chitin), or the
+socket assembly when the socket piece is selected.
 
 Note: thorn tips and the pane bulge may pass the wall *thickness*
-slider; they never pass the 1 m width or the height.
+slider; they never pass the panel width or height.
 
 ## Sliders (accordion sub-panels)
 
-- **Size & Thickness** — wall height, floor/wall thickness, frame/root
-  size, pane thickness/bulge/opacity, briar weave rows, chitin mid rail.
+- **Size & Thickness** — floor thickness, frame/root size, briar
+  weave rows.
 - **Moss, Vine & Thorn** — shared amounts/sizes.
-- **Root Floor / Briar Fence** — per-piece concept sliders (above).
+- **Root Floor / Chitin-Glass Wall / Iris Wall Socket / Briar
+  Fence** — per-piece sliders (above).
 - **Seed & Variation** — seed + wander amount.
 - **Scale Reference** — toggles for the 1.7 m human figure (crown at
   exactly 1.70 m) and the 1 m ground grid. Both are built with every
@@ -70,7 +108,8 @@ component that recipe's geometry mostly is in that piece:
 | Piece | Components (recipe → component) |
 |---|---|
 | Root Floor | bark→root, moss, vine, leaf, carapace→shell_plate, membrane, vein, bone→peg, resin→berry |
-| Chitin-Glass | carapace→frame, membrane→pane, vein, resin→berry, bone→peg, moss, vine, leaf |
+| Chitin-Glass | carapace→frame, membrane→pane, vein, resin→berry, bone→peg, bark→post, moss, vine, leaf |
+| Iris Socket | carapace→socket_frame, membrane→socket_filler, bark→socket_root, vein, resin→berry, bone→peg, moss, vine, leaf |
 | Briar Wall | bark→post, vine→withy, bone→thorn, resin→berry, vein, moss, leaf |
 | References | root_empty / human / grid, all `bf_recipe = reference` |
 
@@ -107,26 +146,32 @@ build each piece (footprint/full tagging audit incl. empties/human/grid/material
 → human height + toggles → 2×2 patch seam asserts → folder recipe
 override + embedded fallback → disable/re-enable, with Cycles renders
 (`root-floor.png`, `chitin-glass.png`, `briar-wall.png`,
-`tiled-patch-human.png`). Log: `test.log`.
+`iris-socket.png`, `iris-socket-assembly.png`,
+`tiled-patch-human.png`).
 
 ## Honest misses / limits
 
 - Geometry is merged low-poly tubes/blobs/boxes per material — no UVs,
   no vertex-colour variation, no bevels; close-ups will look faceted
   (smooth shading only on tubes/blobs/cones/pane).
-- The membrane pane's translucency is Principled alpha + the membrane
-  recipe's transmission; in Eevee it needs the usual blend settings to
-  read as glass, and veins sit on the front face only.
-- Wall height above 1 m stretches the same design (more weave rows /
-  vein length) rather than stacking distinct tiles; stacking two 1 m
-  walls by hand is the intended route for a 2 m wall.
+- The membrane pane's translucency is Principled alpha (pane clear
+  slider) + the membrane recipe's transmission; in Eevee it needs
+  the usual blend settings to read as glass. Veins are tube geometry
+  on both pane faces, not in-material channels.
+- Wall height off 2.5 m stretches the same design rather than
+  stacking distinct panels.
+- Socket filler wedges are flat/bulged segments with radial ribs —
+  grown-over read comes from collar + ribs + veins, not a fused
+  remesh; close-ups show wedge seams. Socket width/height sliders
+  below the iris outer ellipse would clip the ring (defaults are
+  the ruling; mins keep it sane).
 - The human is a proportions mannequin, not a character; the grid is
   geometry lines, not viewport overlay.
 - Rebuild replaces the whole previous build (single or patch) — there
   is no per-tile editing or "keep this tile" yet, and duplicated tiles
   made by hand won't live-update.
-- No corner/end-cap pieces, door/window variants, or roof tile yet —
-  those are the obvious next pieces if the set earns them.
+- Corner posts exist as a wall/socket toggle; no roof tile or
+  window variant yet.
 - Folder-only *new* recipe names draw read-only in the accordion (no
   runtime RNA dials) — inherited library limit; overrides of embedded
   names always have sliders.

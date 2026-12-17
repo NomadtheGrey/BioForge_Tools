@@ -17,7 +17,7 @@ import bioforge_weird_homestead as hs
 
 p = bpy.context.scene.weird_homestead
 print("VERSION", hs.bl_info["version"], "materials lib", hs.BF_MATERIALS_VERSION)
-assert hs.bl_info["version"] == (1, 2, 0)
+assert hs.bl_info["version"] == (1, 3, 0)
 assert hs.BF_OWNER == "weird_homestead"
 for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
           "member_size", "moss_amount", "vine_amount", "thorn_amount",
@@ -30,7 +30,13 @@ for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
           "fence_thorn_density", "fence_thorn_hook", "fence_leaf_count",
           "fence_leaf_shape", "fence_leaf_palette", "fence_berry_count",
           "fence_berry_glow", "fence_sag", "fence_post_thickness",
-          "fence_post_moss", "fence_gate_gap"):
+          "fence_post_moss", "fence_gate_gap",
+          "wall_frame_width", "wall_frame_gloss", "pane_clear",
+          "pane_tint", "wall_vein_density", "wall_vein_glow",
+          "wall_vein_thickness", "wall_moss_amount",
+          "wall_vine_amount", "wall_corner_post", "wall_corner_size",
+          "socket_width", "socket_height", "socket_segments",
+          "socket_filler", "socket_rib_size"):
     assert hasattr(p, k), k
 for r in hs.RECIPES_USED:  # material dials for every recipe used
     for suffix in ("gloss", "color", "subsurface"):
@@ -124,7 +130,7 @@ bpy.context.scene.cursor.location = (0, 0, 0)
 p.live_update = False  # deterministic headless builds
 
 # --- each piece: exact footprint, tagging, materials -------------------
-expect = {"ROOT_FLOOR": (1.0, 1.0), "CHITIN_GLASS": (1.0, None),
+expect = {"ROOT_FLOOR": (2.5, 2.5), "CHITIN_GLASS": (2.5, None),
           "BRIAR_WALL": (1.0, None)}
 for piece in hs.PIECES:
     p.piece = piece
@@ -136,13 +142,33 @@ for piece in hs.PIECES:
     size = hi - lo
     print(piece, "objects", len(objs), "bbox lo", tuple(round(v, 4) for v in lo),
           "hi", tuple(round(v, 4) for v in hi))
-    assert abs(size.x - 1.0) < 1e-4, (piece, size.x)          # 1 m wide
-    if piece == "ROOT_FLOOR":
-        assert abs(size.y - 1.0) < 1e-4, size.y               # 1x1 m
-        assert abs(lo.x + 0.5) < 1e-4 and abs(hi.x - 0.5) < 1e-4
-        assert abs(lo.y + 0.5) < 1e-4 and abs(hi.y - 0.5) < 1e-4
-        assert abs(lo.z + p.floor_thickness) < 1e-4
+    if piece == "IRIS_SOCKET":
+        assert abs(size.x - 2.5) < 1e-4, (piece, size.x)  # one wall panel
+        assert abs(hi.z - 2.5) < 1e-4, (piece, hi.z)  # story exact
+        assert abs(lo.z + 0.05) < 1e-4   # sill plate below datum, flush top
+        # passage open: no filler verts inside the ring opening
+        # (r < 1.0 from centre, above the threshold sill)
+        inner = [(o.name, tuple(round(c, 3) for c in v.co))
+                 for o in objs for v in o.data.vertices
+                 if (v.co.x / 1.0) ** 2 + ((v.co.z - 1.27) / 1.08) ** 2 < 1.0
+                 and v.co.z > 0.12]
+        print("SOCKET inner-opening verts", len(inner), inner[:5])
+        assert not inner, inner[:5]
+    elif piece == "CHITIN_GLASS":
+        assert abs(size.x - 2.5) < 1e-4, (piece, size.x)  # 2.5 m panel
+        assert abs(size.z - 2.5) < 1e-4, (piece, size.z)
+    elif piece == "ROOT_FLOOR":
+        assert abs(size.x - 2.5) < 1e-4, (piece, size.x)      # 2.5 m slab
     else:
+        assert abs(size.x - 1.0) < 1e-4, (piece, size.x)      # fence 1 m
+    if piece == "ROOT_FLOOR":
+        assert abs(size.y - 2.5) < 1e-4, size.y               # 2.5x2.5 m
+        assert abs(lo.x + 1.25) < 1e-4 and abs(hi.x - 1.25) < 1e-4
+        assert abs(lo.y + 1.25) < 1e-4 and abs(hi.y - 1.25) < 1e-4
+        # slab 0.1 m thick, top surface on datum z=0
+        assert abs(p.floor_thickness - 0.10) < 1e-6
+        assert abs(lo.z + 0.10) < 1e-4, lo.z
+    elif piece == "BRIAR_WALL":
         assert abs(size.z - p.wall_height) < 1e-4, (piece, size.z)
         assert abs(lo.z) < 1e-4
     # every mesh tagged for the smart Materials accordion
@@ -166,6 +192,9 @@ for piece in hs.PIECES:
         assert {"frame", "pane", "vein", "berry", "peg"} <= comps, comps
         # frame: no defined feel yet -> glossy heuristic, recorded
         assert hs.bf_undefined_components().get("frame") == "glossy"
+    elif piece == "IRIS_SOCKET":
+        assert {"socket_frame", "socket_filler", "socket_root",
+                "vein", "berry", "peg"} <= comps, comps
     else:
         assert {"post", "withy", "thorn", "berry", "leaf"} <= comps, comps
 
@@ -181,7 +210,7 @@ v2 = [tuple(v.co) for o in piece_objects('ROOT_FLOOR')
       for v in o.data.vertices[:40]]
 assert v1 != v2, "seed change did not change geometry"
 lo, hi = bbox(piece_objects('ROOT_FLOOR'))
-assert abs((hi - lo).x - 1.0) < 1e-4 and abs((hi - lo).y - 1.0) < 1e-4
+assert abs((hi - lo).x - 2.5) < 1e-4 and abs((hi - lo).y - 2.5) < 1e-4
 print("SEED VARIATION OK (footprint unchanged)")
 
 # --- scale references ----------------------------------------------------
@@ -204,7 +233,7 @@ print("SCALE REFERENCE + TOGGLES OK")
 p.piece='ROOT_FLOOR'; p.floor_root_count=34; p.floor_gap_fill='MIXED'
 p.floor_vein_glow=1.4; p.floor_wear=0.7; p.floor_edge_overlap=1.2
 bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
-lo,hi=bbox(piece_objects('ROOT_FLOOR')); assert abs((hi-lo).x-1)<1e-4 and abs((hi-lo).y-1)<1e-4
+lo,hi=bbox(piece_objects('ROOT_FLOOR')); assert abs((hi-lo).x-2.5)<1e-4 and abs((hi-lo).y-2.5)<1e-4
 assert any(o.get("bf_material")=="vein" for o in piece_objects('ROOT_FLOOR'))
 p.piece='BRIAR_WALL'; p.fence_gate_gap=True; p.fence_leaf_shape='FORK'
 p.fence_leaf_palette='ULTRAVIOLET'; p.fence_berry_count=10; p.fence_sag=0.7
@@ -216,15 +245,59 @@ centre=[v.co.x for o in piece_objects('BRIAR_WALL') for v in o.data.vertices
 print("GATE centre verts above ankle", len(centre))
 assert len(centre) < 40, centre
 p.fence_gate_gap=False; p.fence_leaf_shape='POINTED'; p.fence_leaf_palette='VERDANT'
-p.floor_root_count=20; p.floor_vein_glow=0.55; p.floor_wear=0.45; p.floor_edge_overlap=0.7
+p.floor_root_count=34; p.floor_vein_glow=0.55; p.floor_wear=0.45; p.floor_edge_overlap=0.7
 p.fence_berry_count=6; p.fence_sag=0.35; p.seed=20261216
 print("V1.1 FLOOR+FENCE SLIDERS OK")
 
+# --- v1.3 wall sliders + socket assembly ---------------------------------
+p.piece='CHITIN_GLASS'; p.wall_frame_width=1.6; p.pane_clear=0.95
+p.wall_vein_density=1.3; p.wall_vein_glow=1.6; p.wall_moss_amount=1.2
+p.wall_vine_amount=1.2; p.wall_corner_post=True
+p.wall_frame_gloss=0.3
+assert abs(p.mat_carapace_gloss - 0.3) < 1e-6, "gloss mirror"
+p.pane_tint=(0.2, 0.5, 0.9)
+assert all(abs(a-b)<1e-6 for a,b in zip(p.mat_membrane_color,(0.2,0.5,0.9))), "tint mirror"
+bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+lo,hi=bbox(piece_objects('CHITIN_GLASS'))
+assert abs((hi-lo).x-2.5)<1e-4 and abs((hi-lo).z-2.5)<1e-4
+pane_mat=bpy.data.materials["Homestead_membrane [membrane]"]
+alpha=pane_mat.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value
+print("PANE alpha at clear=0.95", round(alpha,3))
+assert alpha < 0.15, alpha
+vein_mat=bpy.data.materials["Homestead_vein [vein]"]
+estr=vein_mat.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value
+assert abs(estr - 3.2) < 0.01, estr
+# veins on both faces
+vein_ys=[v.co.y for o in piece_objects('CHITIN_GLASS')
+         if o.get("bf_material")=="vein" for v in o.data.vertices]
+assert min(vein_ys) < -0.01 and max(vein_ys) > 0.01, (min(vein_ys), max(vein_ys))
+print("V1.3 WALL SLIDERS OK (both-face veins, clear pane, gloss/tint mirrors)")
+p.wall_frame_width=1.0; p.pane_clear=0.45; p.wall_vein_density=0.65
+p.wall_vein_glow=0.7; p.wall_moss_amount=0.45; p.wall_vine_amount=0.5
+p.wall_frame_gloss=0.85; p.pane_tint=(0.45, 0.72, 0.62)
+# socket patch assembly: socket + flank stacks flush, floor patch
+p.piece='IRIS_SOCKET'; p.tile_rows=3
+bpy.ops.weird_homestead.build_patch(); bpy.context.view_layer.update()
+sockets=[o for o in bpy.data.objects if o.get("piece")=="IRIS_SOCKET"]
+flanks=[o for o in bpy.data.objects if o.get("piece")=="CHITIN_GLASS"]
+floors=[o for o in bpy.data.objects if o.get("piece")=="ROOT_FLOOR"]
+print("SOCKET PATCH socket",len(sockets),"flank tiles",len(flanks),
+      "floor tiles",len(floors))
+assert len(sockets)==1 and len(flanks)==2 and len(floors)==9  # 3x3 slabs
+lo,hi=bbox(piece_objects('IRIS_SOCKET')+piece_objects('CHITIN_GLASS'))
+print("SOCKET PATCH wall bbox x",round(lo.x,3),round(hi.x,3),
+      "z",round(lo.z,3),round(hi.z,3))
+assert abs(lo.x+3.75)<1e-4 and abs(hi.x-3.75)<1e-4 and abs(hi.z-2.5)<1e-4
+audit_tagging("SOCKET_PATCH")
+setup_render((5.2,-7.2,3.6),(0,-0.6,1.1),"iris-socket-assembly.png")
+print("V1.3 SOCKET ASSEMBLY OK")
+
 # --- renders: each piece, then patch with human --------------------------
 for piece, cam, tgt, name in (
-        ('ROOT_FLOOR', (2.1, -2.4, 2.0), (0.25, 0, 0.15), "root-floor.png"),
-        ('CHITIN_GLASS', (2.4, -2.7, 1.5), (0.25, 0, 0.55), "chitin-glass.png"),
-        ('BRIAR_WALL', (2.4, -2.7, 1.5), (0.25, 0, 0.55), "briar-wall.png")):
+        ('ROOT_FLOOR', (3.4, -4.0, 3.2), (0, 0, 0), "root-floor.png"),
+        ('CHITIN_GLASS', (3.0, -4.2, 2.2), (0, 0, 1.2), "chitin-glass.png"),
+        ('BRIAR_WALL', (2.4, -2.7, 1.5), (0.25, 0, 0.55), "briar-wall.png"),
+        ('IRIS_SOCKET', (2.8, -3.8, 2.2), (0, 0, 1.25), "iris-socket.png")):
     p.piece = piece
     p.show_grid = False
     bpy.ops.weird_homestead.build()
@@ -245,12 +318,12 @@ assert len(floors) == 4 and len(walls) == 2
 lo, hi = bbox(piece_objects('ROOT_FLOOR'))
 print("PATCH floor bbox", tuple(round(v, 3) for v in lo),
       tuple(round(v, 3) for v in hi))
-assert abs((hi - lo).x - 2.0) < 1e-4 and abs((hi - lo).y - 2.0) < 1e-4
+assert abs((hi - lo).x - 5.0) < 1e-4 and abs((hi - lo).y - 5.0) < 1e-4
 # adjacent floor tiles share an exact seam (no gap/overlap)
 centers = sorted((o.matrix_world.translation.x, o.matrix_world.translation.y)
                  for o in floors)
-assert centers == [(-0.5, -0.5), (-0.5, 0.5), (0.5, -0.5), (0.5, 0.5)], centers
-setup_render((3.2, -3.6, 2.6), (0.3, 0.2, 0.4), "tiled-patch-human.png")
+assert centers == [(-1.25, -1.25), (-1.25, 1.25), (1.25, -1.25), (1.25, 1.25)], centers
+setup_render((5.4, -6.4, 4.2), (0.3, 0.2, 0.4), "tiled-patch-human.png")
 audit_tagging("PATCH")
 print("TILED PATCH OK")
 

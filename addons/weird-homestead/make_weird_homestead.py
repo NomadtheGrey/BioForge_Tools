@@ -1,13 +1,24 @@
-# BioForge Weird Homestead -- Blender add-on / script (v1.2 floor+fence)
+# BioForge Weird Homestead -- Blender add-on / script (v1.3 wall+socket)
 # Sibling to Weird Iris Portal, Weird Gauntlet, Weird Overgrowth,
 # Weird Forge. 1 m building tiles for a grown homestead:
 #   * Root Floor Tile   -- bark slab, root network whose edge anchors sit
 #                          at fixed fractions so neighbouring tiles' roots
 #                          meet, moss cushions, vine tendrils, leaves.
-#   * Chitin-Glass Wall -- carapace frame, translucent membrane pane with
+#   * Chitin-Glass Wall -- 2.5x2.5 m panel, carapace frame,
+#                          translucent membrane pane with
 #                          glowing vein branching, moss, climbing vine.
 #   * Briar Wall/Fence  -- bark posts + rails, woven withies/strands,
 #                          bone thorns, leaves, moss.
+#   * Iris Wall Socket  -- 2.5x2.5 m wall panel (Adam dimension
+#                          ruling 2026-12-17: walls are 2.5x2.5 m
+#                          standard increment, iris socketed into
+#                          one panel; floor slab also 2.5x2.5 m)
+#                          whose filler
+#                          segments run from the 2.24 m house-iris ring
+#                          out to the square tile edge, so the door sits
+#                          in a wall with no ugly gap (Adam, 2026-12-17).
+# v1.3: dedicated Chitin-Glass Wall sliders (frame width/gloss, pane
+# clear/tint, vein density/glow, moss/vine, corner posts) + socket.
 # Every piece is exactly 1.000 m in its tiling footprint (floor 1x1 m,
 # walls 1 m wide, height slider defaulting to 1 m) and decoration is
 # clamped inside that footprint, so tiles snap edge-to-edge on a 1 m
@@ -22,11 +33,11 @@
 bl_info = {
     "name": "BioForge Weird Homestead",
     "author": "Marlowe for Adam Bailey",
-    "version": (1, 2, 0),
+    "version": (1, 3, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Homestead",
     "description": "1 m grown building tiles: root floor, chitin-glass "
-                   "wall, briar wall/fence, with scale references",
+                   "wall, briar wall/fence, iris wall socket, scale references",
     "category": "Add Mesh",
 }
 import bpy, math, random
@@ -996,13 +1007,23 @@ def bf_draw_materials(layout, props, recipes=None, owner="", context=None,
 
 BF_OWNER = "weird_homestead"
 TAG = "weird_homestead"          # custom prop marking our objects
-TILE = 1.0                       # metres; the whole point of the addon
+TILE = 1.0                       # floor tile metres
+WALL_W = 2.5                     # wall panel width (Adam ruling)
+WALL_H = 2.5                     # wall panel height
 HUMAN_H = 1.7
 RECIPES_USED = ["bark", "moss", "vine", "leaf", "carapace", "membrane",
                 "vein", "bone", "resin"]
-PIECES = ("ROOT_FLOOR", "CHITIN_GLASS", "BRIAR_WALL")
+PIECES = ("ROOT_FLOOR", "CHITIN_GLASS", "BRIAR_WALL", "IRIS_SOCKET")
 PIECE_LABEL = {"ROOT_FLOOR": "RootFloor", "CHITIN_GLASS": "ChitinGlass",
-               "BRIAR_WALL": "BriarWall"}
+               "BRIAR_WALL": "BriarWall", "IRIS_SOCKET": "IrisSocket"}
+# House iris in a 2.5 m panel: torus thicker/taller (tube 0.15,
+# oval 1.08), outer ellipse 2.30 wide x 2.46 tall, centre 1.27 m,
+# inner opening ~1.86 m tall for 1.7-1.8 m people. Socket filler
+# starts just inside the ellipse so it overlaps the ring tube --
+# overlap, never a gap.
+IRIS_CENTRE_Z = 1.27
+IRIS_OUTER_RX = 1.15
+IRIS_OUTER_RZ = 1.23
 
 # Object tagging (v1.2 retrofit): geometry is merged per recipe, so each
 # generated mesh object carries the meaningful component that recipe's
@@ -1029,6 +1050,12 @@ COMPONENT_BY_PIECE_RECIPE = {
         "bark": "post", "moss": "moss", "vine": "withy", "leaf": "leaf",
         "carapace": "frame", "membrane": "pane",
         "vein": "vein", "bone": "thorn", "resin": "berry",
+    },
+    "IRIS_SOCKET": {
+        "bark": "socket_root", "moss": "moss", "vine": "vine",
+        "leaf": "leaf", "carapace": "socket_frame",
+        "membrane": "socket_filler", "vein": "vein",
+        "bone": "peg", "resin": "berry",
     },
 }
 REFERENCE_COMPONENTS = ("root_empty", "human", "grid", "reference")
@@ -1221,6 +1248,32 @@ class Geo:
             faces.append((a, a + n, b + n, b))
         self._add(verts, faces, smooth=True)
 
+    def wedge(self, inner0, inner1, outer0, outer1, depth, bulge=0.0):
+        """Radial filler segment in the XZ plane: inner edge on the
+        iris ring, outer edge on the square socket boundary, extruded
+        through the wall depth. A mid ring bulges toward the front
+        (-Y) so membrane segments read grown, not flat-cut."""
+        rings = []
+        for t in (0.0, 0.5, 1.0):
+            a = Vector(inner0).lerp(Vector(outer0), t)
+            b = Vector(inner1).lerp(Vector(outer1), t)
+            y = -bulge * math.sin(math.pi * t)
+            rings.append((Vector((a.x, y - depth / 2, a.z)),
+                          Vector((b.x, y - depth / 2, b.z)),
+                          Vector((a.x, y + depth / 2, a.z)),
+                          Vector((b.x, y + depth / 2, b.z))))
+        verts = [v for ring in rings for v in ring]
+        faces = []
+        for i in range(2):
+            a, b = i * 4, (i + 1) * 4
+            faces.append((a, b, b + 1, a + 1))          # front (-Y)
+            faces.append((a + 2, a + 3, b + 3, b + 2))  # back (+Y)
+            faces.append((a, a + 2, b + 2, b))          # side 0
+            faces.append((a + 1, b + 1, b + 3, a + 3))  # side 1
+        faces.append((0, 1, 3, 2))                      # inner cap
+        faces.append((8, 10, 11, 9))                    # outer cap
+        self._add(verts, faces, smooth=bulge > 0)
+
 
 def clamp(v, a, b):
     return a if v < a else b if v > b else v
@@ -1267,10 +1320,11 @@ def _moss_scatter(geo, rng, p, count, place):
                      seg=9, rings=6)
 
 
-def _vine_run(geos, rng, p, start, end, steps=7, leaf_chance=0.55):
+def _vine_run(geos, rng, p, start, end, steps=7, leaf_chance=0.55,
+              wander=0.09):
     """One wandering vine with leaves, endpoints exact."""
     pts = wander_path(rng, start, end, steps,
-                      0.09 * p.variation + 0.015)
+                      wander * p.variation + 0.015)
     r = 0.011 * p.vine_thickness
     geos["vine"].tube(pts, [r * (1.25 - 0.6 * i / steps)
                             for i in range(steps + 1)], sides=6)
@@ -1286,8 +1340,16 @@ def _vine_run(geos, rng, p, start, end, steps=7, leaf_chance=0.55):
 
 def build_root_floor(p, rng):
     """Concept v1: dense woven roots, green vein lightning in the gaps,
-    moss + dark membrane/soil showing through, polished worn centre."""
+    moss + dark membrane/soil showing through, polished worn centre.
+    Authored on a 1 m canvas, scaled to the floor slab size
+    (default 2.5x2.5 m, matching the wall panel increment -- Adam
+    pin 2026-12-17); scatter counts scale with slab area so density
+    holds at the bigger size."""
     geos = {r: Geo() for r in RECIPES_USED}
+    # Radii compensation: plan scale multiplies every radius by
+    # floor_size; divide by sqrt(size) so roots/moss grow with the
+    # slab without turning into logs at 2.5 m.
+    inv = 1.0 / math.sqrt(max(p.floor_size, 0.25))
     t = p.floor_thickness
     geos["bark"].box((0, 0, -t / 2), (TILE, TILE, t))
     # Gap-fill bed under the roots (what shows through the weave).
@@ -1296,14 +1358,14 @@ def build_root_floor(p, rng):
     if fill in ('MOSS', 'MIXED'):
         geos["bark"].box((0, 0, 0.002), (0.98, 0.98, 0.008))  # dark bed; moss cushions scatter on top
     if fill in ('MEMBRANE', 'MIXED'):
-        for _ in range(round(14 * p.floor_gap_amount)):
+        for _ in range(round(14 * p.floor_gap_amount * p.floor_size ** 2)):
             x, y = rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4)
-            r = rng.uniform(0.05, 0.11) * (0.5 + p.floor_gap_amount)
+            r = rng.uniform(0.05, 0.11) * (0.5 + p.floor_gap_amount) * inv
             geos["membrane"].blob((x, y, 0.004), (r, r*0.75, 0.006), seg=9, rings=5)
     if fill in ('SOIL', 'MIXED'):
-        for _ in range(round(26 * p.floor_gap_amount)):
+        for _ in range(round(26 * p.floor_gap_amount * p.floor_size ** 2)):
             x, y = rng.uniform(-0.44, 0.44), rng.uniform(-0.44, 0.44)
-            r = rng.uniform(0.03, 0.075)
+            r = rng.uniform(0.03, 0.075) * inv
             geos["bark"].blob((x, y, 0.003), (r, r*0.8, 0.010), seg=8, rings=5)
     # Worn polished centre: flattened glossy carapace inlay under roots.
     if p.floor_wear > 0.02:
@@ -1313,7 +1375,7 @@ def build_root_floor(p, rng):
                (-0.25,-0.5),(0.25,-0.5),(-0.25,0.5),(0.25,0.5)]
     hub = Vector((rng.uniform(-0.06,0.06)*p.variation,
                   rng.uniform(-0.06,0.06)*p.variation, 0.016))
-    r0 = 0.030 * p.member_size * p.floor_root_thickness
+    r0 = 0.030 * p.member_size * p.floor_root_thickness * inv
     wander = 0.05 + 0.16 * p.floor_root_wander * p.variation
     def root_run(start, end, radius, steps=7, lift=0.016):
         pts = wander_path(rng, start, end, steps, wander,
@@ -1346,7 +1408,7 @@ def build_root_floor(p, rng):
     geos["bark"].blob(hub, (r0*2.0,r0*1.8,r0*1.1), seg=10, rings=7)
     # Edge overlap braid: roots hugging each seam so tiles read continuous.
     if p.floor_edge_overlap > 0.02:
-        er = 0.016 * p.floor_edge_overlap * p.floor_root_thickness
+        er = 0.016 * p.floor_edge_overlap * p.floor_root_thickness * inv
         inset = 0.5 - er - 0.004
         for a,b in [((-inset,-inset),(inset,-inset)),((inset,-inset),(inset,inset)),
                     ((inset,inset),(-inset,inset)),((-inset,inset),(-inset,-inset))]:
@@ -1356,7 +1418,7 @@ def build_root_floor(p, rng):
             geos["bark"].tube(pts,[er]*10,sides=6)
     # Green vein lightning: branching thin tubes hub -> anchors + forks.
     if p.floor_vein_glow > 0.02:
-        vr = 0.0035 + 0.005*p.floor_vein_glow
+        vr = (0.0035 + 0.005*p.floor_vein_glow) * inv
         def vein(start,end,radius,depth):
             pts=wander_path(rng,start,end,6,0.07*p.floor_root_wander+0.015,
                             z_fn=lambda tt:0.026+0.006*math.sin(math.pi*tt))
@@ -1377,49 +1439,139 @@ def build_root_floor(p, rng):
         x,y=r.uniform(-0.42,0.42),r.uniform(-0.42,0.42)
         if p.floor_wear>0.3 and math.hypot(x,y)<0.30*p.floor_wear:
             return None
-        return (x,y,0.008),0.080
-    _moss_scatter(geos["moss"],rng,p,round(34*p.moss_amount*(0.4+p.floor_gap_amount)),moss_place)
-    for _ in range(round(4*p.vine_amount)):
+        return (x,y,0.008),0.080*inv
+    _moss_scatter(geos["moss"],rng,p,round(34*p.moss_amount*(0.4+p.floor_gap_amount)*p.floor_size**2),moss_place)
+    for _ in range(round(4*p.vine_amount*p.floor_size)):
         a=Vector((rng.choice((-0.44,0.44)),rng.uniform(-0.44,0.44),0.020))
         b=Vector((rng.uniform(-0.44,0.44),rng.choice((-0.44,0.44)),0.020))
         _vine_run(geos,rng,p,a,b)
     for _ in range(rng.randint(2,5)):
         geos["resin"].blob(hub+Vector((rng.uniform(-0.09,0.09),rng.uniform(-0.09,0.09),0.024)),
                            (0.013,0.013,0.018),seg=8,rings=6)
+    # Perimeter caulk trim (Adam, 2026-12-17): vine border around
+    # the slab edge hiding slab/slab and slab/wall seams.
+    if p.trim_amount >= 0.05:
+        tr = 0.011 * p.trim_size * min(p.trim_amount, 1.5) * inv
+        inset = 0.5 - tr - 0.004
+        for a, b in [((-inset, -inset), (inset, -inset)),
+                     ((inset, -inset), (inset, inset)),
+                     ((inset, inset), (-inset, inset)),
+                     ((-inset, inset), (-inset, -inset))]:
+            pts = wander_path(rng, Vector((*a, 0.012)),
+                              Vector((*b, 0.012)), 11,
+                              0.012 * p.variation + 0.003,
+                              z_fn=lambda tt: 0.012 + 0.006 * math.sin(math.pi * tt * 4))
+            for pt in pts:
+                pt.x = clamp(pt.x, -0.5 + tr * 0.6, 0.5 - tr * 0.6)
+                pt.y = clamp(pt.y, -0.5 + tr * 0.6, 0.5 - tr * 0.6)
+            geos["vine"].tube(pts, [tr] * len(pts), sides=6)
+    # Scale the 1 m canvas to the slab: plan x/y by floor_size,
+    # relief z gentler (roots grow, slab thickness stays slider-set
+    # because the bark box bottom scales only in plan).
+    k = p.floor_size
+    for geo in geos.values():
+        geo.verts = [Vector((v.x * k, v.y * k,
+                             v.z * (1.0 + 0.35 * (k - 1.0)) if v.z > 0
+                             else v.z)) for v in geo.verts]
     return geos
 
+def _caulk_trim(geos, rng, p, half_w, h, depth, bottom_gap=0.0):
+    """Grown vine/border caulk (Adam, 2026-12-17): wandering vine
+    trim along panel edges, both faces, hiding wall/floor and
+    panel/panel seams and corners. Trim lives inside the panel
+    footprint in plan (clamped) and protrudes only in depth --
+    that protrusion is the explicit dims-table allowance.
+    bottom_gap: half-width to leave clear at the bottom (socket
+    doorway, sill stays flush)."""
+    if p.trim_amount < 0.05:
+        return
+    r = 0.020 * p.trim_size * min(p.trim_amount, 1.5)
+    def run(a, b, steps=13):
+        pts = wander_path(rng, a, b, steps, 0.02 * p.variation + 0.004)
+        for pt in pts:
+            pt.x = clamp(pt.x, -half_w + r * 0.6, half_w - r * 0.6)
+            pt.z = clamp(pt.z, r * 0.6, h - r * 0.6)
+        geos["vine"].tube(pts, [r * (0.8 + 0.4 * math.sin(math.pi * i / steps))
+                                for i in range(steps + 1)], sides=6)
+        for pt in pts[2:-2:3]:
+            if rng.random() < 0.5 * p.leaf_amount:
+                ang = rng.uniform(0, 2 * math.pi)
+                geos["leaf"].leaf(pt + Vector((0, 0, 0.01)),
+                                  Vector((math.cos(ang), math.sin(ang), 0.5)),
+                                  rng.uniform(0.035, 0.055) * p.leaf_size)
+    for face in (-1, 1):
+        y = face * (depth / 2 + r * 0.35)
+        # vertical corner trim (panel/panel seam + corner hide)
+        for sx in (-1, 1):
+            run(Vector((sx * (half_w - r), y, 0.02)),
+                Vector((sx * (half_w - r), y, h - 0.02)))
+        # top border
+        run(Vector((-half_w + 0.02, y, h - r)),
+            Vector((half_w - 0.02, y, h - r)))
+        # bottom border (wall/floor junction), gap at doorway
+        if bottom_gap > 0:
+            for sx in (-1, 1):
+                run(Vector((sx * bottom_gap, y, r)),
+                    Vector((sx * (half_w - 0.02), y, r)), steps=5)
+        else:
+            run(Vector((-half_w + 0.02, y, r)),
+                Vector((half_w - 0.02, y, r)))
+
+
 def build_chitin_glass(p, rng):
+    """Concept v1 + v1.3 sliders: glossy carapace frame, membrane
+    pane (clear slider + tint), branching glow veins on BOTH faces,
+    moss, climbing vines, optional bark corner posts. Exactly
+    2.5 m wide; height slider defaults 2.5 m (square panel)."""
     geos = {r: Geo() for r in RECIPES_USED}
     h, depth = p.wall_height, p.wall_thickness
-    w = 0.085 * p.member_size            # frame member width
-    rail = 0.075 * p.member_size
-    # Carapace frame: posts + rails span exactly 1 m wide, 0..h tall.
+    w = 0.11 * p.wall_frame_width        # frame member width
+    rail = 0.10 * p.wall_frame_width
+    # Carapace frame: posts + rails span exactly 2.5 m wide, 0..h.
     for sx in (-1, 1):
-        geos["carapace"].box((sx * (0.5 - w / 2), 0, h / 2), (w, depth, h))
-    geos["carapace"].box((0, 0, rail / 2), (TILE, depth, rail))
-    geos["carapace"].box((0, 0, h - rail / 2), (TILE, depth, rail))
+        geos["carapace"].box((sx * (WALL_W / 2 - w / 2), 0, h / 2),
+                             (w, depth, h))
+    geos["carapace"].box((0, 0, rail / 2), (WALL_W, depth, rail))
+    geos["carapace"].box((0, 0, h - rail / 2), (WALL_W, depth, rail))
     if p.mid_rail:
-        geos["carapace"].box((0, 0, h / 2), (TILE - 2 * w, depth * 0.8,
+        geos["carapace"].box((0, 0, h / 2), (WALL_W - 2 * w, depth * 0.8,
                                              rail * 0.7))
     # Segment ridges on the posts (insect-plate feel).
     n_seg = max(2, round(h / 0.22))
     for sx in (-1, 1):
         for i in range(1, n_seg):
             z = h * i / n_seg
-            geos["carapace"].box((sx * (0.5 - w / 2), 0, z),
+            geos["carapace"].box((sx * (WALL_W / 2 - w / 2), 0, z),
                                  (w * 1.12, depth * 1.06, 0.018))
-    # Translucent membrane pane, tucked under the frame.
-    pane_w, pane_h = TILE - 2 * w + 0.03, h - 2 * rail + 0.03
+    # Bark corner posts at both tile edges (wall ends / corners):
+    # column + root flare + cap, clamped inside the 1 m width so a
+    # neighbouring tile butts flush against it.
+    if p.wall_corner_post:
+        r = 0.045 * p.wall_corner_size
+        for sx in (-1, 1):
+            x = sx * (WALL_W / 2 - r * 0.72)
+            geos["bark"].tube([(x, 0, 0.0), (x, 0, h * 0.5), (x, 0, h)],
+                              [r * 1.25, r, r * 0.85], sides=8)
+            geos["bark"].blob((x, 0, 0.03), (r * 1.7, r * 1.7, 0.05),
+                              seg=9, rings=6)          # root flare
+            geos["bark"].blob((x, 0, h - 0.01), (r * 1.25, r * 1.25, r),
+                              seg=9, rings=6)          # cap knob
+    # Translucent membrane pane, tucked under the frame. Clear/tint
+    # live in the material (build_piece); bulge is geometry.
+    pane_w, pane_h = WALL_W - 2 * w + 0.03, h - 2 * rail + 0.03
     geos["membrane"].pane(pane_w, pane_h, rail - 0.015, p.pane_thickness,
                           bulge=-0.03 * p.pane_bulge)
-    # Vein branching across the pane front, seeded recursive-ish.
-    def vein(start, direction, length, radius, depth_left):
+    # Vein branching across the pane, seeded recursive, BOTH faces
+    # (a wall is seen from inside the house too). Density slider
+    # drives tree count + recursion depth; glow is material-side.
+    def vein(start, direction, length, radius, depth_left, face):
         end = start + direction * length
         end.x = clamp(end.x, -pane_w / 2 + 0.02, pane_w / 2 - 0.02)
         end.z = clamp(end.z, rail + 0.02, h - rail - 0.02)
-        end.y = -0.012 - 0.03 * p.pane_bulge * \
-            math.sin(math.pi * (end.x / pane_w + 0.5)) * \
-            math.sin(math.pi * clamp((end.z - rail) / max(pane_h, 1e-6), 0, 1))
+        end.y = face * (0.012 + 0.03 * p.pane_bulge *
+                        math.sin(math.pi * (end.x / pane_w + 0.5)) *
+                        math.sin(math.pi * clamp(
+                            (end.z - rail) / max(pane_h, 1e-6), 0, 1)))
         pts = wander_path(rng, start, end, 4, 0.03 * p.variation + 0.005)
         geos["vein"].tube(pts, [radius * (1 - 0.45 * i / 4) for i in range(5)],
                           sides=5)
@@ -1432,31 +1584,45 @@ def build_chitin_glass(p, rng):
                         0,
                         direction.x * math.sin(ang) + direction.z * math.cos(ang)))
             vein(end, d.normalized(), length * rng.uniform(0.55, 0.75),
-                 radius * 0.68, depth_left - 1)
-    vein(Vector((rng.uniform(-0.1, 0.1) * p.variation, -0.014, rail + 0.01)),
-         Vector((rng.uniform(-0.15, 0.15), 0, 1)).normalized(),
-         h * 0.34, 0.010 * p.member_size, 3)
-    # a second, finer tree reaching down from the top rail
-    vein(Vector((rng.uniform(-0.3, 0.3), -0.014, h - rail - 0.01)),
-         Vector((rng.uniform(-0.3, 0.3), 0, -1)).normalized(),
-         h * 0.22, 0.006 * p.member_size, 2)
-    # Bone rivets along the rails.
-    for i in range(5):
-        x = -0.4 + 0.2 * i
+                 radius * 0.68, depth_left - 1, face)
+    dens = p.wall_vein_density
+    trees = max(0, round(dens * 3))
+    depth_left = 2 + round(dens * 1.5)
+    for face in (-1, 1):
+        for t in range(trees):
+            up = (t % 2 == 0)
+            z0 = rail + 0.01 if up else h - rail - 0.01
+            vein(Vector((rng.uniform(-0.95, 0.95), face * 0.014, z0)),
+                 Vector((rng.uniform(-0.25, 0.25), 0,
+                         1 if up else -1)).normalized(),
+                 h * rng.uniform(0.26, 0.38),
+                 0.009 * p.wall_vein_thickness, depth_left, face)
+    # Bone rivets along the rails, both faces.
+    for i in range(9):
+        x = -1.1 + 0.275 * i
         for z in (rail / 2, h - rail / 2):
-            geos["bone"].cone((x, -depth / 2, z), (x, -depth / 2 - 0.03, z),
-                              0.013 * p.member_size, sides=6)
-    # Moss along the bottom rail + a vine climbing one post.
+            for face in (-1, 1):
+                geos["bone"].cone((x, face * depth / 2, z),
+                                  (x, face * (depth / 2 + 0.03), z),
+                                  0.013 * p.member_size, sides=6)
+    # Moss along both rails, both faces.
     def moss_place(r):
-        return (r.uniform(-0.44, 0.44), r.choice((-1, 1)) * depth * 0.32,
-                rail + 0.01), 0.06
-    _moss_scatter(geos["moss"], rng, p, round(14 * p.moss_amount), moss_place)
-    if p.vine_amount > 0.02:
-        sx = rng.choice((-1, 1))
+        return (r.uniform(-1.15, 1.15), r.choice((-1, 1)) * depth * 0.32,
+                r.choice((rail + 0.01, h - rail - 0.01))), 0.06
+    _moss_scatter(geos["moss"], rng, p,
+                  round(20 * p.wall_moss_amount), moss_place)
+    # Climbing vines: count from the vine slider, alternating
+    # post/face so front and back both grow.
+    for vi in range(round(p.wall_vine_amount * 3)):
+        sx = -1 if vi % 2 == 0 else 1
+        face = -1 if vi % 3 else 1
         _vine_run(geos, rng, p,
-                  Vector((sx * (0.5 - w / 2), -depth / 2 - 0.01, 0.02)),
-                  Vector((-sx * 0.18, -depth / 2 - 0.01, h - rail - 0.02)),
-                  steps=9)
+                  Vector((sx * (WALL_W / 2 - w / 2),
+                          face * (depth / 2 + 0.01), 0.02)),
+                  Vector((sx * rng.uniform(0.75, 1.12),
+                          face * (depth / 2 + 0.01), h - rail - 0.02)),
+                  steps=11, wander=0.16)
+    _caulk_trim(geos, rng, p, WALL_W / 2, h, depth)
     return geos
 
 
@@ -1593,9 +1759,146 @@ def build_briar_wall(p, rng):
     return geos
 
 
+def _square_boundary(angle, half_w, height):
+    """Point where the ray from the iris centre at `angle` exits the
+    socket rectangle [-half_w, half_w] x [0, height] (XZ plane)."""
+    dx, dz = math.cos(angle), math.sin(angle)
+    t = 1e9
+    if abs(dx) > 1e-9:
+        t = min(t, half_w / abs(dx))
+    if dz > 1e-9:
+        t = min(t, (height - IRIS_CENTRE_Z) / dz)
+    elif dz < -1e-9:
+        t = min(t, IRIS_CENTRE_Z / -dz)
+    return Vector((dx * t, 0, IRIS_CENTRE_Z + dz * t))
+
+
+def build_iris_socket(p, rng):
+    """Wall panel around the house iris (Adam, 2026-12-17): filler
+    segments run from the iris ring out to a square tile edge
+    (default one 2.5x2.5 m wall panel), so the
+    door sits IN a wall with no gap. Membrane/bark wedges alternate
+    (style slider), carapace ribs run ring->square, a collar ring
+    overlaps the iris tube, corner posts at the square corners,
+    veins/moss/vine shared with the chitin-glass wall sliders.
+    The passage stays open: filler lives outside the ring, and the
+    sill is flush with the floor datum (z=0): the bottom plate
+    sits below datum, no raised threshold to step over."""
+    geos = {r: Geo() for r in RECIPES_USED}
+    W, H, depth = p.socket_width, p.socket_height, p.wall_thickness
+    half_w = W / 2
+    frame = 0.085 * p.wall_frame_width
+    # Square outer frame (carapace); sill plate below datum, flush.
+    for sx in (-1, 1):
+        geos["carapace"].box((sx * (half_w - frame / 2), 0, H / 2),
+                             (frame, depth, H))
+    geos["carapace"].box((0, 0, H - frame / 2), (W, depth, frame))
+    geos["carapace"].box((0, 0, -0.025), (W, depth * 1.15, 0.05))
+    # Filler wedges ring -> square.
+    segs = max(12, round(p.socket_segments))
+    style = p.socket_filler
+    for i in range(segs):
+        a0 = 2 * math.pi * i / segs
+        a1 = 2 * math.pi * (i + 1) / segs
+        # inner edge just inside the iris outer ellipse: overlap
+        inner0 = Vector(((IRIS_OUTER_RX - 0.04) * math.cos(a0), 0,
+                         IRIS_CENTRE_Z + (IRIS_OUTER_RZ - 0.04) * math.sin(a0)))
+        inner1 = Vector(((IRIS_OUTER_RX - 0.04) * math.cos(a1), 0,
+                         IRIS_CENTRE_Z + (IRIS_OUTER_RZ - 0.04) * math.sin(a1)))
+        outer0 = _square_boundary(a0, half_w, H)
+        outer1 = _square_boundary(a1, half_w, H)
+        if style == 'MEMBRANE':
+            recipe, bulge = "membrane", 0.035 * p.pane_bulge
+        elif style == 'BARK':
+            recipe, bulge = "bark", 0.0
+        else:                            # MIXED: alternate wedges
+            recipe, bulge = (("membrane", 0.035 * p.pane_bulge)
+                             if i % 3 != 2 else ("bark", 0.0))
+        # Wedge depth a touch under frame depth; membrane thinner.
+        wd = depth * (0.55 if recipe == "membrane" else 0.85)
+        geos[recipe].wedge(inner0, inner1, outer0, outer1, wd,
+                           bulge=bulge)
+        # Carapace rib along each segment boundary, ring -> square.
+        rib_r = 0.026 * p.socket_rib_size
+        mid = inner0.lerp(outer0, 0.5)
+        geos["carapace"].tube(
+            [(inner0.x, 0, inner0.z), (mid.x, 0, mid.z),
+             (outer0.x, 0, outer0.z)],
+            [rib_r * 1.25, rib_r, rib_r * 0.8], sides=7)
+        # Glow vein riding the rib, both faces (density gate),
+        # stopping short of the square edge so it reads as a vein
+        # in the filler, not a nail through the frame.
+        if rng.random() < p.wall_vein_density:
+            tip = inner0.lerp(outer0, 0.82)
+            for face in (-1, 1):
+                geos["vein"].tube(
+                    [(inner0.x, face * (depth / 2 - 0.02), inner0.z),
+                     (mid.x, face * (depth / 2 - 0.015), mid.z),
+                     (tip.x, face * (depth / 2 - 0.02), tip.z)],
+                    [0.005 * p.wall_vein_thickness] * 3, sides=5)
+            geos["resin"].blob((tip.x, -depth / 2 + 0.01, tip.z),
+                               (0.011, 0.011, 0.011), seg=7, rings=5)
+    # Collar rings overlapping the iris tube, both faces: the seam
+    # where socket meets door reads grown-over, not butted.
+    for face in (-1, 1):
+        pts = []
+        for i in range(49):
+            a = 2 * math.pi * i / 48
+            pts.append(((IRIS_OUTER_RX + 0.015) * math.cos(a),
+                        face * (depth / 2 - 0.01),
+                        IRIS_CENTRE_Z + (IRIS_OUTER_RZ + 0.015) * math.sin(a)))
+        geos["carapace"].tube(pts, [0.034 * p.socket_rib_size] * len(pts),
+                              sides=7)
+    # Corner posts at the square corners + root flares.
+    if p.wall_corner_post:
+        r = 0.055 * p.wall_corner_size
+        for sx in (-1, 1):
+            x = sx * (half_w - r * 0.72)
+            geos["bark"].tube([(x, 0, 0.0), (x, 0, H * 0.5), (x, 0, H)],
+                              [r * 1.25, r, r * 0.85], sides=8)
+            geos["bark"].blob((x, 0, 0.04), (r * 1.8, r * 1.8, 0.06),
+                              seg=9, rings=6)
+            geos["bark"].blob((x, 0, H - 0.01), (r * 1.3, r * 1.3, r),
+                              seg=9, rings=6)
+    # Bone pegs along the top frame, both faces.
+    for i in range(7):
+        x = -half_w + 0.25 + i * (W - 0.5) / 6
+        for face in (-1, 1):
+            geos["bone"].cone((x, face * depth / 2, H - frame / 2),
+                              (x, face * (depth / 2 + 0.03), H - frame / 2),
+                              0.014 * p.member_size, sides=6)
+    # Moss in the bottom corners + along the threshold.
+    def moss_place(r):
+        # Corners + threshold only -- never in the doorway opening.
+        if r.random() < 0.6:
+            x = r.choice((-1, 1)) * r.uniform(half_w - 0.45, half_w - 0.08)
+            z = r.uniform(0.05, 0.55)
+        else:
+            x, z = r.uniform(-0.8, 0.8), r.uniform(0.02, 0.07)
+        return (x, r.choice((-1, 1)) * depth * 0.35, z), 0.07
+    _moss_scatter(geos["moss"], rng, p,
+                  round(24 * p.wall_moss_amount), moss_place)
+    # Vines climbing the side frames.
+    for vi in range(round(p.wall_vine_amount * 3)):
+        sx = -1 if vi % 2 == 0 else 1
+        face = -1 if vi % 3 else 1
+        _vine_run(geos, rng, p,
+                  Vector((sx * (half_w - frame / 2),
+                          face * (depth / 2 + 0.01), 0.02)),
+                  Vector((sx * rng.uniform(1.05, 1.35),
+                          face * (depth / 2 + 0.01), H - frame - 0.02)),
+                  steps=11)
+    # Caulk trim: corners/top/bottom-outside-doorway; the collar
+    # ring is the caulk where socket meets iris.
+    _caulk_trim(geos, rng, p, half_w, H, depth, bottom_gap=0.98)
+    return geos
+
+
+
 BUILDERS = {"ROOT_FLOOR": build_root_floor,
             "CHITIN_GLASS": build_chitin_glass,
-            "BRIAR_WALL": build_briar_wall}
+            "BRIAR_WALL": build_briar_wall,
+            "IRIS_SOCKET": build_iris_socket}
 
 
 # --------------------------------------------------------------------------
@@ -1603,15 +1906,24 @@ BUILDERS = {"ROOT_FLOOR": build_root_floor,
 # --------------------------------------------------------------------------
 def _clamp_geos(geos, piece, p):
     """Hard guarantee of the tiling contract, whatever the sliders do:
-    floor verts stay in the 1x1 m square, wall verts in the 1 m width
+    floor verts stay in the slab square, wall verts in panel width
     and 0..height. Cut faces sit flush on the seam, so a neighbour
     tile continues the root/strand instead of overlapping it."""
     for geo in geos.values():
         out = []
         for v in geo.verts:
-            x = clamp(v.x, -TILE / 2, TILE / 2)
+            if piece == "IRIS_SOCKET":
+                out.append(Vector((clamp(v.x, -p.socket_width / 2,
+                                         p.socket_width / 2), v.y,
+                                   clamp(v.z, -0.05, p.socket_height))))
+                continue
+            half = (WALL_W / 2 if piece == "CHITIN_GLASS"
+                    else p.floor_size / 2 if piece == "ROOT_FLOOR"
+                    else TILE / 2)
+            x = clamp(v.x, -half, half)
             if piece == "ROOT_FLOOR":
-                out.append(Vector((x, clamp(v.y, -TILE / 2, TILE / 2), v.z)))
+                out.append(Vector((x, clamp(v.y, -p.floor_size / 2,
+                                            p.floor_size / 2), v.z)))
             else:
                 out.append(Vector((x, v.y, clamp(v.z, 0.0, p.wall_height))))
         geo.verts = out
@@ -1684,33 +1996,16 @@ def _empty(name, location, piece, parent=None, component="root_empty"):
     return obj
 
 
-def build_piece(p, piece, location, tile_index=0, parent=None):
-    """Build one tile at `location` (its origin: floor top centre /
-    wall base centre). Returns the parent empty."""
-    rng = random.Random(p.seed + tile_index * 7919 +
-                        PIECES.index(piece) * 104729)
-    geos = BUILDERS[piece](p, rng)
-    _clamp_geos(geos, piece, p)
-    root = _empty(f"WeirdHomestead_{PIECE_LABEL[piece]}", location, piece,
-                  parent=parent)
-    root["piece"] = piece
-    root["seed"] = p.seed + tile_index
-    for recipe, geo in geos.items():
-        if not geo.faces:
+def _apply_concept_materials(p, piece, recipes):
+    """Concept sliders that live in the material (vein/berry glow,
+    leaf palette), applied AFTER every material exists: creating a
+    later material can trigger a folder-recipe scan/refresh that
+    would otherwise stomp an earlier override back to recipe
+    values (found by the v1.3 wall-glow test)."""
+    for recipe in recipes:
+        mat = bpy.data.materials.get(f"Homestead_{recipe} [{recipe}]")
+        if mat is None:
             continue
-        mat = bf_make_material(f"Homestead_{recipe} [{recipe}]", recipe,
-                               p, owner=BF_OWNER)
-        if recipe == "membrane":
-            # Pane translucency: alpha is not a recipe field and
-            # bf_refresh_materials never touches it, so it survives
-            # dial moves and folder reloads.
-            bsdf = next((n for n in mat.node_tree.nodes
-                         if n.type == "BSDF_PRINCIPLED"), None)
-            if bsdf is not None and "Alpha" in bsdf.inputs:
-                bsdf.inputs["Alpha"].default_value = p.pane_alpha
-        # Concept sliders that live in the material: vein/berry glow
-        # strength and the alien leaf palette. Applied after the recipe
-        # so folder materials still carry the base look.
         bsdf = next((n for n in mat.node_tree.nodes
                      if n.type == "BSDF_PRINCIPLED"), None)
         if bsdf is not None:
@@ -1724,6 +2019,14 @@ def build_piece(p, piece, location, tile_index=0, parent=None):
                 c = palettes[p.fence_leaf_palette]
                 bsdf.inputs["Base Color"].default_value = (*c, 1.0)
                 mat.diffuse_color = (*c, 1.0)
+            if recipe == "vein" and piece in ("CHITIN_GLASS",
+                                              "IRIS_SOCKET"):
+                for key in ("Emission Color", "Emission"):
+                    if key in bsdf.inputs:
+                        bsdf.inputs[key].default_value = (0.08, 0.9, 0.18, 1.0)
+                if "Emission Strength" in bsdf.inputs:
+                    bsdf.inputs["Emission Strength"].default_value = \
+                        2.0 * p.wall_vein_glow
             if recipe == "vein" and piece == "ROOT_FLOOR":
                 for key in ("Emission Color", "Emission"):
                     if key in bsdf.inputs:
@@ -1741,10 +2044,51 @@ def build_piece(p, piece, location, tile_index=0, parent=None):
                 if "Emission Strength" in bsdf.inputs:
                     bsdf.inputs["Emission Strength"].default_value = \
                         0.9 * p.fence_berry_glow
+
+
+def build_piece(p, piece, location, tile_index=0, parent=None):
+    """Build one tile at `location` (its origin: floor top centre /
+    wall base centre). Returns the parent empty."""
+    rng = random.Random(p.seed + tile_index * 7919 +
+                        PIECES.index(piece) * 104729)
+    geos = BUILDERS[piece](p, rng)
+    _clamp_geos(geos, piece, p)
+    root = _empty(f"WeirdHomestead_{PIECE_LABEL[piece]}", location, piece,
+                  parent=parent)
+    root["piece"] = piece
+    root["seed"] = p.seed + tile_index
+    for recipe, geo in geos.items():
+        if not geo.faces:
+            continue
+        mat = bf_make_material(f"Homestead_{recipe} [{recipe}]", recipe,
+                               p, owner=BF_OWNER)
+        if recipe == "membrane" and piece in ("CHITIN_GLASS",
+                                              "IRIS_SOCKET"):
+            # Pane clear slider: 0 = frosted/opaque, 1 = clear
+            # chitin-glass. Alpha is not a recipe field and
+            # bf_refresh_materials never touches it, so it survives
+            # dial moves and folder reloads. Tint rides the shared
+            # membrane colour dial (synced by _pane_tint_update).
+            bsdf = next((n for n in mat.node_tree.nodes
+                         if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is not None and "Alpha" in bsdf.inputs:
+                bsdf.inputs["Alpha"].default_value = \
+                    0.88 - 0.80 * p.pane_clear
+            mat.diffuse_color = (*tuple(p.pane_tint),
+                                 0.88 - 0.80 * p.pane_clear)
+            if hasattr(mat, "blend_method"):
+                mat.blend_method = 'BLEND'
+            if hasattr(mat, "surface_render_method"):
+                try:
+                    mat.surface_render_method = 'BLENDED'
+                except Exception:
+                    pass
         component = COMPONENT_BY_PIECE_RECIPE[piece].get(recipe, recipe)
         _mesh_object(f"{PIECE_LABEL[piece]}_{component} [{recipe}]",
                      geo, mat, root, piece, recipe=recipe,
                      component=component)
+    _apply_concept_materials(p, piece,
+                             [r for r, g in geos.items() if g.faces])
     return root
 
 
@@ -1805,9 +2149,9 @@ def _apply_reference_visibility(p):
 def _origin(p):
     loc = bpy.context.scene.cursor.location.copy()
     if p.snap_to_grid:
-        loc.x = round(loc.x / TILE) * TILE
-        loc.y = round(loc.y / TILE) * TILE
-        loc.z = round(loc.z / TILE) * TILE
+        loc.x = round(loc.x / WALL_W) * WALL_W
+        loc.y = round(loc.y / WALL_W) * WALL_W
+        loc.z = round(loc.z / WALL_W) * WALL_W
     return loc
 
 
@@ -1821,34 +2165,83 @@ def build(p, mode=None):
     origin = _origin(p)
     root = _empty("WeirdHomestead", origin, "ROOT")
     root["mode"] = mode
-    if mode == "PATCH":
+    if mode == "PATCH" and p.piece == "IRIS_SOCKET":
+        # Door-wall assembly: floor patch, socket panel centred on
+        # the back edge, one 2.5 m chitin-glass panel flanking each
+        # side flush at the socket edge -- iris in one wall panel,
+        # wall all around, no gap.
+        rows = max(2, p.tile_rows)
+        idx = 0
+        for iy in range(rows):
+            for ix in range(3):   # one 2.5 m slab per wall panel
+                build_piece(p, "ROOT_FLOOR",
+                            Vector(((ix - 1) * p.floor_size,
+                                    -(iy + 0.5) * p.floor_size, 0)),
+                            tile_index=idx, parent=root)
+                idx += 1
+        back_y = 0.0
+        build_piece(p, "IRIS_SOCKET", Vector((0, back_y, 0)),
+                    tile_index=idx, parent=root)
+        idx += 1
+        for sx in (-1, 1):   # one 2.5 m wall panel each side, flush
+            build_piece(p, "CHITIN_GLASS",
+                        Vector((sx * (p.socket_width / 2 + WALL_W / 2),
+                                back_y, 0)),
+                        tile_index=idx, parent=root)
+            idx += 1
+        msg = (f"iris-in-wall assembly: {p.socket_width:.1f}x"
+               f"{p.socket_height:.1f} m socket panel + flanking "
+               f"2.5 m walls + 3x{rows} floor slabs")
+        human_loc = Vector((p.socket_width / 2 + WALL_W + 0.55, 0, 0))
+        extent = 4
+    elif mode == "PATCH":
         cols, rows = p.tile_cols, p.tile_rows
         wall = p.piece if p.piece != "ROOT_FLOOR" else "CHITIN_GLASS"
         idx = 0
         for iy in range(rows):
             for ix in range(cols):
                 build_piece(p, "ROOT_FLOOR",
-                            Vector(((ix - (cols - 1) / 2) * TILE,
-                                    (iy - (rows - 1) / 2) * TILE, 0)),
+                            Vector(((ix - (cols - 1) / 2) * p.floor_size,
+                                    (iy - (rows - 1) / 2) * p.floor_size, 0)),
                             tile_index=idx, parent=root)
                 idx += 1
         for ix in range(cols):  # wall row on the back (+Y) edge
-            piece = wall if ix % 2 == 0 else (
-                "BRIAR_WALL" if wall == "CHITIN_GLASS" else "CHITIN_GLASS")
+            if wall == "CHITIN_GLASS":
+                # 2.5 m panels side by side, flush seams
+                piece, wx = wall, (ix - (cols - 1) / 2) * WALL_W
+            else:
+                piece = wall if ix % 2 == 0 else "CHITIN_GLASS"
+                wx = (ix - (cols - 1) / 2) * TILE
             build_piece(p, piece,
-                        Vector(((ix - (cols - 1) / 2) * TILE,
-                                rows * TILE / 2, 0)),
+                        Vector((wx, rows * p.floor_size / 2, 0)),
                         tile_index=idx, parent=root)
             idx += 1
-        msg = (f"{cols}x{rows} root floor patch + {cols} wall tiles "
-               f"({cols * TILE:.0f}x{rows * TILE:.0f} m)")
-        human_loc = Vector((cols * TILE / 2 + 0.55, 0, 0))
+        msg = (f"{cols}x{rows} root floor slabs + {cols} wall panels "
+               f"({cols * p.floor_size:.1f}x{rows * p.floor_size:.1f} m)")
+        human_loc = Vector((cols * p.floor_size / 2 + 0.55, 0, 0))
         extent = max(cols, rows)
     else:
         build_piece(p, p.piece, Vector((0, 0, 0)), parent=root)
-        msg = f"{PIECE_LABEL[p.piece]} tile (1.000 m footprint)"
-        human_loc = Vector((0.95, 0, 0))
-        extent = 2
+        if p.piece == "IRIS_SOCKET":
+            msg = (f"IrisSocket panel ({p.socket_width:.1f}x"
+                   f"{p.socket_height:.1f} m, ring hole for the "
+                   f"house iris)")
+            human_loc = Vector((p.socket_width / 2 + 0.55, 0, 0))
+            extent = 3
+        elif p.piece == "ROOT_FLOOR":
+            msg = (f"RootFloor slab ({p.floor_size:.1f}x"
+                   f"{p.floor_size:.1f} m)")
+            human_loc = Vector((p.floor_size / 2 + 0.55, 0, 0))
+            extent = 3
+        elif p.piece == "CHITIN_GLASS":
+            msg = (f"ChitinGlass wall panel ({WALL_W:.1f}x"
+                   f"{p.wall_height:.1f} m)")
+            human_loc = Vector((WALL_W / 2 + 0.55, 0, 0))
+            extent = 3
+        else:
+            msg = f"{PIECE_LABEL[p.piece]} tile (1.000 m footprint)"
+            human_loc = Vector((0.95, 0, 0))
+            extent = 2
     build_human(p, human_loc, root)
     build_grid(p, Vector((0, 0, 0)), root, extent=extent)
     # Safety net: anything a builder forgot gets tagged from its
@@ -1888,6 +2281,23 @@ def schedule_rebuild(self, context):
     bpy.app.timers.register(cb, first_interval=0.4)
 
 
+def _wall_gloss_update(self, context):
+    """Frame gloss shortcut -> shared carapace gloss dial (one
+    editor of record in Materials; this slider mirrors it)."""
+    p = context.scene.weird_homestead
+    if abs(p.mat_carapace_gloss - p.wall_frame_gloss) > 1e-6:
+        p.mat_carapace_gloss = p.wall_frame_gloss
+    schedule_rebuild(self, context)
+
+
+def _pane_tint_update(self, context):
+    """Pane tint shortcut -> shared membrane colour dial."""
+    p = context.scene.weird_homestead
+    if tuple(p.mat_membrane_color) != tuple(p.pane_tint):
+        p.mat_membrane_color = tuple(p.pane_tint)
+    schedule_rebuild(self, context)
+
+
 def _reference_toggle(self, context):
     _apply_reference_visibility(context.scene.weird_homestead)
 
@@ -1904,15 +2314,20 @@ class WeirdHomesteadProps(bpy.types.PropertyGroup):
         "piece": E(name="Piece", default='ROOT_FLOOR',
                    update=schedule_rebuild, items=(
                        ('ROOT_FLOOR', "Root Floor Tile",
-                        "1x1 m bark slab with a root network, moss, vines"),
+                        "2.5x2.5 m bark slab with a root network, moss, vines"),
                        ('CHITIN_GLASS', "Chitin-Glass Wall",
-                        "1 m carapace frame, translucent veined membrane"),
+                        "2.5x2.5 m carapace frame, translucent veined membrane"),
                        ('BRIAR_WALL', "Briar Wall / Fence",
-                        "1 m woven thorn fence"))),
+                        "1 m woven thorn fence"),
+                       ('IRIS_SOCKET', "Iris Wall Socket",
+                        "2.5x2.5 m wall panel around the house "
+                        "iris ring -- filler to the square edge, "
+                        "no gap"))),
         "live_update": B(name="Live rebuild on slider change", default=True),
-        "snap_to_grid": B(name="Snap build origin to 1 m grid", default=True,
-                          description="Build origin rounds to whole metres "
-                                      "so tiles land edge-to-edge"),
+        "snap_to_grid": B(name="Snap build origin to 2.5 m grid", default=True,
+                          description="Build origin rounds to the "
+                                      "2.5 m panel increment so slabs "
+                                      "and panels land edge-to-edge"),
         "last_mode": E(name="Last build mode", default='SINGLE',
                        items=(('SINGLE', "Single", ""), ('PATCH', "Patch", ""))),
         "tile_cols": I(name="Patch columns", default=2, min=1, max=8,
@@ -1920,11 +2335,17 @@ class WeirdHomesteadProps(bpy.types.PropertyGroup):
         "tile_rows": I(name="Patch rows", default=2, min=1, max=8,
                        update=schedule_rebuild),
         # size / thickness
-        "wall_height": F(name="Wall height (m)", default=1.0, min=0.5,
-                         max=2.6, update=schedule_rebuild,
-                         description="Wall tile height; width stays 1 m. "
-                                     "1.0 = square tile, stack for taller"),
-        "floor_thickness": F(name="Floor thickness", default=0.12, min=0.04,
+        "wall_height": F(name="Wall height (m)", default=2.5, min=1.0,
+                         max=3.5, update=schedule_rebuild,
+                         description="Wall panel height; width 2.5 m. "
+                                     "2.5 = square standard panel"),
+        "trim_amount": F(name="Caulk trim amount", default=1.0, min=0.0,
+                         max=2.0, update=schedule_rebuild,
+                         description="Grown vine/border trim hiding "
+                                     "wall/floor/panel seams and corners"),
+        "trim_size": F(name="Caulk trim size", default=1.0, min=0.3,
+                       max=2.5, update=schedule_rebuild),
+        "floor_thickness": F(name="Floor slab thickness", default=0.10, min=0.04,
                              max=0.35, update=schedule_rebuild),
         "wall_thickness": F(name="Wall thickness", default=0.14, min=0.06,
                             max=0.40, update=schedule_rebuild),
@@ -1941,6 +2362,73 @@ class WeirdHomesteadProps(bpy.types.PropertyGroup):
                       update=schedule_rebuild),
         "weave_rows": I(name="Briar weave rows / m", default=7, min=2,
                         max=10, update=schedule_rebuild),
+        # chitin-glass wall (v1.3 dedicated sliders; socket shares
+        # frame/pane/vein/moss/vine so door wall matches side walls)
+        "wall_frame_width": F(name="Frame width", default=1.0, min=0.4,
+                              max=2.4, update=schedule_rebuild,
+                              description="Carapace frame member width"),
+        "wall_frame_gloss": F(name="Frame gloss", default=0.85, min=0.0,
+                              max=1.0, update=_wall_gloss_update,
+                              description="0 = matte, 1 = wet glossy "
+                                          "shell (mirrors Materials "
+                                          "carapace gloss)"),
+        "pane_clear": F(name="Pane clear (0 frosted, 1 clear)",
+                        default=0.45, min=0.0, max=1.0,
+                        update=schedule_rebuild,
+                        description="Clear chitin-glass recipe: slide "
+                                    "to 1 for a see-through pane"),
+        "pane_tint": bpy.props.FloatVectorProperty(
+            name="Pane tint", subtype='COLOR', size=3, min=0.0, max=1.0,
+            default=(0.45, 0.72, 0.62), update=_pane_tint_update,
+            description="Membrane pane colour (mirrors Materials "
+                        "membrane colour)"),
+        "wall_vein_density": F(name="Vein density", default=0.65,
+                               min=0.0, max=1.5,
+                               update=schedule_rebuild,
+                               description="Branching glow veins on "
+                                           "both pane faces"),
+        "wall_vein_glow": F(name="Vein glow", default=0.7, min=0.0,
+                            max=2.0, update=schedule_rebuild),
+        "wall_vein_thickness": F(name="Vein thickness", default=1.0,
+                                 min=0.4, max=2.5,
+                                 update=schedule_rebuild),
+        "wall_moss_amount": F(name="Wall moss", default=0.45, min=0.0,
+                              max=1.5, update=schedule_rebuild),
+        "wall_vine_amount": F(name="Wall vines", default=0.5, min=0.0,
+                              max=1.5, update=schedule_rebuild,
+                              description="Climbing vines, front and "
+                                          "back faces"),
+        "wall_corner_post": B(name="Corner posts", default=True,
+                              update=schedule_rebuild,
+                              description="Bark posts at tile edges / "
+                                          "socket corners"),
+        "wall_corner_size": F(name="Corner post size", default=1.0,
+                              min=0.4, max=2.2,
+                              update=schedule_rebuild),
+        # iris wall socket (v1.3)
+        "socket_width": F(name="Socket width (m)", default=2.5, min=2.4,
+                          max=4.0, update=schedule_rebuild,
+                          description="Panel width; 2.5 = one standard "
+                                      "wall panel"),
+        "socket_height": F(name="Socket height (m)", default=2.5,
+                           min=2.5, max=4.0, update=schedule_rebuild,
+                           description="Panel height; 2.5 = one "
+                                       "standard wall panel"),
+        "socket_segments": I(name="Filler segments", default=36, min=12,
+                             max=72, update=schedule_rebuild,
+                             description="Wedges from ring to square "
+                                         "edge"),
+        "socket_filler": E(name="Filler style", default='MIXED',
+                           update=schedule_rebuild, items=(
+                               ('MIXED', "Mixed membrane + bark", ""),
+                               ('MEMBRANE', "All membrane pane", ""),
+                               ('BARK', "All bark", ""))),
+        "socket_rib_size": F(name="Rib / collar size", default=1.0,
+                             min=0.4, max=2.2,
+                             update=schedule_rebuild,
+                             description="Carapace ribs ring-to-square "
+                                         "and collar over the iris "
+                                         "tube"),
         # growth
         "moss_amount": F(name="Moss amount", default=0.45, min=0.0, max=1.0,
                          update=schedule_rebuild),
@@ -1959,7 +2447,11 @@ class WeirdHomesteadProps(bpy.types.PropertyGroup):
         "thorn_size": F(name="Thorn size", default=1.0, min=0.4, max=2.2,
                         update=schedule_rebuild),
         # root floor (concept v1 sliders)
-        "floor_root_count": I(name="Root count", default=20, min=8, max=44,
+        "floor_size": F(name="Floor slab size (m)", default=2.5, min=1.0,
+                        max=4.0, update=schedule_rebuild,
+                        description="Square slab edge; 2.5 matches the "
+                                    "wall panel increment"),
+        "floor_root_count": I(name="Root count", default=34, min=8, max=80,
                               update=schedule_rebuild),
         "floor_root_thickness": F(name="Root thickness", default=1.0, min=0.4,
                                   max=2.2, update=schedule_rebuild),
@@ -2099,7 +2591,7 @@ class WEIRDHOMESTEAD_PT_main(_Panel):
         lay.prop(p, "snap_to_grid")
         lay.label(text="Tiles are exactly 1.000 m in footprint;",
                   icon='SNAP_GRID')
-        lay.label(text="decoration is clamped inside the seam.")
+        lay.label(text="wall/socket/floor panels are 2.5x2.5 m.")
 
 
 class WEIRDHOMESTEAD_PT_size(_Panel):
@@ -2110,11 +2602,11 @@ class WEIRDHOMESTEAD_PT_size(_Panel):
 
     def draw(self, context):
         lay, p = self.layout, self.props(context)
-        for k in ("wall_height", "floor_thickness", "wall_thickness",
-                  "member_size", "pane_thickness", "pane_bulge",
-                  "pane_alpha", "weave_rows"):
+        for k in ("trim_amount", "trim_size", "floor_thickness",
+                  "member_size", "weave_rows"):
             lay.prop(p, k, slider=True)
-        lay.prop(p, "mid_rail")
+        lay.label(text="Wall size/frame/pane: Chitin-Glass Wall panel.",
+                  icon='INFO')
 
 
 class WEIRDHOMESTEAD_PT_growth(_Panel):
@@ -2139,7 +2631,7 @@ class WEIRDHOMESTEAD_PT_floor(_Panel):
 
     def draw(self, context):
         lay, p = self.layout, self.props(context)
-        for k in ("floor_root_count", "floor_root_thickness",
+        for k in ("floor_size", "floor_root_count", "floor_root_thickness",
                   "floor_root_wander", "floor_gap_amount", "floor_vein_glow",
                   "floor_edge_overlap", "floor_wear"):
             lay.prop(p, k, slider=True)
@@ -2155,7 +2647,8 @@ class WEIRDHOMESTEAD_PT_fence(_Panel):
 
     def draw(self, context):
         lay, p = self.layout, self.props(context)
-        lay.prop(p, "wall_height", slider=True, text="Fence height (m)")
+        lay.label(text="Fence height = Wall height (wall panel).",
+                  icon='INFO')
         for k in ("fence_withy_count", "fence_weave_tightness",
                   "fence_thorn_density", "thorn_size", "fence_thorn_hook",
                   "fence_leaf_count", "fence_berry_count", "fence_berry_glow",
@@ -2164,6 +2657,49 @@ class WEIRDHOMESTEAD_PT_fence(_Panel):
         lay.prop(p, "fence_leaf_shape", text="Leaf shape")
         lay.prop(p, "fence_leaf_palette", text="Leaf palette")
         lay.prop(p, "fence_gate_gap")
+
+
+class WEIRDHOMESTEAD_PT_wall(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_wall"
+    bl_label = "Chitin-Glass Wall"
+    bl_parent_id = "WEIRDHOMESTEAD_PT_main"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        lay, p = self.layout, self.props(context)
+        lay.label(text="2.5 m wide panel; height defaults 2.5 m.",
+                  icon='SNAP_GRID')
+        for k in ("wall_height", "wall_thickness", "wall_frame_width",
+                  "wall_frame_gloss", "pane_clear", "pane_thickness",
+                  "pane_bulge", "wall_vein_density", "wall_vein_glow",
+                  "wall_vein_thickness", "wall_moss_amount",
+                  "wall_vine_amount", "wall_corner_size"):
+            lay.prop(p, k, slider=True)
+        lay.prop(p, "pane_tint")
+        lay.prop(p, "mid_rail")
+        lay.prop(p, "wall_corner_post")
+        lay.label(text="Seed is in Seed & Variation.", icon='INFO')
+
+
+class WEIRDHOMESTEAD_PT_socket(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_socket"
+    bl_label = "Iris Wall Socket"
+    bl_parent_id = "WEIRDHOMESTEAD_PT_main"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        lay, p = self.layout, self.props(context)
+        lay.label(text="One 2.5x2.5 m panel around the house iris ring:",
+                  icon='HOME')
+        lay.label(text="filler wedges ring -> square edge, no gap.")
+        lay.label(text="Frame/pane/vein/moss/vine dials: wall panel.")
+        for k in ("socket_width", "socket_height", "socket_segments",
+                  "socket_rib_size"):
+            lay.prop(p, k, slider=True)
+        lay.prop(p, "socket_filler", text="Filler style")
+        lay.label(text="Build Tiled Patch with socket selected =",
+                  icon='INFO')
+        lay.label(text="floor + socket + flanking wall panels.")
 
 
 class WEIRDHOMESTEAD_PT_variation(_Panel):
@@ -2214,6 +2750,7 @@ CLASSES = (WeirdHomesteadProps, WeirdHomesteadPreferences,
            bf_make_reload_operator(BF_OWNER, "weird_homestead"),
            WEIRDHOMESTEAD_PT_main, WEIRDHOMESTEAD_PT_size,
            WEIRDHOMESTEAD_PT_growth, WEIRDHOMESTEAD_PT_floor,
+           WEIRDHOMESTEAD_PT_wall, WEIRDHOMESTEAD_PT_socket,
            WEIRDHOMESTEAD_PT_fence, WEIRDHOMESTEAD_PT_variation,
            WEIRDHOMESTEAD_PT_scale, WEIRDHOMESTEAD_PT_materials)
 
