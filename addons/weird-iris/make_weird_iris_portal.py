@@ -18,6 +18,16 @@
 #   * Petals + cat's-eye membrane + resin rim. door_open is two-phase:
 #     0..0.5 petals unfurl, 0.5..1 membrane slit widens.
 #
+# v1.8: HOUSE variant (Adam, 2026-12-17). The pedestal trunk is for
+# the wilderness/Departure portal; a house door needs a flat
+# threshold you step over, not climb. House = web-version scale:
+# frame torus radius 1.0 m, tube 0.12, 2.24 m across, centre 1.2 m,
+# bottom ~0.08 m, flat root sill fused under it, no pedestal.
+# Petals CURL BACK over the portal (curl shape key, staggered per
+# petal) instead of just swinging/hiding; membrane slit is now an
+# "open" shape key (tendons too) so door_open exports as real
+# glTF animation/morphs, two-phase as ever: petals 0..0.5, slit
+# 0.5..1. Pedestal variant unchanged in shape/pose (curl 0 there).
 # v1.7: object tagging retrofit (materials library v2.1.0). Every
 # generated piece is tagged at build with bf_component (what the part
 # IS: portal_skin / petal / membrane / tendon / rim -- not just its
@@ -84,7 +94,7 @@
 bl_info = {
     "name": "BioForge Weird Iris Portal",
     "author": "Adam Bailey / Marlowe",
-    "version": (1, 7, 0),
+    "version": (1, 8, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Iris; Add > Mesh",
     "description": "Parametric iris portal grown as one fused organic unit, with sliders",
@@ -1408,11 +1418,21 @@ def ensure_playing():
 def P():
     return bpy.context.scene.weird_iris
 
+def is_house(p):
+    return getattr(p, "variant", "pedestal") == "house"
+
 def ring_rx(p):
     # Portal width: independent X scale of the opening/ring.
+    # House door is pinned to the web scale: radius 1.0 m.
+    if is_house(p):
+        return 1.0
     return p.ring_radius * p.portal_width
 
 def ring_center(p):
+    if is_house(p):
+        # Web iris: centre 1.2 m, frame 2.24 m across (r 1.0 + tube
+        # 0.12), bottom ~0.08 m over a flat threshold sill.
+        return Vector((0, 0, 1.2)), 1.0
     rz = p.ring_radius * p.ring_oval
     return Vector((0, 0, p.Y_cut + rz - p.tube * 0.95)), rz
 
@@ -1474,14 +1494,40 @@ def blob_geom(center, radii, verts, faces):
             a = base + j * seg + i; b = base + j * seg + (i + 1) % seg
             faces.append((a, b, b + seg, a + seg))
 
+def threshold_geom(verts, faces):
+    # Flat root sill for the house door: a low tapered bar under the
+    # frame (top 0.085 m) you step OVER, not a trunk you climb.
+    # Fused into the skin by the same voxel remesh as everything.
+    base = len(verts)
+    # bottom rectangle (wider) -> top rectangle (narrower, rounded feel)
+    for (hx, hy, z) in ((0.92, 0.21, 0.0), (0.88, 0.185, 0.045),
+                        (0.80, 0.15, 0.085)):
+        for (x, y) in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)):
+            verts.append((x, y, z))
+    for ring in range(2):
+        a0 = base + ring * 4
+        for i in range(4):
+            faces.append((a0 + i, a0 + (i + 1) % 4,
+                          a0 + 4 + (i + 1) % 4, a0 + 4 + i))
+    faces.append((base + 8, base + 9, base + 10, base + 11))  # top
+    faces.append((base + 3, base + 2, base + 1, base + 0))    # bottom
+
 def build_skin(p, coll):
     verts, faces = [], []
-    pedestal_geom(p, verts, faces)
-    torus_geom(p, verts, faces)
+    if is_house(p):
+        torus_geom(p, verts, faces)
+        threshold_geom(verts, faces)
+        # root feet where frame meets sill, both sides
+        for sx in (-1, 1):
+            blob_geom(Vector((sx * 0.93, 0, 0.12)),
+                      Vector((0.13, 0.14, 0.15)), verts, faces)
+    else:
+        pedestal_geom(p, verts, faces)
+        torus_geom(p, verts, faces)
     # root-grip swellings: pedestal mass climbing the ring's lower arc
     C, rz = ring_center(p)
     rng = random.Random(p.seed)
-    for k in range(9):
+    for k in range(0 if is_house(p) else 9):
         a = math.pi * (1.15 + 0.7 * k / 8) + rng.uniform(-.05, .05)  # lower arc
         cx = ring_rx(p) * math.cos(a) * 1.02
         cz = C.z + rz * math.sin(a)
@@ -1495,7 +1541,7 @@ def build_skin(p, coll):
     # one skin; bigger voxels + relax = fatter fillet.
     rem = skin.modifiers.new("FusionRemesh", 'REMESH')
     rem.mode = 'VOXEL'
-    rem.voxel_size = 0.095 - 0.045 * p.fusion
+    rem.voxel_size = (0.034 if is_house(p) else 0.095 - 0.045 * p.fusion)
     rem.use_smooth_shade = True
     sm = skin.modifiers.new("FusionRelax", 'SMOOTH')
     sm.factor = 0.45 + 0.3 * p.fusion
@@ -1607,6 +1653,20 @@ def build_petals(p, coll):
             me.attributes["pulse_phase"].data.foreach_set("value", phases)
             me.attributes.new("vein_mask", 'FLOAT', 'POINT')
             me.attributes["vein_mask"].data.foreach_set("value", masks)
+            # Curl shape key (v1.8): blade rolls BACK over the portal
+            # like an eyelid/flower petal, tip spiralling outward.
+            # Bend about local X with curvature growing along length:
+            # arc-length s=z, angle phi=K*s, so the tip ends pointing
+            # back toward the base, offset in +Y (away from viewer
+            # side is handled by the pose basis flip per face).
+            o.shape_key_add(name="Basis")
+            curl = o.shape_key_add(name="curl")
+            K = 1.85
+            for vi, vtx in enumerate(verts):
+                x, y, z = vtx
+                phi = K * z
+                curl.data[vi].co = (x, y + (1 - math.cos(phi)) / K,
+                                    math.sin(phi) / K)
             o.color = (*srgb("#8a2578"), 1)
             sol = o.modifiers.new("Thickness", 'SOLIDIFY')
             sol.thickness = 0.02
@@ -1615,19 +1675,28 @@ def build_petals(p, coll):
 
 def pose_petals(p):
     C, rz = ring_center(p)
-    phase = smoothstep(0, 0.5, p.door_open)          # petals first
+    # Petals first (door_open 0..0.5), STAGGERED: each petal starts
+    # at a different point in the phase (hash order, so neighbours
+    # don't move in lockstep) and curls back as it swings.
+    house = is_house(p)
     for side, tag in ((-1, "F"), (1, "B")):          # both faces
      for k in range(p.petal_count):
         o = bpy.data.objects.get(f"Petal{tag}{k:02d}")
         if not o:
             continue
         a = 2 * math.pi * k / max(p.petal_count,1) + 0.12
+        order = ((k * 5 + (0 if tag == "F" else 3)) % max(p.petal_count, 1))
+        start = 0.16 * order / max(p.petal_count - 1, 1)
+        phase = smoothstep(start, start + 0.34, p.door_open)
+        if o.data.shape_keys and "curl" in o.data.shape_keys.key_blocks:
+            o.data.shape_keys.key_blocks["curl"].value = \
+                phase if house else 0.0
         base = Vector((ring_rx(p) * math.cos(a), side * p.tube * 0.95,
                        C.z + rz * math.sin(a)))
         inward = Vector((-math.cos(a), 0, -math.sin(a) / p.ring_oval)).normalized()
         outward = -inward
         # blade direction: inward (closed, covering iris) -> swung out/up
-        swing = phase * 2.35
+        swing = phase * (1.92 if house else 2.35)
         # blade swings inward -> toward viewer -> outward, all petals alike
         direction = (inward * math.cos(swing)
                      + Vector((0, side, 0)) * math.sin(swing)).normalized()
@@ -1705,7 +1774,21 @@ def build_membrane(p, coll):
     return halves
 
 def pose_membrane(p):
-    phase = smoothstep(0.5, 1.0, p.door_open)        # iris second
+    # Iris second (door_open 0.5..1): slit widens via the "open"
+    # shape key, so the whole door exports as glTF morphs/animation.
+    phase = smoothstep(0.5, 1.0, p.door_open)
+    for name in ("MembraneL", "MembraneR",
+                 "MembraneTendonsL", "MembraneTendonsR"):
+        o = bpy.data.objects.get(name)
+        if o and o.data.shape_keys and \
+                "open" in o.data.shape_keys.key_blocks:
+            o.data.shape_keys.key_blocks["open"].value = phase
+
+def build_membrane_geometry(p):
+    # Closed geometry + "open" shape key (v1.8). Attributes (veins)
+    # are baked once on the closed grid; the key only moves verts,
+    # so vein texture/attributes follow the slit as it widens.
+    phase = 0.0
     rows, cols = 44, 22      # fine grid: attribute veins resolve
     for name in ("MembraneL", "MembraneR"):
         o = bpy.data.objects.get(name)
@@ -1714,7 +1797,7 @@ def pose_membrane(p):
         side = o["side"]
         segs = membrane_vein_segments(p, side)
         verts, faces = [], []
-        mcols, glows, phases, masks = [], [], [], []
+        mcols, glows, phases, masks, vms = [], [], [], [], []
         for j in range(rows + 1):
             v = j / rows * 2 - 1                       # -1 bottom .. 1 top
             for i in range(cols + 1):
@@ -1754,6 +1837,7 @@ def pose_membrane(p):
                               VEIN_PULSE[2] * g, 1.0])
                 phases.append(best_depth)
                 masks.append(vm)
+                vms.append(vm)
         for j in range(rows):
             for i in range(cols):
                 a = j * (cols + 1) + i
@@ -1772,6 +1856,17 @@ def pose_membrane(p):
         me.update()
         for poly in me.polygons:
             poly.use_smooth = True
+        o.shape_key_add(name="Basis")
+        open_key = o.shape_key_add(name="open")
+        idx = 0
+        for j in range(rows + 1):
+            v = j / rows * 2 - 1
+            for i in range(cols + 1):
+                u = i / cols
+                pt, _, _ = membrane_point(p, side, u, v, 1.0)
+                pt = pt + Vector((0, 0.010 * vms[idx], 0))
+                open_key.data[idx].co = pt
+                idx += 1
         # --- tendon cords: fan rim -> slit, both faces, thin + sunk
         tag = 'L' if side < 0 else 'R'
         to = bpy.data.objects.get(f"MembraneTendons{tag}")
@@ -1795,12 +1890,33 @@ def pose_membrane(p):
             to.data.update()
             for poly in to.data.polygons:
                 poly.use_smooth = True
+            if tf and p.membrane_tendon > 0.01:
+                # same tube construction at phase 1 = "open" key;
+                # vert count is identical by construction.
+                ov, of = [], []
+                for face in (-1, 1):
+                    for k in range(9):
+                        v0 = -0.82 + k * 0.205
+                        pts = []
+                        for s_ in range(9):
+                            u = s_ / 8.0
+                            v = v0 * (1 - u * 0.55)
+                            pt, _, _ = membrane_point(p, side, u, v, 1.0)
+                            pts.append(pt + Vector((0, face * 0.005, 0)))
+                        tube_geom(pts, 0.011 * p.membrane_tendon, ov, of,
+                                  sides=6, taper=0.35)
+                if len(ov) == len(tv):
+                    to.shape_key_add(name="Basis")
+                    ok = to.shape_key_add(name="open")
+                    for vi, co in enumerate(ov):
+                        ok.data[vi].co = co
 
 def build_rim(p, coll):
     C, rz = ring_center(p)
     rims = []
     for side, tag in ((-1, "F"), (1, "B")):   # resin rim, both faces
-     bpy.ops.mesh.primitive_torus_add(major_radius=1.0, minor_radius=0.055,
+     bpy.ops.mesh.primitive_torus_add(major_radius=1.0,
+                                     minor_radius=0.035 if is_house(p) else 0.055,
                                      major_segments=64, minor_segments=10,
                                      location=(0, side * p.tube * 0.92, C.z))
      rim = bpy.context.object
@@ -1876,6 +1992,19 @@ def vein_branches(p):
         add_path(pts, depth, radius)
 
     trunks = max(3, int(round(6 * p.veinDensity)))
+    if is_house(p):
+        # House door: veins root at the threshold/frame bottom arc
+        # and climb both arcs; no pedestal to rise up.
+        for face in (-1, 1):
+            for k in range(trunks):
+                spread = (k / max(trunks - 1, 1) - 0.5) * 1.5
+                a0 = -math.pi / 2 + spread * 0.55 + rng.uniform(-0.08, 0.08)
+                direction = 1 if spread >= 0 else -1
+                climb(a0, direction, face, 1, 0.030,
+                      rng.randint(9, 13), rng.uniform(-0.25, 0.25))
+                climb(a0, -direction, face, 2, 0.020,
+                      rng.randint(5, 8), rng.uniform(-0.4, 0.4))
+        return segs
     for face in (-1, 1):                    # front AND back
         face_phi = face * math.pi / 2       # pedestal angle of the face
         for k in range(trunks):
@@ -2030,6 +2159,14 @@ def grow_organic(p):
     tt = np.clip(pts[:, 2] / 0.07, 0, 1)
     disp = disp * (tt * tt * (3 - 2 * tt))
     new_pts = pts + normals * disp[:, None]
+    if is_house(p):
+        # Pin grown frame to web scale exactly: 2.24 m across,
+        # 2.32 m tall, sill bottom on z=0 (centre then ~1.2 m).
+        lo = new_pts.min(axis=0); hi = new_pts.max(axis=0)
+        new_pts[:, 0] = (new_pts[:, 0] - (hi[0] + lo[0]) / 2) * \
+            2.24 / max(hi[0] - lo[0], 1e-6)
+        new_pts[:, 2] = (new_pts[:, 2] - lo[2]) * \
+            2.32 / max(hi[2] - lo[2], 1e-6)
     me.vertices.foreach_set("co", new_pts.reshape(-1).astype(np.float32))
     # colour: bark gradient, dark rim -> green core in the channel
     tcol = 0.5 + 0.5 * ridge
@@ -2092,6 +2229,7 @@ def build_all(p):
         build_skin(p, coll)
         build_petals(p, coll)
         build_membrane(p, coll)
+        build_membrane_geometry(p)
         build_rim(p, coll)
         pose_petals(p)
         pose_membrane(p)
@@ -2166,6 +2304,7 @@ def on_petals(self, context):
     set_viewport_material_preview()
 
 def on_membrane(self, context):
+    build_membrane_geometry(self)
     pose_membrane(self)
 
 def on_door(self, context):
@@ -2211,6 +2350,11 @@ def _mat_update(self, context):
     bf_refresh_materials(self, BF_OWNER)
 
 class WeirdIrisProps(bpy.types.PropertyGroup):
+    variant: bpy.props.EnumProperty(
+        name="Variant",
+        items=(("pedestal", "Pedestal portal (wilderness)", ""),
+               ("house", "House door (flat threshold)", "")),
+        default="pedestal", update=on_shape)
     R: bpy.props.FloatProperty(name="R (pedestal radius)", default=2.1, min=0.4, max=4.0, update=on_shape)
     H: bpy.props.FloatProperty(name="H (parabola height)", default=8.0, min=1.0, max=20.0, update=on_shape)
     Y_cut: bpy.props.FloatProperty(name="Y_cut (pedestal height)", default=0.95, min=0.1, max=2.5, update=on_shape)
@@ -2256,6 +2400,23 @@ class WEIRDIRIS_OT_build(bpy.types.Operator):
         self.report({'INFO'}, "Weird Iris Portal built and grown — drag the sliders")
         return {'FINISHED'}
 
+class WEIRDIRIS_OT_house(bpy.types.Operator):
+    """House door preset: web scale, flat threshold, no pedestal"""
+    bl_idname = "weird_iris.house_preset"
+    bl_label = "House Door Preset (flat threshold)"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        p = context.scene.weird_iris
+        # set fields without triggering rebuild per field: variant
+        # last, its update rebuilds once with everything in place.
+        p.tube = 0.12; p.ring_radius = 1.0; p.ring_oval = 1.0
+        p.portal_width = 1.0; p.petal_length = 1.08
+        p.petal_width = 0.30; p.gnarlAmp = 0.14; p.knotAmp = 0.07
+        p.variant = "house"
+        self.report({'INFO'}, "House iris door built — flat threshold")
+        return {'FINISHED'}
+
 class WEIRDIRIS_OT_grow(bpy.types.Operator):
     """Grow bark, gnarls, knots and under-skin branching veins"""
     bl_idname = "weird_iris.grow"
@@ -2292,6 +2453,7 @@ class WEIRDIRIS_PT_panel(bpy.types.Panel):
     def draw(self, context):
         lay = self.layout
         lay.operator("weird_iris.build", icon='OUTLINER_OB_META')
+        lay.operator("weird_iris.house_preset", icon='HOME')
         lay.operator("weird_iris.grow", icon='OUTLINER_OB_META')
         if not context.scene.weird_iris.grown:
             lay.label(text="Organic sliders regrow live — no Grow poke", icon='INFO')
@@ -2306,6 +2468,7 @@ class WEIRDIRIS_PT_shape(bpy.types.Panel):
 
     def draw(self, context):
         p = context.scene.weird_iris
+        self.layout.prop(p, "variant")
         for k in ("R", "H", "Y_cut", "s_z", "portal_width", "ring_radius", "ring_oval",
                   "tube", "fusion", "seed"):
             self.layout.prop(p, k, slider=True)
@@ -2398,7 +2561,7 @@ WEIRDIRIS_Preferences.__annotations__.update(bf_preference_annotations())
 def menu_add(self, context):
     self.layout.operator("weird_iris.build", icon='OUTLINER_OB_META')
 
-CLASSES = (WeirdIrisProps, WEIRDIRIS_OT_build, WEIRDIRIS_OT_grow, WEIRDIRIS_OT_play,
+CLASSES = (WeirdIrisProps, WEIRDIRIS_OT_build, WEIRDIRIS_OT_house, WEIRDIRIS_OT_grow, WEIRDIRIS_OT_play,
            WEIRDIRIS_PT_panel, WEIRDIRIS_PT_shape,
            WEIRDIRIS_PT_organic, WEIRDIRIS_PT_life, WEIRDIRIS_PT_petals, WEIRDIRIS_PT_membrane,
            WEIRDIRIS_PT_materials, WEIRDIRIS_Preferences,
