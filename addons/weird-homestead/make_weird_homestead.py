@@ -44,7 +44,7 @@
 bl_info = {
     "name": "BioForge Weird Homestead",
     "author": "Marlowe for Adam Bailey",
-    "version": (1, 4, 1),
+    "version": (1, 5, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Homestead",
     "description": "1 m grown building tiles: root floor, chitin-glass "
@@ -1053,6 +1053,8 @@ COMPONENT_BY_PIECE_RECIPE = {
         "bark": "root", "moss": "moss", "vine": "vine", "leaf": "leaf",
         "carapace": "shell_plate", "membrane": "membrane",
         "vein": "vein", "bone": "peg", "resin": "berry",
+        # v1.5 tuple pieces: top skin / ceiling underside
+        "floor_top": "floor_top", "ceiling_membrane": "ceiling_membrane",
     },
     "CHITIN_GLASS": {
         "bark": "post", "moss": "moss", "vine": "vine", "leaf": "leaf",
@@ -1095,6 +1097,11 @@ class Geo:
         self.verts = []
         self.faces = []
         self.smooth = []
+        # Per-vertex material channels (v1.5 floor skin): name ->
+        # list aligned with verts; RGBA tuples for colour attributes
+        # (Col / vein_glow), floats for vein_mask / pulse_phase /
+        # floor_rough. Genre Reroll recolours Col/vein_glow pre-bake.
+        self.attrs = {}
 
     def _add(self, verts, faces, smooth=False):
         base = len(self.verts)
@@ -1325,142 +1332,268 @@ def _vine_run(geos, rng, p, start, end, steps=7, leaf_chance=0.55,
 
 
 
+def _value_noise(rng, cells):
+    """Seeded value-noise grid + bilinear sampler over the 1 m canvas.
+    Moss/soil patches come from this, never from disc blobs."""
+    grid = [[rng.random() for _ in range(cells + 1)]
+            for _ in range(cells + 1)]
+    def sample(x, y):
+        u = clamp((x + 0.5) * cells, 0.0, cells - 1e-6)
+        v = clamp((y + 0.5) * cells, 0.0, cells - 1e-6)
+        i, j = int(u), int(v)
+        fu, fv = u - i, v - j
+        su, sv = fu * fu * (3 - 2 * fu), fv * fv * (3 - 2 * fv)
+        a = grid[j][i] * (1 - su) + grid[j][i + 1] * su
+        b = grid[j + 1][i] * (1 - su) + grid[j + 1][i + 1] * su
+        return a * (1 - sv) + b * sv
+    return sample
+
+
+def _seg_field(paths):
+    """Bucketed segment distance field over the canvas: paths is a
+    list of (points, width, strength). Returns fn(x, y) ->
+    (profile 0..1, nearest width) with profile exp(-(d/width)^2)."""
+    cell = 0.08
+    buckets = {}
+    segs = []
+    for pts, width, strength in paths:
+        for a, b in zip(pts, pts[1:]):
+            idx = len(segs)
+            segs.append((a.x, a.y, b.x, b.y, width, strength))
+            reach = width * 2.6
+            i0 = int((min(a.x, b.x) - reach + 0.5) / cell)
+            i1 = int((max(a.x, b.x) + reach + 0.5) / cell)
+            j0 = int((min(a.y, b.y) - reach + 0.5) / cell)
+            j1 = int((max(a.y, b.y) + reach + 0.5) / cell)
+            for i in range(i0, i1 + 1):
+                for j in range(j0, j1 + 1):
+                    buckets.setdefault((i, j), []).append(idx)
+    def field(x, y):
+        key = (int((x + 0.5) / cell), int((y + 0.5) / cell))
+        best, best_w = 0.0, 0.02
+        for idx in buckets.get(key, ()):
+            ax, ay, bx, by, width, strength = segs[idx]
+            dx, dy = bx - ax, by - ay
+            ll = dx * dx + dy * dy
+            tt = 0.0 if ll < 1e-12 else clamp(
+                ((x - ax) * dx + (y - ay) * dy) / ll, 0.0, 1.0)
+            d = math.hypot(x - (ax + dx * tt), y - (ay + dy * tt))
+            prof = strength * math.exp(-(d / width) ** 2)
+            if prof > best:
+                best, best_w = prof, width
+        return best, best_w
+    return field
+
+
+def _lerp3(a, b, t):
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
+
 def build_root_floor(p, rng):
-    """Concept v1: dense woven roots, green vein lightning in the gaps,
-    moss + dark membrane/soil showing through, polished worn centre.
-    Authored on a 1 m canvas, scaled to the floor slab size
-    (default 2.5x2.5 m, matching the wall panel increment -- Adam
-    pin 2026-12-17); scatter counts scale with slab area so density
-    holds at the bigger size."""
+    """Inner slab (Adam 2026-12-17): 2.5x2.5x0.1 m, top datum z=0.
+    Roots/moss/wear live in the MATERIAL, not chunky geometry: a
+    subdivided top skin carries Col / vein_glow / vein_mask /
+    pulse_phase / floor_rough vertex channels (root network distance
+    field + seeded noise moss patches -- no grey discs), relief is a
+    few mm. Underside is a distinct membrane ceiling skin (Inner
+    slab = floor above, ceiling below). Caulk vine trim + corner
+    knots hide slab seams. Edge anchors fixed so roots meet across
+    seams at any seed; interiors wander per seed/tile."""
     geos = {r: Geo() for r in RECIPES_USED}
-    # Radii compensation: plan scale multiplies every radius by
-    # floor_size; divide by sqrt(size) so roots/moss grow with the
-    # slab without turning into logs at 2.5 m.
-    inv = 1.0 / math.sqrt(max(p.floor_size, 0.25))
     t = p.floor_thickness
-    geos["bark"].box((0, 0, -t / 2), (TILE, TILE, t))
-    # Gap-fill bed under the roots (what shows through the weave).
-    fill = p.floor_gap_fill
-    bed_r = 0.5
-    if fill in ('MOSS', 'MIXED'):
-        geos["bark"].box((0, 0, 0.002), (0.98, 0.98, 0.008))  # dark bed; moss cushions scatter on top
-    if fill in ('MEMBRANE', 'MIXED'):
-        for _ in range(round(14 * p.floor_gap_amount * p.floor_size ** 2)):
-            x, y = rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4)
-            r = rng.uniform(0.05, 0.11) * (0.5 + p.floor_gap_amount) * inv
-            geos["membrane"].blob((x, y, 0.004), (r, r*0.75, 0.006), seg=9, rings=5)
-    if fill in ('SOIL', 'MIXED'):
-        for _ in range(round(26 * p.floor_gap_amount * p.floor_size ** 2)):
-            x, y = rng.uniform(-0.44, 0.44), rng.uniform(-0.44, 0.44)
-            r = rng.uniform(0.03, 0.075) * inv
-            geos["bark"].blob((x, y, 0.003), (r, r*0.8, 0.010), seg=8, rings=5)
-    # Worn polished centre: flattened glossy carapace inlay under roots.
-    if p.floor_wear > 0.02:
-        wr = 0.34 * p.floor_wear
-        geos["carapace"].blob((0, 0, 0.006), (wr, wr*0.82, 0.010), seg=14, rings=7)
-    anchors = [(-0.5,-0.25),(-0.5,0.25),(0.5,-0.25),(0.5,0.25),
-               (-0.25,-0.5),(0.25,-0.5),(-0.25,0.5),(0.25,0.5)]
-    hub = Vector((rng.uniform(-0.06,0.06)*p.variation,
-                  rng.uniform(-0.06,0.06)*p.variation, 0.016))
-    r0 = 0.030 * p.member_size * p.floor_root_thickness * inv
+    k = p.floor_size
+    # Slab core inset + perimeter skirt full height: top at datum,
+    # bottom -t, but the core bottom sits above the ceiling skin so
+    # the membrane underside is what you see from below.
+    geos["bark"].box((0, 0, -(t - 0.014) / 2), (0.96, 0.96, t - 0.014))
+    for sx, sy, size in ((0, -0.49, (1.0, 0.02, t)), (0, 0.49, (1.0, 0.02, t)),
+                         (-0.49, 0, (0.02, 0.96, t)), (0.49, 0, (0.02, 0.96, t))):
+        geos["bark"].box((sx, sy, -t / 2), size)
+    anchors = [(-0.5, -0.25), (-0.5, 0.25), (0.5, -0.25), (0.5, 0.25),
+               (-0.25, -0.5), (0.25, -0.5), (-0.25, 0.5), (0.25, 0.5)]
+    hub = Vector((rng.uniform(-0.06, 0.06) * p.variation,
+                  rng.uniform(-0.06, 0.06) * p.variation, 0))
     wander = 0.05 + 0.16 * p.floor_root_wander * p.variation
-    def root_run(start, end, radius, steps=7, lift=0.016):
-        pts = wander_path(rng, start, end, steps, wander,
-                          z_fn=lambda tt: 0.010 + lift*math.sin(math.pi*tt))
+    w0 = 0.027 * p.member_size * p.floor_root_thickness
+    root_paths, vein_paths = [], []
+    def path(start, end, steps=7):
+        pts = wander_path(rng, start, end, steps, wander)
         for pt in pts[1:-1]:
-            pt.x = clamp(pt.x, -0.5+radius, 0.5-radius)
-            pt.y = clamp(pt.y, -0.5+radius, 0.5-radius)
-        geos["bark"].tube(pts, [radius*(0.75+0.55*i/steps) for i in range(steps+1)], sides=7)
-        return pts
-    main_pts=[]
+            pt.x = clamp(pt.x, -0.49, 0.49)
+            pt.y = clamp(pt.y, -0.49, 0.49)
+        smooth = []
+        ext = [pts[0]] + pts + [pts[-1]]
+        for i in range(len(pts) - 1):
+            p0, p1, p2, p3 = ext[i:i + 4]
+            for k in range(4):
+                tt = k / 4.0
+                smooth.append(0.5 * ((2 * p1) + (-p0 + p2) * tt
+                    + (2 * p0 - 5 * p1 + 4 * p2 - p3) * tt * tt
+                    + (-p0 + 3 * p1 - 3 * p2 + p3) * tt ** 3))
+        smooth.append(pts[-1])
+        return smooth
+    main = []
     for ax, ay in anchors:
-        main_pts.append(root_run(Vector((ax,ay,0.010)), hub, r0))
-    # Extra woven roots: edge-to-edge and diagonal, count slider driven.
+        pts = path(Vector((ax, ay, 0)), hub)
+        main.append(pts)
+        root_paths.append((pts, w0, 1.0))
+        vein_paths.append((pts, w0 * 0.16, 1.0))
     extra = max(0, p.floor_root_count - len(anchors))
-    for i in range(extra):
-        side_a = rng.randrange(4); side_b = (side_a + rng.choice((1,2,3))) % 4
+    for _ in range(extra):
+        side_a = rng.randrange(4)
+        side_b = (side_a + rng.choice((1, 2, 3))) % 4
         def edge_pt(side):
             u = rng.uniform(-0.42, 0.42)
-            return [Vector((-0.5,u,0.010)), Vector((u,-0.5,0.010)),
-                    Vector((0.5,u,0.010)), Vector((u,0.5,0.010))][side]
-        root_run(edge_pt(side_a), edge_pt(side_b),
-                 r0*rng.uniform(0.45,0.85), steps=8, lift=rng.uniform(0.006,0.026))
-    # Branch rootlets.
-    for pts in main_pts:
+            return [Vector((-0.5, u, 0)), Vector((u, -0.5, 0)),
+                    Vector((0.5, u, 0)), Vector((u, 0.5, 0))][side]
+        root_paths.append((path(edge_pt(side_a), edge_pt(side_b), 8),
+                           w0 * rng.uniform(0.45, 0.85), 0.9))
+    for pts in main:  # branch rootlets
         for _ in range(2):
-            mid = pts[rng.randint(2,5)]; ang=rng.uniform(0,2*math.pi)
-            end = mid + Vector((math.cos(ang),math.sin(ang),0))*rng.uniform(0.13,0.28)
-            end.x=clamp(end.x,-0.46,0.46); end.y=clamp(end.y,-0.46,0.46); end.z=0.009
-            root_run(mid, end, r0*0.42, steps=4, lift=0.006)
-    geos["bark"].blob(hub, (r0*2.0,r0*1.8,r0*1.1), seg=10, rings=7)
-    # Edge overlap braid: roots hugging each seam so tiles read continuous.
-    if p.floor_edge_overlap > 0.02:
-        er = 0.016 * p.floor_edge_overlap * p.floor_root_thickness * inv
-        inset = 0.5 - er - 0.004
-        for a,b in [((-inset,-inset),(inset,-inset)),((inset,-inset),(inset,inset)),
-                    ((inset,inset),(-inset,inset)),((-inset,inset),(-inset,-inset))]:
-            pts=wander_path(rng, Vector((*a,0.014)), Vector((*b,0.014)), 9,
-                            0.018*p.floor_edge_overlap,
-                            z_fn=lambda tt:0.014+0.008*math.sin(math.pi*tt*3))
-            geos["bark"].tube(pts,[er]*10,sides=6)
-    # Green vein lightning: branching thin tubes hub -> anchors + forks.
-    if p.floor_vein_glow > 0.02:
-        vr = (0.0035 + 0.005*p.floor_vein_glow) * inv
-        def vein(start,end,radius,depth):
-            pts=wander_path(rng,start,end,6,0.07*p.floor_root_wander+0.015,
-                            z_fn=lambda tt:0.026+0.006*math.sin(math.pi*tt))
-            geos["vein"].tube(pts,[radius*(1-0.5*i/6) for i in range(7)],sides=5)
-            if depth>0:
-                for _ in range(2):
-                    mid=pts[rng.randint(2,4)]; ang=rng.uniform(0,2*math.pi)
-                    e=mid+Vector((math.cos(ang),math.sin(ang),0))*rng.uniform(0.08,0.18)
-                    e.x=clamp(e.x,-0.47,0.47); e.y=clamp(e.y,-0.47,0.47); e.z=0.024
-                    vein(mid,e,radius*0.62,depth-1)
-        for ax,ay in anchors:
-            vein(hub+Vector((0,0,0.012)), Vector((ax*0.92,ay*0.92,0.024)), vr, 2)
-    for sx in (-1,1):
-        for sy in (-1,1):
-            geos["bone"].cone((sx*0.43,sy*0.43,0.0),(sx*0.43,sy*0.43,0.04*p.member_size),
-                              0.015*p.member_size,sides=6)
-    def moss_place(r):
-        x,y=r.uniform(-0.42,0.42),r.uniform(-0.42,0.42)
-        if p.floor_wear>0.3 and math.hypot(x,y)<0.30*p.floor_wear:
-            return None
-        return (x,y,0.008),0.080*inv
-    _moss_scatter(geos["moss"],rng,p,round(34*p.moss_amount*(0.4+p.floor_gap_amount)*p.floor_size**2),moss_place)
-    for _ in range(round(4*p.vine_amount*p.floor_size)):
-        a=Vector((rng.choice((-0.44,0.44)),rng.uniform(-0.44,0.44),0.020))
-        b=Vector((rng.uniform(-0.44,0.44),rng.choice((-0.44,0.44)),0.020))
-        _vine_run(geos,rng,p,a,b)
-    for _ in range(rng.randint(2,5)):
-        geos["resin"].blob(hub+Vector((rng.uniform(-0.09,0.09),rng.uniform(-0.09,0.09),0.024)),
-                           (0.013,0.013,0.018),seg=8,rings=6)
-    # Perimeter caulk trim (Adam, 2026-12-17): vine border around
-    # the slab edge hiding slab/slab and slab/wall seams.
-    if p.trim_amount >= 0.05:
-        tr = 0.011 * p.trim_size * min(p.trim_amount, 1.5) * inv
-        inset = 0.5 - tr - 0.004
+            mid = pts[rng.randint(2, 5)]
+            ang = rng.uniform(0, 2 * math.pi)
+            end = mid + Vector((math.cos(ang), math.sin(ang), 0)) \
+                * rng.uniform(0.13, 0.28)
+            end.x = clamp(end.x, -0.46, 0.46)
+            end.y = clamp(end.y, -0.46, 0.46)
+            root_paths.append((path(mid, end, 4), w0 * 0.42, 0.85))
+    if p.floor_edge_overlap > 0.02:  # braid hugging each seam
+        inset = 0.5 - 0.018
         for a, b in [((-inset, -inset), (inset, -inset)),
                      ((inset, -inset), (inset, inset)),
                      ((inset, inset), (-inset, inset)),
                      ((-inset, inset), (-inset, -inset))]:
-            pts = wander_path(rng, Vector((*a, 0.012)),
-                              Vector((*b, 0.012)), 11,
-                              0.012 * p.variation + 0.003,
-                              z_fn=lambda tt: 0.012 + 0.006 * math.sin(math.pi * tt * 4))
+            pts = wander_path(rng, Vector((*a, 0)), Vector((*b, 0)), 9,
+                              0.012 * p.floor_edge_overlap)
+            root_paths.append((pts, w0 * 0.55 * p.floor_edge_overlap, 0.9))
+    root_field = _seg_field(root_paths)
+    vein_field = _seg_field(vein_paths)
+    moss_n = _value_noise(rng, 7)
+    moss_fine = _value_noise(rng, 18)
+    soil_n = _value_noise(rng, 12)
+    fill = p.floor_gap_fill
+    moss_amt = p.moss_amount * (0.4 + p.floor_gap_amount) \
+        if fill in ('MOSS', 'MIXED') else 0.0
+    memb_amt = p.floor_gap_amount if fill in ('MEMBRANE', 'MIXED') else 0.0
+    soil_amt = p.floor_gap_amount if fill in ('SOIL', 'MIXED') else 0.0
+    # --- top skin --------------------------------------------------
+    N = 88
+    top = Geo()
+    cols, glows, masks, phases, roughs = [], [], [], [], []
+    relief = 0.011 * p.floor_root_relief
+    for j in range(N + 1):
+        for i in range(N + 1):
+            x, y = -0.5 + i / N, -0.5 + j / N
+            prof, _w = root_field(x, y)
+            vein, _vw = vein_field(x, y)
+            # wear path: polished band down the middle (door side
+            # -Y to +Y) + worn centre; flattens relief, drops rough
+            band = math.exp(-(x / (0.10 + 0.16 * p.floor_wear)) ** 2)
+            centre = math.exp(-((x / 0.30) ** 2 + (y / 0.30) ** 2))
+            wear = clamp(p.floor_wear * max(band * 0.85, centre), 0, 1)
+            z = 0.0015 + relief * prof * (1 - 0.75 * wear) \
+                + 0.0012 * soil_n(x, y)
+            top.verts.append(Vector((x, y, z)))
+            soil = _lerp3((0.055, 0.04, 0.028), (0.13, 0.09, 0.055),
+                          soil_n(x, y))
+            col = _lerp3(soil, (0.16, 0.10, 0.07), soil_amt * 0.5)
+            if memb_amt > 0:  # membrane showing through gaps
+                m = clamp((soil_n(-x, y) - 0.55) * 2.2, 0, 1) \
+                    * memb_amt * (1 - prof)
+                col = _lerp3(col, (0.30, 0.13, 0.15), m * 0.8)
+            if moss_amt > 0:  # noise patches, feathered, no discs
+                m = clamp((moss_n(x, y) * 0.72 + moss_fine(x, y) * 0.45
+                           - 0.50) * 3.2, 0, 1) * clamp(moss_amt, 0, 1) \
+                    * (1 - prof * 0.85) * (1 - wear * 0.9)
+                moss_col = _lerp3((0.05, 0.16, 0.05), (0.16, 0.38, 0.12),
+                                  moss_fine(y, x))
+                col = _lerp3(col, moss_col, m)
+            # root body: dark rim at the profile shoulder, pale core
+            rim = clamp(prof * 2.2, 0, 1) * (1 - clamp(prof * 1.6, 0, 1))
+            col = _lerp3(col, (0.07, 0.045, 0.03), rim * 0.85)
+            root_col = _lerp3((0.20, 0.125, 0.07), (0.34, 0.22, 0.13),
+                              soil_n(y, x))
+            col = _lerp3(col, root_col, clamp(prof * 1.5, 0, 1))
+            col = _lerp3(col, (0.36, 0.27, 0.17), wear * 0.5)
+            cols.append((*(c ** 1.8 for c in col), 1.0))
+            glow = clamp(vein * 1.4, 0, 1) * p.floor_vein_glow * 0.5
+            glows.append((0.10 * glow, 0.85 * glow, 0.22 * glow, 1.0))
+            masks.append(clamp(vein * 1.4, 0, 1))
+            phases.append(clamp(math.hypot(x - hub.x, y - hub.y) * 1.4,
+                                0.0, 1.0))
+            roughs.append(clamp(0.92 - 0.55 * wear - 0.18 * prof,
+                                0.18, 1.0))
+    for j in range(N):
+        for i in range(N):
+            a = j * (N + 1) + i
+            top.faces.append((a, a + 1, a + N + 2, a + N + 1))
+            top.smooth.append(True)
+    top.attrs = {"Col": cols, "vein_glow": glows, "vein_mask": masks,
+                 "pulse_phase": phases, "floor_rough": roughs}
+    geos[("floor_top", "bark")] = top
+    # --- membrane ceiling underside --------------------------------
+    M = 44
+    ceil = Geo()
+    c_cols, c_glows, c_masks, c_phases, c_roughs = [], [], [], [], []
+    ceil_paths = []
+    for ax, ay in anchors:
+        ceil_paths.append((path(Vector((ax, ay, 0)),
+                                Vector((-ax * 0.4, -ay * 0.4, 0)), 6),
+                           0.014, 1.0))
+    ceil_field = _seg_field(ceil_paths)
+    for j in range(M + 1):
+        for i in range(M + 1):
+            x, y = -0.5 + i / M, -0.5 + j / M
+            prof, _w = ceil_field(x, y)
+            sag = 0.006 * max(0.0, 1 - (x * x + y * y) * 2.2)
+            ceil.verts.append(Vector((x, y, -t + 0.0012 + sag
+                                      + 0.002 * prof)))
+            base = _lerp3((0.30, 0.16, 0.20), (0.44, 0.24, 0.30),
+                          soil_n(x, -y))
+            col = _lerp3(base, (0.55, 0.32, 0.36), clamp(prof * 1.4, 0, 1))
+            c_cols.append((*(c ** 1.8 for c in col), 1.0))
+            glow = clamp(prof * 1.3, 0, 1) * p.floor_ceiling_glow
+            c_glows.append((0.30 * glow, 0.75 * glow, 0.45 * glow, 1.0))
+            c_masks.append(clamp(prof * 1.3, 0, 1))
+            c_phases.append(clamp(math.hypot(x, y) * 1.4, 0.0, 1.0))
+            c_roughs.append(0.42)
+    for j in range(M):
+        for i in range(M):
+            a = j * (M + 1) + i
+            ceil.faces.append((a, a + M + 1, a + M + 2, a + 1))  # down
+            ceil.smooth.append(True)
+    ceil.attrs = {"Col": c_cols, "vein_glow": c_glows,
+                  "vein_mask": c_masks, "pulse_phase": c_phases,
+                  "floor_rough": c_roughs}
+    geos[("ceiling_membrane", "membrane")] = ceil
+    # --- caulk vine trim + corner knots ----------------------------
+    if p.trim_amount >= 0.05:
+        tr = 0.010 * p.trim_size * min(p.trim_amount, 1.5)
+        inset = 0.5 - tr - 0.003
+        for a, b in [((-inset, -inset), (inset, -inset)),
+                     ((inset, -inset), (inset, inset)),
+                     ((inset, inset), (-inset, inset)),
+                     ((-inset, inset), (-inset, -inset))]:
+            pts = wander_path(rng, Vector((*a, 0.010)),
+                              Vector((*b, 0.010)), 11,
+                              0.010 * p.variation + 0.003,
+                              z_fn=lambda tt: 0.010
+                              + 0.005 * math.sin(math.pi * tt * 4))
             for pt in pts:
                 pt.x = clamp(pt.x, -0.5 + tr * 0.6, 0.5 - tr * 0.6)
                 pt.y = clamp(pt.y, -0.5 + tr * 0.6, 0.5 - tr * 0.6)
             geos["vine"].tube(pts, [tr] * len(pts), sides=6)
-    # Scale the 1 m canvas to the slab: plan x/y by floor_size,
-    # relief z gentler (roots grow, slab thickness stays slider-set
-    # because the bark box bottom scales only in plan).
-    k = p.floor_size
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                geos["vine"].blob((sx * inset, sy * inset, 0.010),
+                                  (tr * 1.7, tr * 1.7, tr * 1.1),
+                                  seg=8, rings=6)
+    # Scale canvas to slab plan; relief/ceiling z stay as authored
+    # (datum + thickness are slider truth, never scaled).
     for geo in geos.values():
-        geo.verts = [Vector((v.x * k, v.y * k,
-                             v.z * (1.0 + 0.35 * (k - 1.0)) if v.z > 0
-                             else v.z)) for v in geo.verts]
+        geo.verts = [Vector((v.x * k, v.y * k, v.z)) for v in geo.verts]
     return geos
+
 
 def _caulk_trim(geos, rng, p, half_w, h, depth, bottom_gap=0.0):
     """Grown vine/border caulk (Adam, 2026-12-17): wandering vine
@@ -2064,6 +2197,23 @@ def _mesh_object(name, geo, mat, parent, piece, recipe=None,
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([tuple(v) for v in geo.verts], [], geo.faces)
     mesh.update()
+    # Vertex material channels (floor skin): Col/vein_glow colour
+    # attributes + float vein_mask/pulse_phase/floor_rough, the same
+    # contract Genre Reroll + pulse shader already read on the iris.
+    for attr_name, values in getattr(geo, "attrs", {}).items():
+        if values and isinstance(values[0], tuple):
+            attr = mesh.color_attributes.new(
+                name=attr_name, type='FLOAT_COLOR', domain='POINT')
+            flat = [c for rgba in values for c in rgba]
+        else:
+            attr = mesh.attributes.new(
+                name=attr_name, type='FLOAT', domain='POINT')
+            flat = list(values)
+        attr.data.foreach_set(
+            "color" if isinstance(values[0], tuple) else "value", flat)
+    if "Col" in mesh.color_attributes:
+        mesh.color_attributes.active_color = \
+            mesh.color_attributes["Col"]
     for poly, smooth in zip(mesh.polygons, geo.smooth):
         poly.use_smooth = smooth
     obj = bpy.data.objects.new(name, mesh)
@@ -2143,6 +2293,43 @@ def _apply_concept_materials(p, piece, recipes):
                         0.9 * p.fence_berry_glow
 
 
+def _skin_material(name, recipe, p):
+    """Floor-skin material: recipe material with vertex channels
+    wired in -- Col drives base colour, vein_glow emission,
+    floor_rough roughness. Genre Reroll recolours the attributes
+    pre-bake; the bake then captures them into textures."""
+    mat = bf_make_material(name, recipe, p, owner=BF_OWNER)
+    nt = mat.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"),
+                None)
+    if bsdf is None:
+        return mat
+    for node in list(nt.nodes):
+        if node.name.startswith("BF_SKIN_"):
+            nt.nodes.remove(node)
+    def attr_node(attr, y):
+        n = nt.nodes.new('ShaderNodeVertexColor')
+        n.name = f"BF_SKIN_{attr}"
+        n.layer_name = attr
+        n.location = (-420, y)
+        return n
+    col = attr_node("Col", 220)
+    nt.links.new(col.outputs["Color"], bsdf.inputs["Base Color"])
+    glow = attr_node("vein_glow", 20)
+    for key in ("Emission Color", "Emission"):
+        if key in bsdf.inputs:
+            nt.links.new(glow.outputs["Color"], bsdf.inputs[key])
+            break
+    if "Emission Strength" in bsdf.inputs:
+        bsdf.inputs["Emission Strength"].default_value = 1.1
+    rough = nt.nodes.new('ShaderNodeAttribute')
+    rough.name = "BF_SKIN_floor_rough"
+    rough.attribute_name = "floor_rough"
+    rough.location = (-420, -180)
+    nt.links.new(rough.outputs["Fac"], bsdf.inputs["Roughness"])
+    return mat
+
+
 def build_piece(p, piece, location, tile_index=0, parent=None):
     """Build one tile at `location` (its origin: floor top centre /
     wall base centre). Returns the parent empty."""
@@ -2164,13 +2351,20 @@ def build_piece(p, piece, location, tile_index=0, parent=None):
     for key, geo in geos.items():
         if not geo.faces:
             continue
-        # Tuple key ("panel", recipe): the CSG socket panel, its own
-        # socket_wall object in the style's material, never merged
-        # into that recipe's other geometry (corner posts, panes).
-        is_panel = isinstance(key, tuple)
-        recipe = key[1] if is_panel else key
-        mat = bf_make_material(f"Homestead_{recipe} [{recipe}]", recipe,
-                               p, owner=BF_OWNER)
+        # Tuple key (component, recipe): its own object, never merged
+        # into that recipe's other geometry -- CSG socket panel
+        # ("panel", style) and v1.5 floor skins ("floor_top", bark) /
+        # ("ceiling_membrane", membrane).
+        is_panel = isinstance(key, tuple) and key[0] == "panel"
+        is_skin = isinstance(key, tuple) and key[0] in (
+            "floor_top", "ceiling_membrane")
+        recipe = key[1] if isinstance(key, tuple) else key
+        if is_skin:
+            mat = _skin_material(
+                f"Homestead_{key[0]} [{recipe}]", recipe, p)
+        else:
+            mat = bf_make_material(f"Homestead_{recipe} [{recipe}]",
+                                   recipe, p, owner=BF_OWNER)
         if recipe == "membrane" and piece in ("CHITIN_GLASS",
                                               "IRIS_SOCKET"):
             # Pane clear slider: 0 = frosted/opaque, 1 = clear
@@ -2193,6 +2387,7 @@ def build_piece(p, piece, location, tile_index=0, parent=None):
                 except Exception:
                     pass
         component = ("socket_wall" if is_panel else
+                     key[0] if is_skin else
                      COMPONENT_BY_PIECE_RECIPE[piece].get(recipe, recipe))
         obj = _mesh_object(f"{PIECE_LABEL[piece]}_{component} [{recipe}]",
                            geo, mat, root, piece, recipe=recipe,
@@ -2597,8 +2792,20 @@ class WeirdHomesteadProps(bpy.types.PropertyGroup):
                                 max=1.5, update=schedule_rebuild,
                                 description="Roots hugging each seam so "
                                             "tiles read continuous"),
-        "floor_wear": F(name="Wear (polished centre)", default=0.45, min=0.0,
-                        max=1.0, update=schedule_rebuild),
+        "floor_wear": F(name="Wear path (polished)", default=0.45, min=0.0,
+                        max=1.0, update=schedule_rebuild,
+                        description="Polished walking band + worn "
+                                    "centre in the floor material"),
+        "floor_root_relief": F(name="Root relief (mm feel)", default=1.0,
+                               min=0.0, max=2.5, update=schedule_rebuild,
+                               description="How much the root network "
+                                           "rises from the slab skin; "
+                                           "roots are material channels, "
+                                           "relief is a few mm"),
+        "floor_ceiling_glow": F(name="Ceiling vein glow", default=0.35,
+                                min=0.0, max=2.0, update=schedule_rebuild,
+                                description="Membrane ceiling underside "
+                                            "vein glow"),
         # briar fence (concept v1 sliders)
         "fence_withy_count": I(name="Withy count", default=9, min=3, max=21,
                                update=schedule_rebuild),
@@ -2761,7 +2968,8 @@ class WEIRDHOMESTEAD_PT_floor(_Panel):
         lay, p = self.layout, self.props(context)
         for k in ("floor_size", "floor_root_count", "floor_root_thickness",
                   "floor_root_wander", "floor_gap_amount", "floor_vein_glow",
-                  "floor_edge_overlap", "floor_wear"):
+                  "floor_edge_overlap", "floor_wear",
+                  "floor_root_relief", "floor_ceiling_glow"):
             lay.prop(p, k, slider=True)
         lay.prop(p, "floor_gap_fill", text="Gap fill")
         lay.label(text="Seed is in Seed & Variation.", icon='INFO')

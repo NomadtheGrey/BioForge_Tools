@@ -1,4 +1,4 @@
-# BioForge Weird Homestead — Blender addon v1.4.1
+# BioForge Weird Homestead — Blender addon v1.5.0
 
 Grown building tiles on Adam's 2026-12-17 dimension ruling,
 sibling to Weird Iris /
@@ -28,13 +28,23 @@ shared by floor/wall/socket so seams match.
 
 ## Pieces (piece selector, top of the panel)
 
-- **Root Floor Slab** — 2.5×2.5 m bark slab, 0.1 m thick (top flush at z=0), dense woven
-  root network from fixed edge anchors (concept v1, Adam-liked), green
-  vein-lightning in the gaps, moss/membrane/soil gap fill, edge-overlap
-  braid, polished worn centre, bone corner pegs, resin droplets.
-  **Root Floor panel:** root count/thickness/wander, gap fill
-  (moss/membrane/soil/mixed) + amount, vein glow, edge overlap, wear;
-  seed in Seed & Variation.
+- **Root Floor Slab (Inner slab)** — 2.5×2.5 m, 0.1 m thick, top
+  flush at z=0, bottom z=-0.1 (dims unchanged v1.5). Roots/moss/wear
+  live in the MATERIAL (Adam 2026-12-17): subdivided top skin with
+  Col / vein_glow / vein_mask / pulse_phase / floor_rough vertex
+  channels — root network distance field from fixed edge anchors
+  (roots meet across seams, interiors wander per seed), seeded-noise
+  moss patches (no grey discs, no blob geometry), membrane/soil gap
+  fill in colour, polished wear path (band + centre, lower
+  roughness), vein glow channels. Relief is a few mm
+  (**Root relief** slider). Underside is a distinct membrane
+  **ceiling** skin (Inner slab = floor above, ceiling below; Outer
+  roof is a separate piece) with its own vein glow slider. Caulk
+  vine trim + corner knots hide slab seams. Genre Reroll recolours
+  Col/vein_glow **pre-bake**; bake captures them into textures.
+  **Root Floor panel:** root count/thickness/wander/relief, gap fill
+  (moss/membrane/soil/mixed) + amount, vein glow, ceiling vein glow,
+  edge overlap, wear path; seed in Seed & Variation.
 - **Chitin-Glass Wall** — one 2.5x2.5 m panel: carapace frame
   (posts, rails, segment ridges, bone rivets), translucent bulging
   membrane pane, glowing vein branching on both faces, moss,
@@ -54,12 +64,13 @@ shared by floor/wall/socket so seams match.
   genre themes wall+iris together, orientation = panel facing
   (petals both faces, so no wrong-side door), stacking = one 2.5 m
   story panel in a wall run, never a free-standing hole.
-  Centre drop (Adam, 2026-12-17, v1.4.1 + Iris v1.13): centre
-  1.27 -> 1.25 m, outer top 2.48 m, CSG hole top 2.465 m at
-  default overlap, 35 mm wall band above hole — tangent sliver
-  gone, no caulk knot needed. Aperture (inner ring) is
-  1.70 m wide, bottom 0.32 m, top 2.18 m: sill is NOT flush at
-  floor datum, the tube bottom (0.02 m) is stepped over; membrane
+  Audit state (2026-12-17): iris outer top is tangent to the panel
+  top (centre 1.27 + outer radius 1.23 = 2.50), so the CSG hole
+  (top 2.485 at default overlap) leaves a 15 mm radial sliver at
+  top centre — verify in geometry; centre-drop vs caulk-knot fix
+  is Adam's call, not yet chosen. Aperture (inner ring) is
+  1.70 m wide, bottom 0.34 m, top 2.20 m: sill is NOT flush at
+  floor datum, the tube bottom (0.04 m) is stepped over; membrane
   slit width unpinned. Collision is owed — this proof is not
   game-ready until panel-minus-slit collision lands in game.
   The piece itself: one 2.5x2.5 m solid wall panel with the
@@ -135,7 +146,7 @@ component that recipe's geometry mostly is in that piece:
 
 | Piece | Components (recipe → component) |
 |---|---|
-| Root Floor | bark→root, moss, vine, leaf, carapace→shell_plate, membrane, vein, bone→peg, resin→berry |
+| Root Floor | bark→root (core/skirt), bark→floor_top (skin, barky), membrane→ceiling_membrane (glorpy), vine (caulk) |
 | Chitin-Glass | carapace→frame, membrane→pane, vein, resin→berry, bone→peg, bark→post, moss, vine, leaf |
 | Iris Socket | carapace→socket_frame, CSG panel→socket_wall (membrane or bark by wall fill style), bark→socket_root, vein, resin→berry, bone→peg, moss, vine, leaf |
 | Briar Wall | bark→post, vine→withy, bone→thorn, resin→berry, vein, moss, leaf |

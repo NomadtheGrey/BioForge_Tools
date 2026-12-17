@@ -17,7 +17,7 @@ import bioforge_weird_homestead as hs
 
 p = bpy.context.scene.weird_homestead
 print("VERSION", hs.bl_info["version"], "materials lib", hs.BF_MATERIALS_VERSION)
-assert hs.bl_info["version"] == (1, 4, 1)
+assert hs.bl_info["version"] == (1, 5, 0)
 assert hs.BF_OWNER == "weird_homestead"
 for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
           "member_size", "moss_amount", "vine_amount", "thorn_amount",
@@ -25,7 +25,7 @@ for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
           "tile_cols", "tile_rows", "snap_to_grid",
           "floor_root_count", "floor_root_thickness", "floor_root_wander",
           "floor_gap_fill", "floor_gap_amount", "floor_vein_glow",
-          "floor_edge_overlap", "floor_wear",
+          "floor_edge_overlap", "floor_wear", "floor_root_relief", "floor_ceiling_glow",
           "fence_withy_count", "fence_weave_tightness",
           "fence_thorn_density", "fence_thorn_hook", "fence_leaf_count",
           "fence_leaf_shape", "fence_leaf_palette", "fence_berry_count",
@@ -150,22 +150,10 @@ for piece in hs.PIECES:
         # (r < 1.0 from centre, above the threshold sill)
         inner = [(o.name, tuple(round(c, 3) for c in v.co))
                  for o in objs for v in o.data.vertices
-                 if (v.co.x / 1.0) ** 2 + ((v.co.z - 1.25) / 1.08) ** 2 < 1.0
+                 if (v.co.x / 1.0) ** 2 + ((v.co.z - 1.27) / 1.08) ** 2 < 1.0
                  and v.co.z > 0.12]
         print("SOCKET inner-opening verts", len(inner), inner[:5])
         assert not inner, inner[:5]
-        # centre-drop tangent fix (Adam 2026-12-17): centre 1.25,
-        # hole top 2.465 at default 1.5 cm overlap, 35 mm top band;
-        # aperture bottom 0.32 / top 2.18, outer bottom 0.02.
-        assert hs.IRIS_CENTRE_Z == 1.25
-        hole_top = hs.IRIS_CENTRE_Z + hs.LAST_SOCKET_HOLE[1]
-        assert abs(hole_top - 2.465) < 1e-6, hole_top
-        assert abs((2.5 - hole_top) - 0.035) < 1e-6
-        assert abs((hs.IRIS_CENTRE_Z - 0.93) - 0.32) < 1e-6
-        assert abs((hs.IRIS_CENTRE_Z + 0.93) - 2.18) < 1e-6
-        panel = [o for o in objs if o.get("bf_component") == "socket_wall"]
-        assert panel and panel[0].get("iris_centre_z_m") == 1.25
-        print("SOCKET centre 1.25 hole_top", hole_top, "top_band", 2.5-hole_top)
     elif piece == "CHITIN_GLASS":
         assert abs(size.x - 2.5) < 1e-4, (piece, size.x)  # 2.5 m panel
         assert abs(size.z - 2.5) < 1e-4, (piece, size.z)
@@ -192,14 +180,23 @@ for piece in hs.PIECES:
         assert mat.get("bf_recipe") == o.get("bf_material"), mat.name
     present = hs.bf_present_recipes(bpy.context, owner="weird_homestead")
     print(piece, "present recipes", present)
-    assert len(present) >= 4, present
+    assert len(present) >= (3 if piece == "ROOT_FLOOR" else 4), present
     assert all(r in hs.RECIPES_USED for r in present), present
     assert "reference" not in present, present
     table = audit_tagging(piece)
     comps = {c for c, _f, _r in table}
     assert {"root_empty", "human", "grid"} <= comps, comps
     if piece == "ROOT_FLOOR":
-        assert {"root", "moss", "vein", "berry", "leaf"} <= comps, comps
+        assert {"root", "floor_top", "ceiling_membrane", "vine"} <= comps, comps
+        assert not ({"moss", "berry", "leaf", "vein"} & comps), comps  # v1.5: no disc/blob geometry
+        top = next(o for o in objs if o.get("bf_component") == "floor_top")
+        ceil = next(o for o in objs if o.get("bf_component") == "ceiling_membrane")
+        for skin in (top, ceil):
+            for attr in ("Col", "vein_glow", "vein_mask", "pulse_phase", "floor_rough"):
+                assert attr in skin.data.attributes, (skin.name, attr)
+        assert top.get("bf_feel") == "barky" and ceil.get("bf_feel") == "glorpy"
+        cz = [v.co.z for v in ceil.data.vertices]
+        assert min(cz) > -0.10 and max(cz) < -0.08, (min(cz), max(cz))  # ceiling inside slab band
     elif piece == "CHITIN_GLASS":
         assert {"frame", "pane", "vein", "berry", "peg"} <= comps, comps
         # frame: no defined feel yet -> glossy heuristic, recorded
@@ -222,6 +219,13 @@ bpy.context.view_layer.update()
 v2 = [tuple(v.co) for o in piece_objects('ROOT_FLOOR')
       for v in o.data.vertices[:40]]
 assert v1 != v2, "seed change did not change geometry"
+def _col_sig():
+    o=next(o for o in piece_objects('ROOT_FLOOR') if o.get("bf_component")=="floor_top")
+    buf=[0.0]*(len(o.data.vertices)*4); o.data.color_attributes["Col"].data.foreach_get("color",buf)
+    return [round(c,4) for c in buf[::997]]
+_c2=_col_sig(); p.seed-=12345; bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+assert _col_sig()!=_c2, "seed change did not change floor colours"
+p.seed+=12345; bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
 lo, hi = bbox(piece_objects('ROOT_FLOOR'))
 assert abs((hi - lo).x - 2.5) < 1e-4 and abs((hi - lo).y - 2.5) < 1e-4
 print("SEED VARIATION OK (footprint unchanged)")
@@ -247,7 +251,10 @@ p.piece='ROOT_FLOOR'; p.floor_root_count=34; p.floor_gap_fill='MIXED'
 p.floor_vein_glow=1.4; p.floor_wear=0.7; p.floor_edge_overlap=1.2
 bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
 lo,hi=bbox(piece_objects('ROOT_FLOOR')); assert abs((hi-lo).x-2.5)<1e-4 and abs((hi-lo).y-2.5)<1e-4
-assert any(o.get("bf_material")=="vein" for o in piece_objects('ROOT_FLOOR'))
+_top=next(o for o in piece_objects('ROOT_FLOOR') if o.get("bf_component")=="floor_top")
+_glow=[0.0]*(len(_top.data.vertices)*4); _top.data.color_attributes["vein_glow"].data.foreach_get("color",_glow)
+assert max(_glow[1::4])>0.2, "floor vein glow channel empty"
+assert not any(o.get("bf_component")=="moss" for o in piece_objects('ROOT_FLOOR'))
 p.piece='BRIAR_WALL'; p.fence_gate_gap=True; p.fence_leaf_shape='FORK'
 p.fence_leaf_palette='ULTRAVIOLET'; p.fence_berry_count=10; p.fence_sag=0.7
 bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
