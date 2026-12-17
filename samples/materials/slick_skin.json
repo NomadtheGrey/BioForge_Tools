@@ -1,0 +1,18 @@
+{
+  "label": "Slick skin (slippery)",
+  "color": [
+    0.18,
+    0.38,
+    0.34
+  ],
+  "gloss": 0.92,
+  "subsurface": 0.45,
+  "clearcoat": 0.6,
+  "transmission": 0.05,
+  "emission": [
+    0,
+    0,
+    0
+  ],
+  "emission_strength": 0.0
+}

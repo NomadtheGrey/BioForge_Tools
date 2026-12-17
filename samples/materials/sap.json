@@ -1,0 +1,18 @@
+{
+  "label": "Sap (sticky)",
+  "color": [
+    0.72,
+    0.42,
+    0.1
+  ],
+  "gloss": 0.78,
+  "subsurface": 0.25,
+  "clearcoat": 0.5,
+  "transmission": 0.35,
+  "emission": [
+    0.3,
+    0.14,
+    0.0
+  ],
+  "emission_strength": 0.08
+}

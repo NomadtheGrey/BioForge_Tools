@@ -28,21 +28,24 @@ Tag values are lowercase, one word, no hyphen: `glorpy`, not
 | `stinky` | smell made visible | rot sacs, spore vents, carrion blooms | feel_office + docs |
 | `drippy` | slow liquid leaving | sap drips, membrane weep, nectar | feel_office + docs |
 
-"In code today" audited against origin main `a9e15b3` (2026-12-17):
+"In code today" audited against origin main `7284ee5` (2026-12-17);
+feel-coverage lane same day closed the Blender-side gap:
 
 - **Everywhere** = materials library, Genre Reroll, samples, and
-  feel_office all know the word. These seven — glorpy, sinewy, barky,
-  glossy, soft, glow, hard — are Genre Reroll's theming set.
+  feel_office all know the word. All 13 feels theme in Genre Reroll
+  (Pretty / Horror / Grotesque ranges per feel; pokey Horror reads
+  longer/darker, Pretty candy; stinky Horror amplifies, Pretty
+  perfume) and map in the materials library, one plain-word recipe
+  each for the six latecomers: `slick_skin` (slippery), `sap`
+  (sticky), `husk` (crunchy), `thorn` (pokey), `rot` (stinky cue),
+  `nectar` (drippy cue).
 - Iris petals read slippery but **tag `soft`** today (petal is a
-  `soft` typical component); `slippery` typicals are membrane/resin
-  surfaces until the materials/genre lane retags deliberately.
-- **feel_office + docs** = the Godot feel_office recipes and the docs
-  know the word, but the Blender side does not tag it yet: the
-  materials library has no alias or component mapping for slippery,
-  sticky, crunchy, pokey, stinky, or drippy, and Genre Reroll cannot
-  theme them. Tagging a piece with one of these today works in Godot
-  and is invisible to genre reroll. Closing that gap is a materials/
-  genre lane job, listed here so nobody assumes it is done.
+  `soft` typical component); retagging pieces is deliberate, per
+  piece, not a side effect of coverage.
+- Embedded copies of the materials library inside the Weird addons
+  refresh via `sync_materials.py`; until a sync lands, an addon zip
+  may still carry the seven-feel embedded copy. The canonical
+  library + Genre Reroll are the coverage surfaces.
 
 ## Aliases
 
@@ -58,7 +61,12 @@ the canonical tag value. Aliases are input tolerance, never new feels.
 | fuzzy, matte | `soft` | materials, genre, feel_office (fuzzy) |
 | glowing, lifeblood | `glow` | materials, genre |
 | bony | `hard` | materials, genre |
-| ouchy | `pokey` | feel_office only |
+| slick, sleek | `slippery` | materials, genre |
+| tacky, sappy | `sticky` | materials, genre |
+| brittle, crisp | `crunchy` | materials, genre |
+| ouchy, spiky, sharp | `pokey` | materials, genre, feel_office (ouchy) |
+| smelly, rotten | `stinky` | materials, genre |
+| weepy, dripping | `drippy` | materials, genre |
 
 Note the one real spelling trap: docs and labels say **glossy-hard**,
 but the canonical tag value in every code path is **`glossy`**.

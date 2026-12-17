@@ -1,8 +1,12 @@
-# BioForge Materials — shared snap-on library (runtime, v2.1)
+# BioForge Materials — shared snap-on library (runtime, v2.2)
 
 Canonical: `bioforge_materials.py`. Recipes defined once: carapace (glossy
 clearcoat), bark, moss, leaf, vine, membrane (wet), resin (translucent),
-bone (satin), vein glow, petal, skin. Each gets Gloss / Colour / Subsurface
+bone (satin), vein glow, petal, skin, plus feel-coverage recipes
+slick_skin (slippery), sap (sticky), husk (crunchy), thorn (pokey),
+rot (stinky cue), nectar (drippy cue) — all 13 canonical feels
+(`FEELS.md`) map here. Effect-family stinky/drippy: colour/material
+cue only, Blender tags and Godot performs. Each gets Gloss / Colour / Subsurface
 dials in an identical Materials accordion in every Weird addon.
 
 Packaging: `sync_materials.py` embeds the library verbatim into each addon
@@ -26,7 +30,8 @@ Sample folder + format + tagging docs: `sample-materials/README.md`.
 
 Every generated object is tagged at build time with three custom props:
 `bf_component` (what the part is: petal, root, chamber…), `bf_feel`
-(how it feels: glorpy, sinewy, barky, glossy, soft, glow, hard) and
+(how it feels: the 13 canonical feels in `FEELS.md`; `glossy` is
+canonical, "glossy-hard" and `ouchy`→`pokey` are aliases) and
 `bf_recipe` (its material recipe; `bf_material` is a legacy alias).
 `bf_tag_object(obj, recipe, owner, component)` writes all three;
 `bf_tag_collection(coll, owner)` is the safety net for anything a
@@ -42,7 +47,7 @@ Pre-build (nothing tagged) shows all; **Show all** overrides.
 
 Known limit: a brand-new folder-only recipe name cannot gain RNA sliders
 at runtime (Blender registers dials with the props class), so it draws
-read-only from its JSON and applies on build/reload. Overrides of the 11
+read-only from its JSON and applies on build/reload. Overrides of the 17
 embedded names always have sliders — `bf_material_annotations()` with no
 recipe list pre-registers all of them.
 

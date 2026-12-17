@@ -122,9 +122,26 @@ def main():
     rna = prefs.bl_rna.properties["materials_folder"]
     check(rna.subtype == "DIR_PATH", "preference folder picker is DIR_PATH")
     check(all(hasattr(props, f"mat_{r}_gloss") for r in A.BF_RECIPES),
-          "dials pre-registered for all 11 embedded recipes")
+          "dials pre-registered for all 17 embedded recipes")
     check(not hasattr(props, "mat_glowcap_gloss"),
           "folder-only recipe has no dials (documented limit)")
+
+    # -- feel coverage: all 13 canonical feels map end to end ----------
+    check(len(A.BF_FEELS) == 13
+          and set(A.BF_FEEL_BY_RECIPE.values()) == set(A.BF_FEELS),
+          "13 canonical feels, every feel has a recipe")
+    check(A.bf_feel_for("slick_skin") == "slippery"
+          and A.bf_feel_for("sap") == "sticky"
+          and A.bf_feel_for("husk") == "crunchy"
+          and A.bf_feel_for("thorn") == "pokey"
+          and A.bf_feel_for("rot") == "stinky"
+          and A.bf_feel_for("nectar") == "drippy",
+          "six latecomer recipes map to their feels")
+    check(A.bf_feel_for(component="ouchy") == "pokey"
+          and A.bf_feel_for(component="glossy-hard") == "glossy"
+          and A.bf_feel_for(component="sap_drip") == "drippy"
+          and A.bf_feel_for(component="snail_body") == "slippery",
+          "aliases normalize (ouchy/glossy-hard) + components resolve")
 
     # -- fallback: missing pref folder + empty home folder --------------
     A.bf_set_home_materials_folder(str(EMPTY_DIR))

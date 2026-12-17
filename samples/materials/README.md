@@ -47,7 +47,10 @@ embedded recipe of the same name, or over plain defaults for a new name:
 - `color` / `emission`: RGB, 0–1 each. `gloss`: 0 matte … 1 wet mirror.
   `subsurface`, `clearcoat`, `transmission`: 0–1. `emission_strength`: 0+.
 - Embedded names you can override: `carapace`, `bark`, `moss`, `leaf`,
-  `vine`, `membrane`, `resin`, `bone`, `vein`, `petal`, `skin`.
+  `vine`, `membrane`, `resin`, `bone`, `vein`, `petal`, `skin`,
+  `slick_skin`, `sap`, `husk`, `thorn`, `rot`, `nectar` (the last six
+  cover slippery/sticky/crunchy/pokey/stinky/drippy). Sample JSONs for
+  them sit beside this README.
   Overrides keep their Gloss/Colour/Subsurface sliders; the JSON value
   is pushed into the sliders when the file first loads (unless you
   already moved that slider) and whenever the file changes. Deleting
@@ -63,8 +66,7 @@ embedded recipe of the same name, or over plain defaults for a new name:
 ## Tagging (smart accordion)
 
 Every generated object is tagged at build time with `bf_component`
-(what the part is), `bf_feel` (glorpy/sinewy/barky/glossy/soft/glow/
-hard) and `bf_recipe` (material recipe) — builders do this with
+(what the part is), `bf_feel` (the 13 canonical feels, `FEELS.md`) and `bf_recipe` (material recipe) — builders do this with
 `bf_tag_object()`. The Materials accordion shows only components
 present, counted from tagged objects in the scene only: unused
 materials never count, and neither do material tags on untagged

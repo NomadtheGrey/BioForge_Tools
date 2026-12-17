@@ -31,7 +31,7 @@ Design language first, anatomy second:
 - **sinewy / chewy** — tough-wet fibre: vines, tendons, skin
 - **crunchy** — dry shell, chitin plates, brittle leaf
 - **barky / crusty** — rough dry ground: bark, roots, posts
-- **glossy-hard** — carapace shell, clearcoat shine
+- **glossy** ("glossy-hard" label/alias) — carapace shell, clearcoat shine
 - **soft / fuzzy** — moss, leaf, petal matte
 - **glow** — veins, seams, lifeblood light
 - **hard** — bone, pegs, mounts
@@ -41,6 +41,11 @@ Design language first, anatomy second:
 
 Genre Reroll themes by feel, so a piece can mix feels freely:
 glossy chamber, barky branches, soft moss, glow seam — each lockable.
+All 13 feels work end to end (materials recipes `slick_skin`, `sap`,
+`husk`, `thorn`, `rot`, `nectar` cover the six latecomers; `ouchy`
+normalizes to `pokey` everywhere). Effect-family stinky/drippy/glow:
+Blender tags + material cue only, Godot performs. Reroll before bake.
+Object-level `bf_feel` is truth — a recipe existing never counts.
 
 ## Rules for consumers
 

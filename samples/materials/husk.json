@@ -1,0 +1,18 @@
+{
+  "label": "Husk (crunchy)",
+  "color": [
+    0.55,
+    0.42,
+    0.24
+  ],
+  "gloss": 0.12,
+  "subsurface": 0.05,
+  "clearcoat": 0.0,
+  "transmission": 0.0,
+  "emission": [
+    0,
+    0,
+    0
+  ],
+  "emission_strength": 0.0
+}

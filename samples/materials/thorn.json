@@ -1,0 +1,18 @@
+{
+  "label": "Thorn (pokey)",
+  "color": [
+    0.48,
+    0.22,
+    0.14
+  ],
+  "gloss": 0.45,
+  "subsurface": 0.1,
+  "clearcoat": 0.2,
+  "transmission": 0.0,
+  "emission": [
+    0,
+    0,
+    0
+  ],
+  "emission_strength": 0.0
+}

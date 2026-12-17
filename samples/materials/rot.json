@@ -1,0 +1,18 @@
+{
+  "label": "Rot (stinky cue)",
+  "color": [
+    0.3,
+    0.34,
+    0.12
+  ],
+  "gloss": 0.35,
+  "subsurface": 0.3,
+  "clearcoat": 0.1,
+  "transmission": 0.0,
+  "emission": [
+    0.18,
+    0.3,
+    0.05
+  ],
+  "emission_strength": 0.1
+}

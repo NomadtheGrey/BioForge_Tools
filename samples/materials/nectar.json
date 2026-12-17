@@ -1,0 +1,18 @@
+{
+  "label": "Nectar (drippy cue)",
+  "color": [
+    0.8,
+    0.55,
+    0.16
+  ],
+  "gloss": 0.9,
+  "subsurface": 0.35,
+  "clearcoat": 0.6,
+  "transmission": 0.5,
+  "emission": [
+    0.35,
+    0.2,
+    0.03
+  ],
+  "emission_strength": 0.1
+}
