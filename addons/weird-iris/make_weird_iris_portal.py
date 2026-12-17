@@ -15,8 +15,24 @@
 #     and veins UNDER the skin — carved channels with green emission
 #     bleeding through, true recursive branching from pedestal trunks up
 #     into the ring, pulse travelling by branch depth (animated).
-#   * Petals + cat's-eye membrane + resin rim. door_open is two-phase:
-#     0..0.5 petals unfurl, 0.5..1 membrane slit widens.
+#   * Petals + cat's-eye membrane + resin rim. door_open phases
+#     OVERLAP (v1.11): petals furl 0..0.75 while the membrane slit
+#     starts widening at 0.35 and finishes at 1 -- separate timers,
+#     plain-word sliders in Door + Pulse.
+#
+# v1.11: overlapping door timers (Adam, 2026-12-17: petals seemed
+# to stop halfway because phase 1 ended before the iris began;
+# "wire the timers up separately, let the petals continue to
+# unfurl while the iris begins to open"). Petals now furl over
+# door_open 0..0.75 (stagger window scaled to fit, last petal
+# finishes exactly at the end slider) and the membrane slit
+# widens 0.35..1, so at door half the slit is already parting
+# while late petals are still coiling. Sliders in Door + Pulse:
+# "Petals finish opening at" (default 0.75) and "Iris slit
+# starts opening at" (default 0.35), both live on door_open;
+# House Door Preset sets both. Set end 0.5 / start 0.5 to get
+# the old sequential two-phase back. Applies to both variants
+# (pedestal swing shares the petal timer).
 #
 # v1.10: house petal FURL (Adam, 2026-12-17: flat closed shield
 # against the iris, coiled open -- "end the furling at 3/4 furled").
@@ -116,7 +132,7 @@
 bl_info = {
     "name": "BioForge Weird Iris Portal",
     "author": "Adam Bailey / Marlowe",
-    "version": (1, 10, 0),
+    "version": (1, 11, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Iris; Add > Mesh",
     "description": "Parametric iris portal grown as one fused organic unit, with sliders",
@@ -1735,9 +1751,14 @@ def build_petals(p, coll):
 
 def pose_petals(p):
     C, rz = ring_center(p)
-    # Petals first (door_open 0..0.5), STAGGERED: each petal starts
-    # at a different point in the phase (hash order, so neighbours
-    # don't move in lockstep) and curls back as it swings.
+    # Petals furl over door_open 0..petal_phase_end (default 0.75,
+    # v1.11 overlap), STAGGERED: each petal starts at a different
+    # point in the phase (hash order, so neighbours don't move in
+    # lockstep). Stagger window scales with the end slider: first
+    # petal starts at 0, last starts at 32% of the phase, each
+    # petal's own furl takes 68% of it, so the last petal finishes
+    # exactly at petal_phase_end (old 0.16/0.34 split at end=0.5).
+    petal_end = max(0.05, min(1.0, getattr(p, "petal_phase_end", 0.75)))
     house = is_house(p)
     for side, tag in ((-1, "F"), (1, "B")):          # both faces
      for k in range(p.petal_count):
@@ -1746,8 +1767,8 @@ def pose_petals(p):
             continue
         a = 2 * math.pi * k / max(p.petal_count,1) + 0.12
         order = ((k * 5 + (0 if tag == "F" else 3)) % max(p.petal_count, 1))
-        start = 0.16 * order / max(p.petal_count - 1, 1)
-        phase = smoothstep(start, start + 0.34, p.door_open)
+        start = 0.32 * petal_end * order / max(p.petal_count - 1, 1)
+        phase = smoothstep(start, start + 0.68 * petal_end, p.door_open)
         if o.data.shape_keys:
             # Crossfade the four furl keys (triangular weights);
             # phase 0 = flat shield, 1 = 3/4-coiled over the ring.
@@ -1847,9 +1868,12 @@ def build_membrane(p, coll):
     return halves
 
 def pose_membrane(p):
-    # Iris second (door_open 0.5..1): slit widens via the "open"
-    # shape key, so the whole door exports as glTF morphs/animation.
-    phase = smoothstep(0.5, 1.0, p.door_open)
+    # Iris slit widens over door_open membrane_phase_start..1
+    # (default 0.35..1, v1.11 overlap: starts while petals are
+    # still furling) via the "open" shape key, so the whole door
+    # exports as glTF morphs/animation.
+    start = max(0.0, min(0.95, getattr(p, "membrane_phase_start", 0.35)))
+    phase = smoothstep(start, 1.0, p.door_open)
     for name in ("MembraneL", "MembraneR",
                  "MembraneTendonsL", "MembraneTendonsR"):
         o = bpy.data.objects.get(name)
@@ -2453,6 +2477,10 @@ class WeirdIrisProps(bpy.types.PropertyGroup):
     bloodGlow: bpy.props.FloatProperty(name="Blood glow", default=1.2, min=0.0, max=3.0, update=on_glow)
     pulseSpeed: bpy.props.FloatProperty(name="Pulse speed", default=1.1, min=0.0, max=4.0, update=on_glow)
     door_open: bpy.props.FloatProperty(name="door_open", default=0.0, min=0.0, max=1.0, update=on_door)
+    # Overlapping door timers (v1.11): petals keep furling until
+    # petal_phase_end while the slit starts at membrane_phase_start.
+    petal_phase_end: bpy.props.FloatProperty(name="Petals finish opening at", default=0.75, min=0.1, max=1.0, update=on_door)
+    membrane_phase_start: bpy.props.FloatProperty(name="Iris slit starts opening at", default=0.35, min=0.0, max=0.9, update=on_door)
     seed: bpy.props.IntProperty(name="Seed", default=20261216, min=1, max=99999999, update=on_shape)
     grown: bpy.props.BoolProperty(name="Grown", default=False)
 
@@ -2487,6 +2515,7 @@ class WEIRDIRIS_OT_house(bpy.types.Operator):
         p.tube = 0.12; p.ring_radius = 1.0; p.ring_oval = 1.0
         p.portal_width = 1.0; p.petal_length = 1.08
         p.petal_width = 0.30; p.petal_curl = 270.0  # 3/4 furled
+        p.petal_phase_end = 0.75; p.membrane_phase_start = 0.35  # overlap
         p.gnarlAmp = 0.14; p.knotAmp = 0.07
         p.variant = "house"
         self.report({'INFO'}, "House iris door built — flat threshold")
@@ -2574,7 +2603,8 @@ class WEIRDIRIS_PT_life(bpy.types.Panel):
 
     def draw(self, context):
         p = context.scene.weird_iris
-        for k in ("door_open", "bloodGlow", "pulseSpeed"):
+        for k in ("door_open", "petal_phase_end",
+                  "membrane_phase_start", "bloodGlow", "pulseSpeed"):
             self.layout.prop(p, k, slider=True)
         self.layout.operator("weird_iris.play_pulse", icon='PLAY')
         self.layout.label(text="Pulse runs with the timeline (auto-plays on Build)")

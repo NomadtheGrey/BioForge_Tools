@@ -1,4 +1,30 @@
-# BioForge Weird Iris Portal — Blender add-on (v1.10.0)
+# BioForge Weird Iris Portal — Blender add-on (v1.11.0)
+
+## v1.11: overlapping door timers (2026-12-17)
+
+Adam: petals seemed to stop halfway because phase 1 ended
+before the iris began — "wire the timers up separately, let
+the petals continue to unfurl while the iris begins to open."
+Petals now furl over door_open 0..0.75 (stagger window scaled
+to fit; last petal finishes exactly at the end) while the
+membrane slit widens 0.35..1, so at door half the slit is
+already parting (0.135) while late petals are still coiling
+(2/26 done in Blender). Plain-word sliders in Door + Pulse:
+**Petals finish opening at** (default 0.75) and **Iris slit
+starts opening at** (default 0.35), both live; House Door
+Preset sets both. End 0.5 / start 0.5 restores the old
+sequential two-phase. Applies to both variants (pedestal
+swing shares the petal timer; furl still 0 there).
+Test: `test_v111.py` ALL_PASS. Baked house GLB re-exported
+(8,597,068 B, 108 tracks); Godot test PASS (33 tagged,
+mem@half 0.118, petalsDone@half 0/26, all 26 by 0.75,
+mem@0.75 0.658, wired 33); torch frames
+quarter/half/three-quarter/open verified by eye — half now
+shows the slit parting while petals finish, no dead stop.
+Misses unchanged: quarter leafy-starburst, closed
+pizza/spiderweb, coils scallop face-on, snail feet,
+membrane crescents uneven, no collision/wall socket,
+GUI on Adam's laptop unclicked.
 
 ## v1.10: house petal furl — flat shield to 3/4 coil (2026-12-17)
 
