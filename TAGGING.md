@@ -20,6 +20,9 @@ definition can be added later.
 
 ## Feels
 
+The canonical feel list — tag values, aliases, effect-family feels,
+and which consumers know which words — lives in `FEELS.md`. Summary:
+
 Design language first, anatomy second:
 
 - **glorpy / liquid** — blobby-wet: resin sacs, membrane beds, growth blobs

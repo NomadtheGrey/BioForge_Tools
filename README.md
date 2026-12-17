@@ -49,7 +49,9 @@ and look for its tab. Install over an old version to upgrade; do not unzip.
 
 ## Feels and tags
 
-Every generated object tags itself at build time — see `TAGGING.md`.
+Every generated object tags itself at build time — see `TAGGING.md`,
+with the canonical feel vocabulary in `FEELS.md` and the canonical
+building dimensions in `DIMENSIONS.md`.
 Components carry a *feel*: glorpy, slippery, sticky, sinewy/chewy, crunchy,
 barky, glossy-hard, soft, glow, hard, pokey. Materials, genre theming and
 future effects all read the same tags. Models that know what they are.
