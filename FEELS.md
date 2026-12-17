@@ -15,18 +15,18 @@ Tag values are lowercase, one word, no hyphen: `glorpy`, not
 | Tag value | Plain words | Typical components | In code today |
 |---|---|---|---|
 | `glorpy` | blobby-wet, translucent, slow glow | resin sacs, membrane beds, growth blobs | everywhere |
-| `slippery` | sleek-wet, smooth slide | snail body, wet membrane, resin sac skin | feel_office + docs |
-| `sticky` | resin sap, nectar, slow gloss, strings | sap seams, honey traps, resin drips | feel_office + docs |
+| `slippery` | sleek-wet, smooth slide | snail body, wet membrane, resin sac skin | everywhere |
+| `sticky` | resin sap, nectar, slow gloss, strings | sap seams, honey traps, resin drips | everywhere |
 | `sinewy` | tough-wet fibre, matte, warm | vines, tendons, skin | everywhere |
-| `crunchy` | dry shell, brittle snap | chitin plates, thorn husks, brittle leaf | feel_office + docs |
+| `crunchy` | dry shell, brittle snap | chitin plates, thorn husks, brittle leaf | everywhere |
 | `barky` | rough, dry, dark ground | bark, roots, posts | everywhere |
 | `glossy` | shell with clearcoat shine ("glossy-hard") | carapace, chamber shell, frame | everywhere |
 | `soft` | matte plant softness | moss, leaf, petal | everywhere |
 | `glow` | the lifeblood light | veins, seams, vein-lightning | everywhere |
 | `hard` | pale, satin, structural | bone, pegs, mounts, teeth | everywhere |
-| `pokey` | sharp silhouette, ouch | thorns, spikes, briar, bone teeth | feel_office + docs |
-| `stinky` | smell made visible | rot sacs, spore vents, carrion blooms | feel_office + docs |
-| `drippy` | slow liquid leaving | sap drips, membrane weep, nectar | feel_office + docs |
+| `pokey` | sharp silhouette, ouch | thorns, spikes, briar, bone teeth | everywhere |
+| `stinky` | smell made visible | rot sacs, spore vents, carrion blooms | everywhere |
+| `drippy` | slow liquid leaving | sap drips, membrane weep, nectar | everywhere |
 
 "In code today" audited against origin main `7284ee5` (2026-12-17);
 feel-coverage lane same day closed the Blender-side gap:
