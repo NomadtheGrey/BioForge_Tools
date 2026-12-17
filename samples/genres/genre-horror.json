@@ -1,5 +1,5 @@
 {
-  "_comment": "BioForge Genre Reroll genre recipe. Ranges are [lo, hi] draws per feel; delete any line to fall back to the embedded default. Feels: glorpy, sinewy, barky, glossy, soft, glow, hard.",
+  "_comment": "BioForge Genre Reroll genre recipe. Ranges are [lo, hi] draws per feel; delete any line to fall back to the embedded default. Feels: glorpy, sinewy, barky, glossy, soft, glow, hard, slippery, sticky, crunchy, pokey, stinky, drippy.",
   "label": "Horror",
   "harmony": [
     [
@@ -191,6 +191,156 @@
       "hue_pull": 0.7,
       "attr_sat": 0.6,
       "attr_val": 0.55
+    },
+    "slippery": {
+      "sat": [
+        0.15,
+        0.4
+      ],
+      "val": [
+        0.05,
+        0.2
+      ],
+      "gloss": [
+        0.85,
+        0.98
+      ],
+      "glow": [
+        0,
+        0
+      ],
+      "sss": [
+        0.3,
+        0.55
+      ],
+      "hue_pull": 0.9,
+      "attr_sat": 0.75,
+      "attr_val": 0.5
+    },
+    "sticky": {
+      "sat": [
+        0.2,
+        0.45
+      ],
+      "val": [
+        0.06,
+        0.22
+      ],
+      "gloss": [
+        0.75,
+        0.95
+      ],
+      "glow": [
+        0.3,
+        0.9
+      ],
+      "sss": [
+        0.2,
+        0.45
+      ],
+      "hue_pull": 0.9,
+      "attr_sat": 0.8,
+      "attr_val": 0.55
+    },
+    "crunchy": {
+      "sat": [
+        0.08,
+        0.3
+      ],
+      "val": [
+        0.04,
+        0.18
+      ],
+      "gloss": [
+        0.05,
+        0.3
+      ],
+      "glow": [
+        0,
+        0
+      ],
+      "sss": [
+        0.0,
+        0.06
+      ],
+      "hue_pull": 0.85,
+      "attr_sat": 0.65,
+      "attr_val": 0.45
+    },
+    "pokey": {
+      "sat": [
+        0.15,
+        0.4
+      ],
+      "val": [
+        0.03,
+        0.14
+      ],
+      "gloss": [
+        0.45,
+        0.75
+      ],
+      "glow": [
+        0,
+        0
+      ],
+      "sss": [
+        0.03,
+        0.12
+      ],
+      "hue_pull": 0.9,
+      "attr_sat": 0.7,
+      "attr_val": 0.4
+    },
+    "stinky": {
+      "sat": [
+        0.25,
+        0.55
+      ],
+      "val": [
+        0.05,
+        0.2
+      ],
+      "gloss": [
+        0.35,
+        0.65
+      ],
+      "glow": [
+        0.6,
+        1.6
+      ],
+      "sss": [
+        0.25,
+        0.5
+      ],
+      "hue_pull": 0.95,
+      "attr_sat": 0.9,
+      "attr_val": 0.55
+    },
+    "drippy": {
+      "sat": [
+        0.25,
+        0.55
+      ],
+      "val": [
+        0.08,
+        0.28
+      ],
+      "gloss": [
+        0.8,
+        0.97
+      ],
+      "glow": [
+        0.5,
+        1.4
+      ],
+      "sss": [
+        0.25,
+        0.5
+      ],
+      "hue_pull": 0.95,
+      "attr_sat": 0.9,
+      "attr_val": 0.6
     }
   }
 }

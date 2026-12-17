@@ -4,6 +4,14 @@
 # press N in the 3D Viewport -> "Genre Reroll" tab) and a plain script
 # (Scripting workspace -> Open -> Run Script registers the same panel).
 #
+# v0.4.0 -- feel coverage: all 13 canonical feels theme (slippery,
+#   sticky, crunchy, pokey, stinky, drippy join the original seven;
+#   ouchy->pokey alias parity; glossy canonical, glossy-hard alias).
+#   Effect-family stinky/drippy get colour/material cue only here --
+#   Blender tags, Godot feel_office performs particles. Reroll
+#   before bake. Object-level bf_feel is truth; unused materials
+#   never count.
+#
 # v0.3.0 -- tagged-object counting only (Adam, 2026-12-17 retrofit):
 #   * A component counts ONLY when a scene OBJECT carries bf_component
 #     / bf_feel / bf_recipe (bf_material legacy alias). Name-tag-only
@@ -27,7 +35,8 @@
 # v0.2.0 -- FEEL categories + baked-attribute recolor (Adam, 2026-12-17:
 # "What about more basic... 'glorpy' or 'liquid' or something tougher,
 # like 'sinewy' or 'chewy'"). The eleven recipe roles still tag the
-# pieces, but genres now think in seven FEELS, so a new model part
+# pieces, but genres now think in FEELS (13 canonical, FEELS.md),
+# so a new model part
 # slots into a feel instead of needing new plumbing:
 #
 #   glorpy / liquid    resin, membrane     wet, glossy, translucent
@@ -101,7 +110,7 @@
 bl_info = {
     "name": "BioForge Genre Reroll",
     "author": "Adam Bailey / Marlowe",
-    "version": (0, 3, 0),
+    "version": (0, 4, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Genre Reroll",
     "description": "Re-theme tagged BioForge components by feel + genre "
@@ -143,8 +152,26 @@ FEELS = {
                  roles=("vein",),
                  blurb="the lifeblood light"),
     "hard": dict(label="Hard", slot=1,
-                 roles=("bone", "thorn"),
+                 roles=("bone",),
                  blurb="pale, satin, structural"),
+    "slippery": dict(label="Slippery / slick", slot=1,
+                     roles=("slick_skin",),
+                     blurb="sleek-wet, smooth slide"),
+    "sticky": dict(label="Sticky / tacky", slot=1,
+                   roles=("sap",),
+                   blurb="resin sap, nectar, slow gloss, strings"),
+    "crunchy": dict(label="Crunchy / brittle", slot=0,
+                    roles=("husk",),
+                    blurb="dry shell, brittle snap"),
+    "pokey": dict(label="Pokey / ouchy", slot=1,
+                  roles=("thorn",),
+                  blurb="sharp silhouette, ouch"),
+    "stinky": dict(label="Stinky", slot=1,
+                   roles=("rot",),
+                   blurb="smell made visible (cue; Godot haze)"),
+    "drippy": dict(label="Drippy", slot=2,
+                   roles=("nectar",),
+                   blurb="slow liquid leaving (cue; Godot drips)"),
 }
 FEEL_ORDER = list(FEELS)
 ROLE_TO_FEEL = {role: feel for feel in FEEL_ORDER
@@ -154,10 +181,16 @@ FEEL_ALIASES = {
     "liquid": "glorpy", "wet": "glorpy", "glorp": "glorpy",
     "chewy": "sinewy", "tough": "sinewy", "fibrous": "sinewy",
     "crusty": "barky", "rough": "barky",
-    "glossy-hard": "glossy", "shell": "glossy",
+    "glossy-hard": "glossy", "glossy_hard": "glossy", "shell": "glossy",
     "fuzzy": "soft", "matte": "soft",
     "glowing": "glow", "lifeblood": "glow",
     "bony": "hard",
+    "slick": "slippery", "sleek": "slippery",
+    "tacky": "sticky", "sappy": "sticky",
+    "brittle": "crunchy", "crisp": "crunchy",
+    "ouchy": "pokey", "spiky": "pokey", "sharp": "pokey",
+    "smelly": "stinky", "rotten": "stinky",
+    "weepy": "drippy", "dripping": "drippy",
 }
 # Small per-role offsets inside a feel, so petal != moss != leaf even
 # though all three are "soft". hue in turns; rest are multipliers.
@@ -173,7 +206,12 @@ ROLE_MOD = {
     "petal":    dict(hue=0.02, sat=1.05, val=1.10, gloss=0.90, glow=0.0),
     "vein":     dict(hue=0.00, sat=1.00, val=1.00, gloss=1.00, glow=1.0),
     "bone":     dict(hue=0.00, sat=0.70, val=1.15, gloss=0.90, glow=0.0),
+    "slick_skin": dict(hue=0.01, sat=0.95, val=1.00, gloss=1.05, glow=0.0),
+    "sap":      dict(hue=0.00, sat=1.05, val=1.05, gloss=1.00, glow=0.35),
+    "husk":     dict(hue=-0.01, sat=0.90, val=1.00, gloss=0.70, glow=0.0),
     "thorn":    dict(hue=-0.01, sat=0.90, val=0.90, gloss=1.10, glow=0.0),
+    "rot":      dict(hue=0.02, sat=0.85, val=0.85, gloss=0.90, glow=0.30),
+    "nectar":   dict(hue=0.00, sat=1.05, val=1.10, gloss=1.05, glow=0.40),
 }
 
 # ---------------------------------------------------------------------------
@@ -210,6 +248,19 @@ GENRES = {
                             (0.5, 1.4), (0.20, 0.40), 0.80, 1.10, 1.05),
             "hard":   _feel((0.10, 0.30), (0.65, 0.90), (0.30, 0.55),
                             (0, 0), (0.05, 0.15), 0.50, 0.90, 1.00),
+            # Pretty: candy pokey, perfume stinky, honeyed drippy.
+            "slippery": _feel((0.40, 0.70), (0.50, 0.80), (0.85, 0.98),
+                            (0, 0), (0.35, 0.60), 0.65, 1.05, 1.00),
+            "sticky": _feel((0.50, 0.80), (0.55, 0.85), (0.70, 0.92),
+                            (0.1, 0.4), (0.20, 0.45), 0.65, 1.05, 1.00),
+            "crunchy": _feel((0.30, 0.55), (0.45, 0.75), (0.05, 0.25),
+                            (0, 0), (0.00, 0.10), 0.55, 0.95, 1.00),
+            "pokey":  _feel((0.55, 0.85), (0.55, 0.85), (0.40, 0.70),
+                            (0, 0), (0.05, 0.20), 0.70, 1.10, 1.05),
+            "stinky": _feel((0.35, 0.65), (0.50, 0.80), (0.25, 0.50),
+                            (0.1, 0.5), (0.25, 0.50), 0.65, 1.05, 1.00),
+            "drippy": _feel((0.50, 0.80), (0.60, 0.90), (0.80, 0.97),
+                            (0.2, 0.6), (0.30, 0.55), 0.70, 1.10, 1.05),
         }),
     "horror": dict(
         label="Horror",
@@ -230,6 +281,19 @@ GENRES = {
                             (2.0, 4.5), (0.15, 0.35), 0.97, 1.25, 1.30),
             "hard":   _feel((0.05, 0.20), (0.12, 0.32), (0.40, 0.70),
                             (0, 0), (0.03, 0.10), 0.70, 0.60, 0.55),
+            # Horror: pokey longer/darker read, stinky amplified.
+            "slippery": _feel((0.15, 0.40), (0.05, 0.20), (0.85, 0.98),
+                            (0, 0), (0.30, 0.55), 0.90, 0.75, 0.50),
+            "sticky": _feel((0.20, 0.45), (0.06, 0.22), (0.75, 0.95),
+                            (0.3, 0.9), (0.20, 0.45), 0.90, 0.80, 0.55),
+            "crunchy": _feel((0.08, 0.30), (0.04, 0.18), (0.05, 0.30),
+                            (0, 0), (0.00, 0.06), 0.85, 0.65, 0.45),
+            "pokey":  _feel((0.15, 0.40), (0.03, 0.14), (0.45, 0.75),
+                            (0, 0), (0.03, 0.12), 0.90, 0.70, 0.40),
+            "stinky": _feel((0.25, 0.55), (0.05, 0.20), (0.35, 0.65),
+                            (0.6, 1.6), (0.25, 0.50), 0.95, 0.90, 0.55),
+            "drippy": _feel((0.25, 0.55), (0.08, 0.28), (0.80, 0.97),
+                            (0.5, 1.4), (0.25, 0.50), 0.95, 0.90, 0.60),
         }),
     "grotesque": dict(
         label="Grotesque",
@@ -250,6 +314,18 @@ GENRES = {
                             (1.5, 3.5), (0.25, 0.50), 0.97, 1.35, 1.20),
             "hard":   _feel((0.25, 0.55), (0.50, 0.85), (0.50, 0.80),
                             (0, 0), (0.05, 0.20), 0.75, 1.10, 1.05),
+            "slippery": _feel((0.65, 1.00), (0.40, 0.75), (0.88, 1.00),
+                            (0, 0), (0.40, 0.70), 0.90, 1.30, 1.10),
+            "sticky": _feel((0.70, 1.00), (0.45, 0.80), (0.80, 0.98),
+                            (0.5, 1.4), (0.30, 0.60), 0.90, 1.30, 1.10),
+            "crunchy": _feel((0.50, 0.85), (0.35, 0.70), (0.10, 0.40),
+                            (0, 0), (0.00, 0.12), 0.85, 1.25, 1.05),
+            "pokey":  _feel((0.70, 1.00), (0.35, 0.70), (0.55, 0.85),
+                            (0, 0), (0.05, 0.20), 0.90, 1.35, 1.10),
+            "stinky": _feel((0.75, 1.00), (0.35, 0.70), (0.40, 0.75),
+                            (1.0, 2.5), (0.35, 0.65), 0.95, 1.40, 1.10),
+            "drippy": _feel((0.75, 1.00), (0.50, 0.85), (0.85, 1.00),
+                            (0.8, 2.0), (0.40, 0.70), 0.95, 1.35, 1.15),
         }),
 }
 GENRE_ORDER = list(GENRES)
@@ -478,7 +554,8 @@ def theme_for(genre, seed, genre_def=None):
             color=_srgb_to_linear(colorsys.hsv_to_rgb(hue, sat, val)),
             emission_strength=feel_entry["emission_strength"]
             * (mod["glow"] if mod["glow"] else 0.0)
-            if ROLE_TO_FEEL[role] in ("glow", "glorpy") else 0.0,
+            if ROLE_TO_FEEL[role] in ("glow", "glorpy", "sticky",
+                                      "stinky", "drippy") else 0.0,
             gloss=_clamp01(feel_entry["gloss"] * mod["gloss"]),
             hue=hue, sat=sat, val=val, feel=ROLE_TO_FEEL[role])
         # Glorpy resin glows a little; membrane (same feel) does not.
@@ -530,9 +607,23 @@ COMPONENT_TO_FEEL = {
     "rib": "hard", "peg": "hard", "knob": "hard", "tooth": "hard",
     "reference": "hard", "human": "hard", "grid": "hard",
     "light": "glow", "empty": "hard", "root_empty": "hard",
+    "snail": "slippery", "slug": "slippery", "snail_body": "slippery",
+    "sap_seam": "sticky", "honey_trap": "sticky", "resin_drip": "sticky",
+    "chitin_plate": "crunchy", "thorn_husk": "crunchy",
+    "brittle_leaf": "crunchy",
+    "spike": "pokey", "briar": "pokey",
+    "rot_sac": "stinky", "spore_vent": "stinky",
+    "carrion_bloom": "stinky",
+    "drip": "drippy", "sap_drip": "drippy", "nectar_drip": "drippy",
 }
 # Same keyword heuristic (same order) as canonical bf_feel_for.
 _FEEL_KEYWORDS = (
+    ("pokey", ("thorn", "spike", "briar", "ouchy", "spiky")),
+    ("stinky", ("stink", "rot", "carrion", "spore_vent", "smelly")),
+    ("drippy", ("drip", "weep", "nectar")),
+    ("sticky", ("sticky", "sap", "honey", "tacky")),
+    ("slippery", ("slippery", "slick", "snail", "slug", "sleek")),
+    ("crunchy", ("crunch", "husk", "brittle", "crisp")),
     ("glow", ("glow", "vein", "lifeblood", "ember", "seam")),
     ("glorpy", ("resin", "membrane", "sac", "blob", "berry", "pane",
                 "liquid", "glorp", "wet", "jelly", "ooze")),
@@ -543,8 +634,7 @@ _FEEL_KEYWORDS = (
                 "string", "cord", "fibre", "fiber", "muscle")),
     ("barky", ("bark", "root", "branch", "trunk", "wood", "post",
                "stump", "twig")),
-    ("hard", ("bone", "thorn", "rib", "peg", "knob", "tooth", "claw",
-              "spike", "horn")),
+    ("hard", ("bone", "rib", "peg", "knob", "tooth", "claw", "horn")),
 )
 REFERENCE_COMPONENTS = ("reference", "human", "grid")
 _TAG_KEYS = ("bf_component", "bf_feel", "bf_recipe", "bf_material")

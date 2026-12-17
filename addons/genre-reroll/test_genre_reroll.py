@@ -1,5 +1,5 @@
 # test_genre_reroll.py -- headless proof for Genre Reroll.
-# Builds ONE tagged test piece using all eleven roles, runs assertions
+# Builds ONE tagged test piece using all seventeen roles, runs assertions
 # (scan, determinism, locks, snapshot/restore, history, seed parsing,
 # linked-input skip), then renders the same piece in Pretty / Horror /
 # Grotesque at one seed + two rerolls. Run:
@@ -28,7 +28,7 @@ GR.register()
 scene = bpy.context.scene
 props = scene.genre_reroll_props
 
-# --- build the tagged test piece (all 11 roles, plain Principled mats) -----
+# --- build the tagged test piece (all 17 roles, plain Principled mats) -----
 # Starting colours roughly follow the shared recipes' established look.
 START = {
     "bark": (0.24, 0.16, 0.10), "skin": (0.35, 0.28, 0.18),
@@ -37,6 +37,9 @@ START = {
     "resin": (0.85, 0.45, 0.08), "moss": (0.13, 0.32, 0.10),
     "leaf": (0.16, 0.42, 0.14), "vine": (0.20, 0.30, 0.12),
     "bone": (0.82, 0.76, 0.62),
+    "slick_skin": (0.18, 0.38, 0.34), "sap": (0.72, 0.42, 0.10),
+    "husk": (0.55, 0.42, 0.24), "thorn": (0.48, 0.22, 0.14),
+    "rot": (0.30, 0.34, 0.12), "nectar": (0.80, 0.55, 0.16),
 }
 
 
@@ -54,7 +57,7 @@ def mat_for(role):
     return mat
 
 
-MATS = {role: mat_for(role) for role in START}  # thorn shares hard feel, no totem part
+MATS = {role: mat_for(role) for role in START}
 
 
 def tag(obj, role):
@@ -128,6 +131,15 @@ for i in range(7):
         (math.sin(a) * 0.62, 0.15, 2.72 + math.cos(a) * 0.18),
         scale=(0.11, 0.11, 0.42), rot=(0, -a * 0.7, 0),
         radius1=0.5, radius2=0.02, depth=1.0, vertices=12)
+
+# Feel-coverage ring: one tagged piece per latecomer role.
+for i, role in enumerate(("slick_skin", "sap", "husk", "thorn",
+                          "rot", "nectar")):
+    a = i / 6 * math.tau + 0.9
+    add("cone", f"Feel{i} [{role}]", role,
+        (math.cos(a) * 1.7, math.sin(a) * 1.7, 0.35),
+        scale=(0.22, 0.22, 0.5), radius1=0.5, radius2=0.05,
+        depth=1.0, vertices=12)
 
 # Linked-input guard: a skin-tagged material whose Base Color is driven
 # by an attribute node (like the iris vein mats). Out of frame; its base
@@ -212,11 +224,17 @@ world.node_tree.nodes["Background"].inputs[1].default_value = 0.6
 # --- assertions --------------------------------------------------------------
 by_role, notes = GR.scan_scene(bpy.context)
 check(sorted(by_role) == sorted(START),
-      f"scan finds all 11 roles (got {sorted(by_role)})")
+      f"scan finds all 17 roles (got {sorted(by_role)})")
 check(not notes, f"no scan conflicts (got {notes})")
 feels, _fnotes = GR.scan_feels(bpy.context)
-check(sorted(feels) == sorted(GR.FEEL_ORDER),
-      f"scan groups into all 7 feels (got {sorted(feels)})")
+check(sorted(feels) == sorted(GR.FEEL_ORDER) and len(GR.FEEL_ORDER) == 13,
+      f"scan groups into all 13 feels (got {sorted(feels)})")
+check(all(sorted(GR.GENRES[g]["feels"]) == sorted(GR.FEEL_ORDER)
+          for g in GR.GENRE_ORDER),
+      "every genre carries ranges for all 13 feels")
+check(GR._resolve_tag("ouchy") == ("thorn", "pokey")
+      and GR._resolve_tag("glossy-hard") == ("carapace", "glossy"),
+      "ouchy/glossy-hard aliases resolve canonical")
 check(GR.ROLE_TO_FEEL["resin"] == "glorpy"
       and GR.ROLE_TO_FEEL["petal"] == "soft"
       and GR._resolve_tag("chewy") == ("vine", "sinewy")

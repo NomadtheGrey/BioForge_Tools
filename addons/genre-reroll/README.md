@@ -1,4 +1,4 @@
-# BioForge Genre Reroll (v0.3.0 — tagged-object counting + darker Horror)
+# BioForge Genre Reroll (v0.4.0 — all 13 feels theme)
 
 A small theming bolt-on for the Weird addons. It does **not** build
 geometry and does **not** modify the other addons. It finds the
@@ -9,18 +9,24 @@ a **Reroll** button, per-feel **locks**, a copyable **seed**,
 
 ## Feels, not parts (Adam, 2026-12-17)
 
-Genres think in seven basic feel categories, so a new model part
-slots into a feel instead of needing new plumbing:
+Genres think in the 13 canonical feel categories (`FEELS.md`), so a
+new model part slots into a feel instead of needing new plumbing:
 
 | Feel | Roles that map in | Character |
 |---|---|---|
 | **Glorpy / liquid** | resin, membrane | wet, glossy, translucent |
 | **Sinewy / chewy** | vine, skin | matte-tough, fibrous |
 | **Barky / crusty** | bark | rough, dry, dark ground |
-| **Glossy-hard** | carapace | shell, clearcoat |
+| **Glossy** ("glossy-hard") | carapace | shell, clearcoat |
 | **Soft / fuzzy** | moss, leaf, petal | matte plant softness |
 | **Glow** | vein | the lifeblood light |
-| **Hard** | bone, thorn | pale, satin, structural |
+| **Hard** | bone | pale, satin, structural |
+| **Slippery / slick** | slick_skin | sleek-wet, smooth slide |
+| **Sticky / tacky** | sap | resin sap, slow gloss, strings |
+| **Crunchy / brittle** | husk | dry shell, brittle snap |
+| **Pokey / ouchy** | thorn | sharp silhouette (Horror longer/darker, Pretty candy) |
+| **Stinky** | rot | smell cue (Horror amplified, Pretty perfume; Godot haze) |
+| **Drippy** | nectar | slow liquid cue (Godot drips) |
 
 **Counting rule (v0.3): only tagged objects count.** An object is
 tagged when it carries `bf_component` / `bf_feel` / `bf_recipe`
@@ -35,7 +41,7 @@ mesh objects, and the panel's object counts are tagged-object counts
 (`bf_component` reference/human/grid, or `bf_recipe` reference —
 scale humans, grids, root empties) are excluded from counts and
 theming. A component tag may be a role (`petal`), a feel (`soft`), a
-feel alias (`fuzzy`, `chewy`, `crusty`, `liquid`...), a defined
+feel alias (`fuzzy`, `chewy`, `crusty`, `liquid`, `ouchy`...), a defined
 component (`root`, `post`, `withy`, `pane`, `berry`, `thorn`...), or
 an **undefined component** (e.g. `frame`): undefined components still
 theme, with a sensible feel from the canonical materials library's
