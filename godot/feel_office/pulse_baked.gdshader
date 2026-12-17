@@ -10,7 +10,7 @@
 // Pieces without vein attributes (rim/tendon) set use_pulse=false
 // and their emissive texture glows steady instead.
 shader_type spatial;
-render_mode diffuse_lambert, specular_schlick_ggx;
+render_mode diffuse_lambert, specular_schlick_ggx, cull_disabled;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
 uniform sampler2D emissive_tex : source_color, filter_linear_mipmap;

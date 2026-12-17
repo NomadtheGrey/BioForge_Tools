@@ -1,4 +1,17 @@
-# BioForge Weird Iris Portal — Blender add-on (v1.7.0)
+# BioForge Weird Iris Portal — Blender add-on (v1.8.0)
+
+## v1.8: house door variant (2026-12-17)
+
+Adam: the pedestal trunk is for the wilderness/Departure portal —
+a house door needs a flat threshold you step over, not climb.
+**House Door Preset** button (or Variant dropdown in Pedestal +
+Ring): web-version scale, frame torus radius 1.0 m / tube 0.12,
+2.24 m across, centre 1.2 m, bottom ~0.08 m, flat root sill fused
+under the frame, no pedestal. Petals **curl back over the portal**
+(curl shape key, staggered per petal) as they swing; membrane slit
+is an "open" shape key (tendons too), so door_open exports as real
+glTF animation + morphs. Two-phase as ever: petals 0..0.5, slit
+0.5..1. Pedestal variant preserved (curl 0 there).
 
 ## v1.7: object tagging (materials library v2.1.0)
 - Every generated piece is tagged at build with three custom

@@ -49,6 +49,8 @@ func save_recipes(path := "user://feel_recipes.json") -> Error:
 # Returns how many tagged nodes were wired. Safe to call again: old effect
 # children are removed first, so retuning never stacks duplicates.
 func apply_to(root: Node) -> int:
+	if recipes.is_empty():
+		load_recipes() # apply_to may run before _ready; never wire zero silently
 	clear()
 	var count := 0
 	for entry in FeelTags.scan(root):
