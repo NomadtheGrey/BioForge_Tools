@@ -12,7 +12,7 @@ increments both ways.
 Units are metres. Blender is Z-up (datum z=0); Godot is Y-up (datum
 y=0). The datum is the **top surface of the floor slab** — the surface
 you stand on. Wall bottoms sit on the datum. The iris tube bottom
-sits 0.04 m above the datum and is stepped over; the walkable
+sits 0.02 m above the datum and is stepped over; the walkable
 aperture bottom is higher — see the build-unit audit state below.
 "Sill flush" in older docs meant no pedestal climb, not a floor-level
 opening.
@@ -22,11 +22,11 @@ opening.
 | Piece | Footprint / size | Height / thickness | Datum / origin | Provenance |
 |---|---|---|---|---|
 | Chitin-glass wall panel | 2.5 × 2.5 m | story height exactly 2.5 m | bottom on datum (z=0) | Adam pin; Homestead v1.3 |
-| Iris Door panel (wall included) | 2.5 × 2.5 m | story height exactly 2.5 m | bottom on datum | Adam pin; Homestead v1.4 |
-| Iris hole (CSG cut) | outer ellipse minus overlap slider (0–4 cm, default 1.5) | hole radii 1.135 × 1.215 m at default | centre 1.25 m above datum | Adam CSG ruling; Homestead v1.4 |
+| Iris Door panel (wall included) | 2.5 × 2.5 m | story height exactly 2.5 m | bottom on datum | Adam pin; Homestead v1.4.1 |
+| Iris hole (CSG cut) | outer ellipse minus overlap slider (0–4 cm, default 1.5) | hole radii 1.135 × 1.215 m at default | centre 1.25 m above datum | Adam CSG ruling; Homestead v1.4.1 |
 | Flat roof tile (Outer) | 2.5 × 2.5 m plan | same 0.1 m band as the slab | story top; Inner membrane ceiling underside | Adam pin 2026-12-17; not built yet |
 | Root floor slab | 2.5 × 2.5 m | 0.1 m thick | top surface = datum (z=0 / Godot y=0), bottom −0.1 | Adam pin; Homestead v1.3 |
-| House iris ring (outer) | 2.30 m wide × 2.46 m tall ellipse | aperture (inner ring) 1.70 m wide, bottom 0.32 m, top 2.18 m | centre 1.25 m above datum, tube bottom 0.02 m | Iris v1.12 house preset (tube 0.15, oval 1.08) |
+| House iris ring (outer) | 2.30 m wide × 2.46 m tall ellipse | aperture (inner ring) 1.70 m wide, bottom 0.32 m, top 2.18 m | centre 1.25 m above datum, tube bottom 0.02 m | Iris v1.13 house preset (tube 0.15, oval 1.08) |
 | Briar fence | 1 m wide | height slider, default 2.5 m | bottom on datum | Pre-pin piece, kept; see divergences |
 | Caulk trim allowance | inside the footprint in plan | protrudes ~2–4 cm per face in depth | along every junction | Adam ruling; Homestead v1.3 |
 
@@ -123,7 +123,7 @@ when it arrives.
 
 ## Known divergences and open questions
 
-Audited against origin main `be1cae1` (2026-12-17). Listed, not
+Audited against origin main `5ee559e` (2026-12-17). Listed, not
 silently fixed — code changes belong to their owning lanes.
 
 - **Briar fence is 1 m wide**, off-increment by design (a fence run,
@@ -135,10 +135,10 @@ silently fixed — code changes belong to their owning lanes.
   post; the caulk corner knot is expected to hide the doubling.
 - **Flat roof tile pinned, not built** (above); **no stair piece**
   (ladder/shroom traversal). Both land on this table when built.
-- **Tangent top, aperture, collision** are owed as listed in the
-  build-unit audit state above: centre-drop vs caulk-knot is Adam's
-  call, membrane slit width is unpinned, panel-minus-slit collision
-  has not landed in game.
+- **Aperture and collision** remain owed as listed in the
+  build-unit audit state above: membrane slit width is unpinned and
+  panel-minus-slit collision has not landed in game. (Tangent top
+  was resolved by Adam's centre-drop ruling, above.)
 - **Pedestal iris is a different scale**: the Departure-portal variant
   (ring 2.24 m across, centre 1.2 m, trunk pedestal) is a monument,
   not a house door, and does not socket into a 2.5 m panel. Only the
