@@ -1,4 +1,17 @@
-# BioForge Weird Iris Portal — Blender add-on (v1.8.0)
+# BioForge Weird Iris Portal — Blender add-on (v1.9.0)
+
+## v1.9: petal curl direction + amount (2026-12-17)
+
+Adam: house petals "curl the wrong way, in toward the opening
+instead of out and away, around the ring... they could curl
+more." Curl shape-key offset flipped (-local Y: in the pose
+basis +Y pointed down/inward once a petal swung toward the
+viewer), curvature is now the **Petal curl back** slider in
+Petals (default 3.6, was hardcoded 1.85 — tip rolls ~223° at
+house petal length), house swing tuned to 1.75 rad with petal
+bases sitting proud of the frame face so each face's petals
+unfurl out around the ring on their own side. Stagger
+unchanged; pedestal variant still curl 0. Snail feet stay.
 
 ## v1.8: house door variant (2026-12-17)
 

@@ -18,6 +18,18 @@
 #   * Petals + cat's-eye membrane + resin rim. door_open is two-phase:
 #     0..0.5 petals unfurl, 0.5..1 membrane slit widens.
 #
+# v1.9: petal curl direction fix (Adam, 2026-12-17: "petals seem
+# to curl the wrong way, in toward the opening instead of out and
+# away, around the ring... they could curl more"). The v1.8 curl
+# offset (+local Y) pointed down/inward once a petal had swung
+# toward the viewer; flipped to -local Y so tips roll OUTWARD over
+# the frame, curvature is now the "Petal curl back" slider
+# (default 3.6, was hardcoded 1.85 -- tip rolls ~223 degrees at
+# house petal length), and the house swing is tuned to 1.75 rad
+# with petal bases sitting proud of the frame face, so each
+# face's petals unfurl out around the ring on their OWN side
+# (a deeper swing rolled front petals behind the plane and let
+# the back set invade the front view). Stagger unchanged.
 # v1.8: HOUSE variant (Adam, 2026-12-17). The pedestal trunk is for
 # the wilderness/Departure portal; a house door needs a flat
 # threshold you step over, not climb. House = web-version scale:
@@ -94,7 +106,7 @@
 bl_info = {
     "name": "BioForge Weird Iris Portal",
     "author": "Adam Bailey / Marlowe",
-    "version": (1, 8, 0),
+    "version": (1, 9, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Iris; Add > Mesh",
     "description": "Parametric iris portal grown as one fused organic unit, with sliders",
@@ -1653,19 +1665,23 @@ def build_petals(p, coll):
             me.attributes["pulse_phase"].data.foreach_set("value", phases)
             me.attributes.new("vein_mask", 'FLOAT', 'POINT')
             me.attributes["vein_mask"].data.foreach_set("value", masks)
-            # Curl shape key (v1.8): blade rolls BACK over the portal
-            # like an eyelid/flower petal, tip spiralling outward.
-            # Bend about local X with curvature growing along length:
-            # arc-length s=z, angle phi=K*s, so the tip ends pointing
-            # back toward the base, offset in +Y (away from viewer
-            # side is handled by the pose basis flip per face).
+            # Curl shape key (v1.8, direction fixed v1.9): blade
+            # rolls BACK over the portal like an eyelid/flower
+            # petal, tip spiralling outward around the ring.
+            # Bend about local X: arc-length s=z, angle phi=K*s.
+            # Sign matters (Adam caught v1.8 curling IN toward the
+            # opening): in pose_petals' basis, local +Y ends up
+            # pointing down/inward once the blade has swung toward
+            # the viewer, so the curl offset must be -Y for the tip
+            # to roll out and away over the frame. K is the
+            # "Petal curl back" slider (default 3.6).
             o.shape_key_add(name="Basis")
             curl = o.shape_key_add(name="curl")
-            K = 1.85
+            K = max(0.01, getattr(p, "petal_curl", 3.6))
             for vi, vtx in enumerate(verts):
                 x, y, z = vtx
                 phi = K * z
-                curl.data[vi].co = (x, y + (1 - math.cos(phi)) / K,
+                curl.data[vi].co = (x, y - (1 - math.cos(phi)) / K,
                                     math.sin(phi) / K)
             o.color = (*srgb("#8a2578"), 1)
             sol = o.modifiers.new("Thickness", 'SOLIDIFY')
@@ -1691,12 +1707,19 @@ def pose_petals(p):
         if o.data.shape_keys and "curl" in o.data.shape_keys.key_blocks:
             o.data.shape_keys.key_blocks["curl"].value = \
                 phase if house else 0.0
-        base = Vector((ring_rx(p) * math.cos(a), side * p.tube * 0.95,
+        # House petals sit proud of the frame face (+0.10) so the
+        # curl scroll clears the ring instead of crossing planes.
+        base = Vector((ring_rx(p) * math.cos(a),
+                       side * (p.tube * 0.95 + (0.10 if house else 0.0)),
                        C.z + rz * math.sin(a)))
         inward = Vector((-math.cos(a), 0, -math.sin(a) / p.ring_oval)).normalized()
         outward = -inward
         # blade direction: inward (closed, covering iris) -> swung out/up
-        swing = phase * (1.92 if house else 2.35)
+        # House swing tuned in v1.9 to 1.75 rad (~100 deg): blade
+        # points out toward the viewer and the reversed curl
+        # rolls the tip out and away around the ring, staying on
+        # its own face. Deeper swings swapped the two faces.
+        swing = phase * (1.75 if house else 2.35)
         # blade swings inward -> toward viewer -> outward, all petals alike
         direction = (inward * math.cos(swing)
                      + Vector((0, side, 0)) * math.sin(swing)).normalized()
@@ -2365,6 +2388,7 @@ class WeirdIrisProps(bpy.types.PropertyGroup):
     petal_width: bpy.props.FloatProperty(name="Petal width", default=0.26, min=0.08, max=0.65, update=on_petals)
     petal_length: bpy.props.FloatProperty(name="Petal length", default=1.28, min=0.5, max=2.2, update=on_petals)
     petal_vein: bpy.props.FloatProperty(name="Petal veins", default=0.85, min=0.0, max=2.0, update=on_petals)
+    petal_curl: bpy.props.FloatProperty(name="Petal curl back", default=3.6, min=0.0, max=5.0, update=on_petals)
     membrane_vein: bpy.props.FloatProperty(name="Membrane veins", default=0.9, min=0.0, max=2.0, update=on_membrane)
     membrane_tendon: bpy.props.FloatProperty(name="Membrane tendons", default=0.9, min=0.0, max=2.0, update=on_membrane)
     ring_oval: bpy.props.FloatProperty(name="Ring oval (height/width)", default=1.585, min=0.8, max=2.4, update=on_shape)
@@ -2412,7 +2436,8 @@ class WEIRDIRIS_OT_house(bpy.types.Operator):
         # last, its update rebuilds once with everything in place.
         p.tube = 0.12; p.ring_radius = 1.0; p.ring_oval = 1.0
         p.portal_width = 1.0; p.petal_length = 1.08
-        p.petal_width = 0.30; p.gnarlAmp = 0.14; p.knotAmp = 0.07
+        p.petal_width = 0.30; p.petal_curl = 3.6
+        p.gnarlAmp = 0.14; p.knotAmp = 0.07
         p.variant = "house"
         self.report({'INFO'}, "House iris door built — flat threshold")
         return {'FINISHED'}
@@ -2511,7 +2536,7 @@ class WEIRDIRIS_PT_petals(bpy.types.Panel):
     bl_parent_id="WEIRDIRIS_PT_panel"; bl_options={'DEFAULT_CLOSED'}
     def draw(self, context):
         p=context.scene.weird_iris
-        for k in ("petal_count","petal_width","petal_length","petal_vein"):
+        for k in ("petal_count","petal_width","petal_length","petal_vein","petal_curl"):
             self.layout.prop(p,k,slider=True)
 
 class WEIRDIRIS_PT_membrane(bpy.types.Panel):
