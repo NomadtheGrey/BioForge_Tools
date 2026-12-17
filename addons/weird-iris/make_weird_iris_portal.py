@@ -18,6 +18,16 @@
 #   * Petals + cat's-eye membrane + resin rim. door_open is two-phase:
 #     0..0.5 petals unfurl, 0.5..1 membrane slit widens.
 #
+# v1.10: house petal FURL (Adam, 2026-12-17: flat closed shield
+# against the iris, coiled open -- "end the furling at 3/4 furled").
+# The one-petal practice piece flipped: instead of swinging rigid
+# blades + uniform curl, a roll FRONT travels base -> tip (tip coils
+# LAST), curvature behind the front, flat ahead of it, ending 3/4
+# furled (~270 deg tip roll back over the ring). Four morph keys
+# (furl025/050/075/100) crossfaded per petal, staggered, both faces;
+# house swing is gone (the coil does the work). "Petal furl
+# (degrees)" slider, default 270. Membrane slit still phase 2.
+# Pedestal variant unchanged (furl 0, swing as before).
 # v1.9: petal curl direction fix (Adam, 2026-12-17: "petals seem
 # to curl the wrong way, in toward the opening instead of out and
 # away, around the ring... they could curl more"). The v1.8 curl
@@ -106,7 +116,7 @@
 bl_info = {
     "name": "BioForge Weird Iris Portal",
     "author": "Adam Bailey / Marlowe",
-    "version": (1, 9, 0),
+    "version": (1, 10, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Iris; Add > Mesh",
     "description": "Parametric iris portal grown as one fused organic unit, with sliders",
@@ -1637,6 +1647,42 @@ def petal_geom(p):
             faces.append((a, a + 1, a + cols + 1, a + cols))
     return verts, faces, col_vals, glow_vals, phase_vals, mask_vals
 
+def petal_furl_positions(p, verts, t):
+    """Blade vertex positions at furl t (0 flat shield, 1 coiled).
+
+    Centreline integration in local petal space (+Z = length,
+    bend toward -Y). Roll front at s = t*(L+band)-band/2 so t=0
+    is fully flat and t=1 fully coiled; smoothstep band blends
+    curvature at the front. Total roll = petal_curl degrees
+    (default 270 = 3/4 furled), distributed tip-tight."""
+    L = max(0.05, p.petal_length)
+    total = math.radians(max(0.0, getattr(p, "petal_curl", 270.0)))
+    band = 0.34 * L   # wide front: no kink/starburst mid-furl
+    front = t * (L + band) - band * 0.5
+    rows = PETAL_ROWS
+    ds = L / rows
+    theta = 0.0
+    cy = cz = 0.0
+    stations = []          # (centre_y, centre_z, theta) per row
+    for j in range(rows + 1):
+        s = j * ds
+        stations.append((cy, cz, theta))
+        v = s / L
+        k_coil = (total / L) * (0.75 + 0.5 * v)
+        behind = 1.0 - smoothstep(front - band * 0.5,
+                                  front + band * 0.5, s)
+        theta += k_coil * behind * ds
+        cy += -math.sin(theta) * ds
+        cz += math.cos(theta) * ds
+    cols = PETAL_COLS
+    out = []
+    for vi, (x, y, z) in enumerate(verts):
+        j = min(rows, vi // cols)
+        cy, cz, th = stations[j]
+        # cup/carve offset y rides the rotated blade normal
+        out.append((x, cy + y * math.cos(th), cz + y * math.sin(th)))
+    return out
+
 def build_petals(p, coll):
     # Per-section materials: petal blade x2 tints, veins in material.
     # Both tints share the petal recipe/dials (v1.5): the vibrant
@@ -1665,24 +1711,22 @@ def build_petals(p, coll):
             me.attributes["pulse_phase"].data.foreach_set("value", phases)
             me.attributes.new("vein_mask", 'FLOAT', 'POINT')
             me.attributes["vein_mask"].data.foreach_set("value", masks)
-            # Curl shape key (v1.8, direction fixed v1.9): blade
-            # rolls BACK over the portal like an eyelid/flower
-            # petal, tip spiralling outward around the ring.
-            # Bend about local X: arc-length s=z, angle phi=K*s.
-            # Sign matters (Adam caught v1.8 curling IN toward the
-            # opening): in pose_petals' basis, local +Y ends up
-            # pointing down/inward once the blade has swung toward
-            # the viewer, so the curl offset must be -Y for the tip
-            # to roll out and away over the frame. K is the
-            # "Petal curl back" slider (default 3.6).
+            # Furl shape keys (v1.10, flipped one-petal practice):
+            # Basis = FLAT shield against the iris. Each furl key
+            # integrates the blade centreline with curvature only
+            # BEHIND a roll front travelling base -> tip, so the
+            # base coils first and the tip coils last; ahead of
+            # the front the blade stays flat (tangent to the coil).
+            # End state 3/4 furled: total tip roll = the "Petal
+            # furl (degrees)" slider (default 270), tip tighter
+            # than base (profile 0.75..1.25, mean 1). Bend toward
+            # local -Y = out of the door face, back over the ring
+            # on BOTH faces (pose basis flips with side).
             o.shape_key_add(name="Basis")
-            curl = o.shape_key_add(name="curl")
-            K = max(0.01, getattr(p, "petal_curl", 3.6))
-            for vi, vtx in enumerate(verts):
-                x, y, z = vtx
-                phi = K * z
-                curl.data[vi].co = (x, y - (1 - math.cos(phi)) / K,
-                                    math.sin(phi) / K)
+            for q in (0.25, 0.5, 0.75, 1.0):
+                key = o.shape_key_add(name="furl%03d" % int(q * 100))
+                for vi, co in enumerate(petal_furl_positions(p, verts, q)):
+                    key.data[vi].co = co
             o.color = (*srgb("#8a2578"), 1)
             sol = o.modifiers.new("Thickness", 'SOLIDIFY')
             sol.thickness = 0.02
@@ -1704,9 +1748,15 @@ def pose_petals(p):
         order = ((k * 5 + (0 if tag == "F" else 3)) % max(p.petal_count, 1))
         start = 0.16 * order / max(p.petal_count - 1, 1)
         phase = smoothstep(start, start + 0.34, p.door_open)
-        if o.data.shape_keys and "curl" in o.data.shape_keys.key_blocks:
-            o.data.shape_keys.key_blocks["curl"].value = \
-                phase if house else 0.0
+        if o.data.shape_keys:
+            # Crossfade the four furl keys (triangular weights);
+            # phase 0 = flat shield, 1 = 3/4-coiled over the ring.
+            for q in (0.25, 0.5, 0.75, 1.0):
+                name = "furl%03d" % int(q * 100)
+                if name in o.data.shape_keys.key_blocks:
+                    w = max(0.0, 1.0 - abs(phase - q) / 0.25)
+                    o.data.shape_keys.key_blocks[name].value = \
+                        w if house else 0.0
         # House petals sit proud of the frame face (+0.10) so the
         # curl scroll clears the ring instead of crossing planes.
         base = Vector((ring_rx(p) * math.cos(a),
@@ -1715,11 +1765,11 @@ def pose_petals(p):
         inward = Vector((-math.cos(a), 0, -math.sin(a) / p.ring_oval)).normalized()
         outward = -inward
         # blade direction: inward (closed, covering iris) -> swung out/up
-        # House swing tuned in v1.9 to 1.75 rad (~100 deg): blade
-        # points out toward the viewer and the reversed curl
-        # rolls the tip out and away around the ring, staying on
-        # its own face. Deeper swings swapped the two faces.
-        swing = phase * (1.75 if house else 2.35)
+        # House: NO rigid swing (v1.10) -- the travelling-front
+        # furl does the work, base pinned at the ring, coil
+        # rolling back over the frame on its own face.
+        # Pedestal keeps its swing (furl keys stay 0 there).
+        swing = phase * (0.0 if house else 2.35)
         # blade swings inward -> toward viewer -> outward, all petals alike
         direction = (inward * math.cos(swing)
                      + Vector((0, side, 0)) * math.sin(swing)).normalized()
@@ -2388,7 +2438,7 @@ class WeirdIrisProps(bpy.types.PropertyGroup):
     petal_width: bpy.props.FloatProperty(name="Petal width", default=0.26, min=0.08, max=0.65, update=on_petals)
     petal_length: bpy.props.FloatProperty(name="Petal length", default=1.28, min=0.5, max=2.2, update=on_petals)
     petal_vein: bpy.props.FloatProperty(name="Petal veins", default=0.85, min=0.0, max=2.0, update=on_petals)
-    petal_curl: bpy.props.FloatProperty(name="Petal curl back", default=3.6, min=0.0, max=5.0, update=on_petals)
+    petal_curl: bpy.props.FloatProperty(name="Petal furl (degrees)", default=270.0, min=0.0, max=360.0, update=on_petals)
     membrane_vein: bpy.props.FloatProperty(name="Membrane veins", default=0.9, min=0.0, max=2.0, update=on_membrane)
     membrane_tendon: bpy.props.FloatProperty(name="Membrane tendons", default=0.9, min=0.0, max=2.0, update=on_membrane)
     ring_oval: bpy.props.FloatProperty(name="Ring oval (height/width)", default=1.585, min=0.8, max=2.4, update=on_shape)
@@ -2436,7 +2486,7 @@ class WEIRDIRIS_OT_house(bpy.types.Operator):
         # last, its update rebuilds once with everything in place.
         p.tube = 0.12; p.ring_radius = 1.0; p.ring_oval = 1.0
         p.portal_width = 1.0; p.petal_length = 1.08
-        p.petal_width = 0.30; p.petal_curl = 3.6
+        p.petal_width = 0.30; p.petal_curl = 270.0  # 3/4 furled
         p.gnarlAmp = 0.14; p.knotAmp = 0.07
         p.variant = "house"
         self.report({'INFO'}, "House iris door built — flat threshold")

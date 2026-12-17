@@ -1,4 +1,22 @@
-# BioForge Weird Iris Portal — Blender add-on (v1.9.0)
+# BioForge Weird Iris Portal — Blender add-on (v1.10.0)
+
+## v1.10: house petal furl — flat shield to 3/4 coil (2026-12-17)
+
+Adam: petals should start flat against the iris and end coiled,
+"end the furling at 3/4 furled" (~270° tip roll back over the
+ring). The one-petal practice piece, flipped: a roll front travels
+base -> tip (tip coils last), curvature behind the front, flat
+ahead of it. Four morph keys per petal (`furl025/050/075/100`)
+crossfaded, staggered, both faces (26 petals); house rigid swing
+removed — the coil does the work. **Petal furl (degrees)** slider
+in Petals, default 270, House Door Preset sets it. Membrane slit
+still phase 2 (door_open 0.5..1); pedestal variant unchanged
+(furl 0, swing as before). Test: `test_v110.py`. Baked house GLB
+re-exported with the furl animation (108 tracks); Godot torch
+frames closed/quarter/half/open verified, feel office wired 33.
+Honest misses: quarter frame is leafy-starburst mid-furl (distal
+flat sections stick out tangent to the coil); closed shield still
+pizza/spiderweb; GLB grew to ~8.6 MB (4 morphs x 26 petals).
 
 ## v1.9: petal curl direction + amount (2026-12-17)
 
