@@ -1,4 +1,4 @@
-# BioForge Weird Homestead — Blender addon v1.4.0
+# BioForge Weird Homestead — Blender addon v1.4.1
 
 Grown building tiles on Adam's 2026-12-17 dimension ruling,
 sibling to Weird Iris /
@@ -14,7 +14,7 @@ file as `bioforge_weird_homestead.py`).
 |---|---|---|
 | Chitin-glass wall panel | 2.5 x 2.5 m | bottom z=0, story height exactly 2.5 m |
 | Iris wall socket panel | 2.5 x 2.5 m | bottom z=0, sill flush with floor datum |
-| House iris ring (outer) | 2.30 x 2.46 m | centre z=1.27 m, opening ~1.86 m tall |
+| House iris ring (outer) | 2.30 x 2.46 m | centre z=1.25 m, opening ~1.86 m tall |
 | Root floor slab | 2.5 x 2.5 m, 0.1 m thick | top surface z=0 (Godot y=0), bottom z=-0.1 |
 | Briar fence | 1 m wide, height slider (default 2.5 m) | bottom z=0 |
 | Caulk trim allowance | vine/border trim inside footprint in plan, protrudes ~2-4 cm in depth per face | hides wall/floor, panel/panel, slab/slab seams + corners; socket doorway bottom left clear, sill flush; NOT needed at the iris join (CSG cut + overlap, v1.4) |
@@ -54,17 +54,16 @@ shared by floor/wall/socket so seams match.
   genre themes wall+iris together, orientation = panel facing
   (petals both faces, so no wrong-side door), stacking = one 2.5 m
   story panel in a wall run, never a free-standing hole.
-  Audit state (2026-12-17): iris outer top is tangent to the panel
-  top (centre 1.27 + outer radius 1.23 = 2.50), so the CSG hole
-  (top 2.485 at default overlap) leaves a 15 mm radial sliver at
-  top centre — verify in geometry; centre-drop vs caulk-knot fix
-  is Adam's call, not yet chosen. Aperture (inner ring) is
-  1.70 m wide, bottom 0.34 m, top 2.20 m: sill is NOT flush at
-  floor datum, the tube bottom (0.04 m) is stepped over; membrane
+  Centre drop (Adam, 2026-12-17, v1.4.1 + Iris v1.13): centre
+  1.27 -> 1.25 m, outer top 2.48 m, CSG hole top 2.465 m at
+  default overlap, 35 mm wall band above hole — tangent sliver
+  gone, no caulk knot needed. Aperture (inner ring) is
+  1.70 m wide, bottom 0.32 m, top 2.18 m: sill is NOT flush at
+  floor datum, the tube bottom (0.02 m) is stepped over; membrane
   slit width unpinned. Collision is owed — this proof is not
   game-ready until panel-minus-slit collision lands in game.
   The piece itself: one 2.5x2.5 m solid wall panel with the
-  house iris shape (outer ellipse 2.30x2.46 m, centre 1.27 m)
+  house iris shape (outer ellipse 2.30x2.46 m, centre 1.25 m)
   CSG-cut out of it (v1.4, Adam 2026-12-17: the v1.3 filler wedges
   showed black/pink seam bits, so no wedges, no collar, no caulk
   at the join — the iris pops into the wall). The cut hole is

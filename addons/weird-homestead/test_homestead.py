@@ -17,7 +17,7 @@ import bioforge_weird_homestead as hs
 
 p = bpy.context.scene.weird_homestead
 print("VERSION", hs.bl_info["version"], "materials lib", hs.BF_MATERIALS_VERSION)
-assert hs.bl_info["version"] == (1, 4, 0)
+assert hs.bl_info["version"] == (1, 4, 1)
 assert hs.BF_OWNER == "weird_homestead"
 for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
           "member_size", "moss_amount", "vine_amount", "thorn_amount",
@@ -150,10 +150,22 @@ for piece in hs.PIECES:
         # (r < 1.0 from centre, above the threshold sill)
         inner = [(o.name, tuple(round(c, 3) for c in v.co))
                  for o in objs for v in o.data.vertices
-                 if (v.co.x / 1.0) ** 2 + ((v.co.z - 1.27) / 1.08) ** 2 < 1.0
+                 if (v.co.x / 1.0) ** 2 + ((v.co.z - 1.25) / 1.08) ** 2 < 1.0
                  and v.co.z > 0.12]
         print("SOCKET inner-opening verts", len(inner), inner[:5])
         assert not inner, inner[:5]
+        # centre-drop tangent fix (Adam 2026-12-17): centre 1.25,
+        # hole top 2.465 at default 1.5 cm overlap, 35 mm top band;
+        # aperture bottom 0.32 / top 2.18, outer bottom 0.02.
+        assert hs.IRIS_CENTRE_Z == 1.25
+        hole_top = hs.IRIS_CENTRE_Z + hs.LAST_SOCKET_HOLE[1]
+        assert abs(hole_top - 2.465) < 1e-6, hole_top
+        assert abs((2.5 - hole_top) - 0.035) < 1e-6
+        assert abs((hs.IRIS_CENTRE_Z - 0.93) - 0.32) < 1e-6
+        assert abs((hs.IRIS_CENTRE_Z + 0.93) - 2.18) < 1e-6
+        panel = [o for o in objs if o.get("bf_component") == "socket_wall"]
+        assert panel and panel[0].get("iris_centre_z_m") == 1.25
+        print("SOCKET centre 1.25 hole_top", hole_top, "top_band", 2.5-hole_top)
     elif piece == "CHITIN_GLASS":
         assert abs(size.x - 2.5) < 1e-4, (piece, size.x)  # 2.5 m panel
         assert abs(size.z - 2.5) < 1e-4, (piece, size.z)

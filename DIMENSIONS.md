@@ -23,10 +23,10 @@ opening.
 |---|---|---|---|---|
 | Chitin-glass wall panel | 2.5 × 2.5 m | story height exactly 2.5 m | bottom on datum (z=0) | Adam pin; Homestead v1.3 |
 | Iris Door panel (wall included) | 2.5 × 2.5 m | story height exactly 2.5 m | bottom on datum | Adam pin; Homestead v1.4 |
-| Iris hole (CSG cut) | outer ellipse minus overlap slider (0–4 cm, default 1.5) | hole radii 1.135 × 1.215 m at default | centre 1.27 m above datum | Adam CSG ruling; Homestead v1.4 |
+| Iris hole (CSG cut) | outer ellipse minus overlap slider (0–4 cm, default 1.5) | hole radii 1.135 × 1.215 m at default | centre 1.25 m above datum | Adam CSG ruling; Homestead v1.4 |
 | Flat roof tile (Outer) | 2.5 × 2.5 m plan | same 0.1 m band as the slab | story top; Inner membrane ceiling underside | Adam pin 2026-12-17; not built yet |
 | Root floor slab | 2.5 × 2.5 m | 0.1 m thick | top surface = datum (z=0 / Godot y=0), bottom −0.1 | Adam pin; Homestead v1.3 |
-| House iris ring (outer) | 2.30 m wide × 2.46 m tall ellipse | aperture (inner ring) 1.70 m wide, bottom 0.34 m, top 2.20 m | centre 1.27 m above datum, tube bottom 0.04 m | Iris v1.12 house preset (tube 0.15, oval 1.08) |
+| House iris ring (outer) | 2.30 m wide × 2.46 m tall ellipse | aperture (inner ring) 1.70 m wide, bottom 0.32 m, top 2.18 m | centre 1.25 m above datum, tube bottom 0.02 m | Iris v1.12 house preset (tube 0.15, oval 1.08) |
 | Briar fence | 1 m wide | height slider, default 2.5 m | bottom on datum | Pre-pin piece, kept; see divergences |
 | Caulk trim allowance | inside the footprint in plan | protrudes ~2–4 cm per face in depth | along every junction | Adam ruling; Homestead v1.3 |
 
@@ -55,7 +55,7 @@ So seams are forgiven by design, not by precision:
 
 Adam, 2026-12-17: the v1.3 filler wedges showed black/pink seam
 bits, so the socket is now a **boolean elliptical cut** — the house
-iris shape (outer ellipse 2.30 × 2.46 m, centre 1.27 m) CSG-cut out
+iris shape (outer ellipse 2.30 × 2.46 m, centre 1.25 m) CSG-cut out
 of one solid 2.5 × 2.5 m wall panel. No wedges, no collar, no caulk
 at the join; the iris pops into the wall. The cut hole is smaller
 than the iris tube's outside by the **Iris overlap into wall**
@@ -78,16 +78,13 @@ orientation = panel facing (petals both faces, so no wrong-side
 door), stacking = one 2.5 m story panel in a wall run, never a
 free-standing hole.
 
-Audit state (2026-12-17, carried from the homestead README — owed,
-not resolved):
+Audit state (2026-12-17):
 
-- **Tangent top**: iris outer top is tangent to the panel top
-  (centre 1.27 + outer radius 1.23 = 2.50), so the CSG hole (top
-  2.485 at default overlap) leaves a 15 mm radial sliver at top
-  centre — verify in geometry; centre-drop vs caulk-knot fix is
-  Adam's call, not yet chosen.
-- **Aperture**: inner ring 1.70 m wide, bottom 0.34 m, top 2.20 m.
-  The sill is NOT flush at floor datum; the tube bottom (0.04 m)
+- **Tangent top RESOLVED by centre drop** (Adam, 2026-12-17):
+  centre 1.27 -> 1.25 m, outer top 2.48 m, CSG hole top 2.465 m
+  at default overlap, 35 mm wall band above hole. No caulk knot.
+- **Aperture**: inner ring 1.70 m wide, bottom 0.32 m, top 2.18 m.
+  The sill is NOT flush at floor datum; the tube bottom (0.02 m)
   is stepped over. Membrane slit width is unpinned.
 - **Collision is owed**: panel-minus-slit collision has not landed
   in game; the proof is not game-ready until it does.
@@ -145,4 +142,4 @@ silently fixed — code changes belong to their owning lanes.
 - **Pedestal iris is a different scale**: the Departure-portal variant
   (ring 2.24 m across, centre 1.2 m, trunk pedestal) is a monument,
   not a house door, and does not socket into a 2.5 m panel. Only the
-  house preset (2.30 × 2.46 m, centre 1.27 m) fits the socket.
+  house preset (2.30 × 2.46 m, centre 1.25 m) fits the socket.

@@ -56,10 +56,15 @@
 # face's petals unfurl out around the ring on their OWN side
 # (a deeper swing rolled front petals behind the plane and let
 # the back set invade the front view). Stagger unchanged.
+# v1.13: centre drop (Adam, 2026-12-17): house centre
+# 1.27 -> 1.25 m, so iris outer top 2.48 m leaves a 35 mm wall
+# band above the CSG hole (top 2.465 at default overlap) instead
+# of the 15 mm tangent sliver. Outer bottom 0.02 m, aperture
+# bottom 0.32 m / top 2.18 m. Homestead IRIS_CENTRE_Z matches.
 # v1.12: dimension ruling (Adam, 2026-12-17): walls are 2.5x2.5 m
 # standard panels, iris socketed into ONE panel. People 1.7-1.8 m,
 # doors ~2 m, so the house torus is thicker and taller: tube 0.15,
-# oval 1.08, outer 2.30 wide x 2.46 tall, centre 1.27 m, inner
+# oval 1.08, outer 2.30 wide x 2.46 tall, centre 1.25 m, inner
 # opening ~1.86 m tall. Homestead socket filler matches this
 # ellipse (IRIS_OUTER_RX/RZ there) -- keep the two in step.
 # v1.8: HOUSE variant (Adam, 2026-12-17). The pedestal trunk is for
@@ -138,7 +143,7 @@
 bl_info = {
     "name": "BioForge Weird Iris Portal",
     "author": "Adam Bailey / Marlowe",
-    "version": (1, 12, 0),
+    "version": (1, 13, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Iris; Add > Mesh",
     "description": "Parametric iris portal grown as one fused organic unit, with sliders",
@@ -1474,10 +1479,11 @@ def ring_rx(p):
 
 def ring_center(p):
     if is_house(p):
-        # House iris in a 2.5 m wall panel: centre 1.27 m, oval
-        # rz 1.08 + tube 0.15 = outer 2.46 m tall, bottom ~0.04 m
-        # over a flat threshold sill.
-        return Vector((0, 0, 1.27)), 1.08
+        # House iris in a 2.5 m wall panel: centre 1.25 m (dropped
+        # 2 cm, Adam 2026-12-17, tangent fix), oval rz 1.08 +
+        # tube 0.15 = outer 2.46 m tall, top 2.48 m (35 mm wall
+        # band above CSG hole), bottom 0.02 m over flat sill.
+        return Vector((0, 0, 1.25)), 1.08
     rz = p.ring_radius * p.ring_oval
     return Vector((0, 0, p.Y_cut + rz - p.tube * 0.95)), rz
 
@@ -2265,12 +2271,13 @@ def grow_organic(p):
     new_pts = pts + normals * disp[:, None]
     if is_house(p):
         # Pin grown frame exactly: 2.30 m across, 2.46 m tall,
-        # sill bottom on z=0 (centre then ~1.27 m) -- fits one
-        # 2.5x2.5 m wall panel with filler all around.
+        # bottom z=0.02, top z=2.48 (centre 1.25 m, 2 cm drop
+        # tangent fix) -- fits one 2.5x2.5 m wall panel with a
+        # 35 mm band above the CSG hole, no caulk knot needed.
         lo = new_pts.min(axis=0); hi = new_pts.max(axis=0)
         new_pts[:, 0] = (new_pts[:, 0] - (hi[0] + lo[0]) / 2) * \
             2.30 / max(hi[0] - lo[0], 1e-6)
-        new_pts[:, 2] = (new_pts[:, 2] - lo[2]) * \
+        new_pts[:, 2] = 0.02 + (new_pts[:, 2] - lo[2]) * \
             2.46 / max(hi[2] - lo[2], 1e-6)
     me.vertices.foreach_set("co", new_pts.reshape(-1).astype(np.float32))
     # colour: bark gradient, dark rim -> green core in the channel

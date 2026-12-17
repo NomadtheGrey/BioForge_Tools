@@ -1,4 +1,4 @@
-# BioForge Weird Homestead -- Blender add-on / script (v1.4 CSG socket)
+# BioForge Weird Homestead -- Blender add-on / script (v1.4.1 CSG socket, centre drop)
 # Sibling to Weird Iris Portal, Weird Gauntlet, Weird Overgrowth,
 # Weird Forge. 1 m building tiles for a grown homestead:
 #   * Root Floor Tile   -- bark slab, root network whose edge anchors sit
@@ -44,7 +44,7 @@
 bl_info = {
     "name": "BioForge Weird Homestead",
     "author": "Marlowe for Adam Bailey",
-    "version": (1, 4, 0),
+    "version": (1, 4, 1),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Homestead",
     "description": "1 m grown building tiles: root floor, chitin-glass "
@@ -1028,11 +1028,13 @@ PIECES = ("ROOT_FLOOR", "CHITIN_GLASS", "BRIAR_WALL", "IRIS_SOCKET")
 PIECE_LABEL = {"ROOT_FLOOR": "RootFloor", "CHITIN_GLASS": "ChitinGlass",
                "BRIAR_WALL": "BriarWall", "IRIS_SOCKET": "IrisSocket"}
 # House iris in a 2.5 m panel: torus thicker/taller (tube 0.15,
-# oval 1.08), outer ellipse 2.30 wide x 2.46 tall, centre 1.27 m,
+# oval 1.08), outer ellipse 2.30 wide x 2.46 tall, centre 1.25 m
+# (2 cm centre drop, Adam 2026-12-17: outer top 2.48 m, CSG hole
+# top 2.465 m at default overlap, 35 mm top band, no tangent sliver),
 # inner opening ~1.86 m tall for 1.7-1.8 m people. The v1.4 CSG
 # hole is this outer ellipse shrunk by the overlap slider, so the
 # iris tube overlaps the cut wall edge -- overlap, never a gap.
-IRIS_CENTRE_Z = 1.27
+IRIS_CENTRE_Z = 1.25
 IRIS_OUTER_RX = 1.15
 IRIS_OUTER_RZ = 1.23
 
@@ -2158,6 +2160,7 @@ def build_piece(p, piece, location, tile_index=0, parent=None):
         root["iris_hole_rx_m"] = LAST_SOCKET_HOLE[0]
         root["iris_hole_rz_m"] = LAST_SOCKET_HOLE[1]
         root["iris_overlap_cm"] = LAST_SOCKET_HOLE[2] * 100.0
+        root["iris_centre_z_m"] = IRIS_CENTRE_Z
     for key, geo in geos.items():
         if not geo.faces:
             continue
@@ -2198,6 +2201,7 @@ def build_piece(p, piece, location, tile_index=0, parent=None):
             obj["iris_hole_rx_m"] = LAST_SOCKET_HOLE[0]
             obj["iris_hole_rz_m"] = LAST_SOCKET_HOLE[1]
             obj["iris_overlap_cm"] = LAST_SOCKET_HOLE[2] * 100.0
+            obj["iris_centre_z_m"] = IRIS_CENTRE_Z
     _apply_concept_materials(
         p, piece,
         [(k[1] if isinstance(k, tuple) else k)
