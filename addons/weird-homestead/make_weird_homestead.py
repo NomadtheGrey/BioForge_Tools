@@ -1,4 +1,4 @@
-# BioForge Weird Homestead -- Blender add-on / script (v1.3 wall+socket)
+# BioForge Weird Homestead -- Blender add-on / script (v1.4 CSG socket)
 # Sibling to Weird Iris Portal, Weird Gauntlet, Weird Overgrowth,
 # Weird Forge. 1 m building tiles for a grown homestead:
 #   * Root Floor Tile   -- bark slab, root network whose edge anchors sit
@@ -12,11 +12,22 @@
 #   * Iris Wall Socket  -- 2.5x2.5 m wall panel (Adam dimension
 #                          ruling 2026-12-17: walls are 2.5x2.5 m
 #                          standard increment, iris socketed into
-#                          one panel; floor slab also 2.5x2.5 m)
-#                          whose filler
-#                          segments run from the 2.24 m house-iris ring
-#                          out to the square tile edge, so the door sits
-#                          in a wall with no ugly gap (Adam, 2026-12-17).
+#                          one panel; floor slab also 2.5x2.5 m).
+#                          v1.4 CSG ruling (Adam, 2026-12-17): the
+#                          v1.3 filler wedges showed black/pink seam
+#                          bits around the iris cutout, so the socket
+#                          is now ONE solid wall panel with the iris
+#                          shape CSG-cut out of it (boolean
+#                          DIFFERENCE, exact solver, applied, cutter
+#                          removed) and the iris pops into the wall --
+#                          no wedge seams, no collar, and no caulk
+#                          needed at the iris join (caulk trim stays
+#                          on the outer panel junctions only). The
+#                          "Iris overlap into wall (cm)" slider
+#                          (0-4, default 1.5) makes the cut hole that
+#                          much smaller than the iris tube's outer
+#                          ellipse, so the tube overlaps the wall
+#                          edge all round instead of butting it.
 # v1.3: dedicated Chitin-Glass Wall sliders (frame width/gloss, pane
 # clear/tint, vein density/glow, moss/vine, corner posts) + socket.
 # Every piece is exactly 1.000 m in its tiling footprint (floor 1x1 m,
@@ -33,7 +44,7 @@
 bl_info = {
     "name": "BioForge Weird Homestead",
     "author": "Marlowe for Adam Bailey",
-    "version": (1, 3, 0),
+    "version": (1, 4, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Homestead",
     "description": "1 m grown building tiles: root floor, chitin-glass "
@@ -1018,9 +1029,9 @@ PIECE_LABEL = {"ROOT_FLOOR": "RootFloor", "CHITIN_GLASS": "ChitinGlass",
                "BRIAR_WALL": "BriarWall", "IRIS_SOCKET": "IrisSocket"}
 # House iris in a 2.5 m panel: torus thicker/taller (tube 0.15,
 # oval 1.08), outer ellipse 2.30 wide x 2.46 tall, centre 1.27 m,
-# inner opening ~1.86 m tall for 1.7-1.8 m people. Socket filler
-# starts just inside the ellipse so it overlaps the ring tube --
-# overlap, never a gap.
+# inner opening ~1.86 m tall for 1.7-1.8 m people. The v1.4 CSG
+# hole is this outer ellipse shrunk by the overlap slider, so the
+# iris tube overlaps the cut wall edge -- overlap, never a gap.
 IRIS_CENTRE_Z = 1.27
 IRIS_OUTER_RX = 1.15
 IRIS_OUTER_RZ = 1.23
@@ -1054,7 +1065,7 @@ COMPONENT_BY_PIECE_RECIPE = {
     "IRIS_SOCKET": {
         "bark": "socket_root", "moss": "moss", "vine": "vine",
         "leaf": "leaf", "carapace": "socket_frame",
-        "membrane": "socket_filler", "vein": "vein",
+        "membrane": "socket_wall", "vein": "vein",
         "bone": "peg", "resin": "berry",
     },
 }
@@ -1247,32 +1258,6 @@ class Geo:
             a, b = i * n + seg, n * n + i * n + seg
             faces.append((a, a + n, b + n, b))
         self._add(verts, faces, smooth=True)
-
-    def wedge(self, inner0, inner1, outer0, outer1, depth, bulge=0.0):
-        """Radial filler segment in the XZ plane: inner edge on the
-        iris ring, outer edge on the square socket boundary, extruded
-        through the wall depth. A mid ring bulges toward the front
-        (-Y) so membrane segments read grown, not flat-cut."""
-        rings = []
-        for t in (0.0, 0.5, 1.0):
-            a = Vector(inner0).lerp(Vector(outer0), t)
-            b = Vector(inner1).lerp(Vector(outer1), t)
-            y = -bulge * math.sin(math.pi * t)
-            rings.append((Vector((a.x, y - depth / 2, a.z)),
-                          Vector((b.x, y - depth / 2, b.z)),
-                          Vector((a.x, y + depth / 2, a.z)),
-                          Vector((b.x, y + depth / 2, b.z))))
-        verts = [v for ring in rings for v in ring]
-        faces = []
-        for i in range(2):
-            a, b = i * 4, (i + 1) * 4
-            faces.append((a, b, b + 1, a + 1))          # front (-Y)
-            faces.append((a + 2, a + 3, b + 3, b + 2))  # back (+Y)
-            faces.append((a, a + 2, b + 2, b))          # side 0
-            faces.append((a + 1, b + 1, b + 3, a + 3))  # side 1
-        faces.append((0, 1, 3, 2))                      # inner cap
-        faces.append((8, 10, 11, 9))                    # outer cap
-        self._add(verts, faces, smooth=bulge > 0)
 
 
 def clamp(v, a, b):
@@ -1773,17 +1758,129 @@ def _square_boundary(angle, half_w, height):
     return Vector((dx * t, 0, IRIS_CENTRE_Z + dz * t))
 
 
+# Hole actually cut by the most recent socket build:
+# (hole_rx_m, hole_rz_m, overlap_m). For tests / inspection; the
+# panel object also carries these as custom properties.
+LAST_SOCKET_HOLE = None
+
+
+def _box_geo(center, size):
+    """Manifold axis box with shared corners and outward winding --
+    the CSG panel blank. (Geo.box duplicates corners per face for
+    crisp shading; a boolean wants one watertight solid instead.)"""
+    c, s = Vector(center), Vector(size)
+    corners = [c + Vector((x * s.x / 2, y * s.y / 2, z * s.z / 2))
+               for x, y, z in ((-1, -1, -1), (1, -1, -1), (1, 1, -1),
+                               (-1, 1, -1), (-1, -1, 1), (1, -1, 1),
+                               (1, 1, 1), (-1, 1, 1))]
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7),      # bottom, top
+             (0, 1, 5, 4), (2, 3, 7, 6),      # front (-Y), back (+Y)
+             (0, 4, 7, 3), (1, 2, 6, 5)]      # left, right
+    geo = Geo()
+    geo._add(corners, faces, smooth=False)
+    return geo
+
+
+def _ellipse_prism_geo(rx, rz, y_half, seg=96):
+    """Solid elliptical prism along Y, centred on the iris centre:
+    the CSG cutter. Manifold, outward winding, capped both ends,
+    long enough to pass clean through the panel."""
+    verts, faces = [], []
+    for y in (-y_half, y_half):
+        for i in range(seg):
+            a = 2 * math.pi * i / seg
+            verts.append(Vector((rx * math.cos(a), y,
+                                 IRIS_CENTRE_Z + rz * math.sin(a))))
+    for i in range(seg):
+        j = (i + 1) % seg
+        faces.append((i, seg + i, seg + j, j))        # side wall
+    c0, c1 = len(verts), len(verts) + 1
+    verts += [Vector((0, -y_half, IRIS_CENTRE_Z)),
+              Vector((0, y_half, IRIS_CENTRE_Z))]
+    for i in range(seg):
+        j = (i + 1) % seg
+        faces.append((c0, i, j))                      # -Y cap
+        faces.append((c1, seg + j, seg + i))          # +Y cap
+    geo = Geo()
+    geo._add(verts, faces, smooth=False)
+    return geo
+
+
+def _csg_cut_panel(panel_geo, hole_rx, hole_rz, panel_depth):
+    """Cut the iris hole out of the solid panel blank with a real
+    Blender boolean (DIFFERENCE, exact solver), applied via the
+    evaluated depsgraph; cutter and temp objects are removed, so
+    what ships is one finished mesh -- no live modifier, no seam
+    geometry (Adam's CSG ruling, 2026-12-17). Returns a Geo in
+    panel-local coordinates. Raises if the cut did not happen, so
+    a solid wall can never silently ship as a doorway."""
+    def temp_object(name, geo):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata([tuple(v) for v in geo.verts], [], geo.faces)
+        mesh.update()
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        return obj
+
+    panel = temp_object("IrisSocket_CSGPanelTemp", panel_geo)
+    cutter = temp_object(
+        "IrisSocket_CSGCutterTemp",
+        _ellipse_prism_geo(hole_rx, hole_rz, panel_depth))
+    try:
+        mod = panel.modifiers.new("IrisHoleCSG", 'BOOLEAN')
+        mod.operation = 'DIFFERENCE'
+        mod.solver = 'EXACT'
+        mod.object = cutter
+        bpy.context.view_layer.update()
+        dg = bpy.context.evaluated_depsgraph_get()
+        evaluated = panel.evaluated_get(dg)
+        cut_mesh = evaluated.to_mesh()
+        try:
+            verts = [v.co.copy() for v in cut_mesh.vertices]
+            faces = [tuple(poly.vertices) for poly in cut_mesh.polygons]
+            # Smooth only the cut rim (faces facing sideways, normal
+            # mostly in the XZ plane); panel faces stay flat.
+            smooth = [abs(poly.normal.y) < 0.5
+                      for poly in cut_mesh.polygons]
+        finally:
+            evaluated.to_mesh_clear()
+    finally:
+        for obj in (panel, cutter):
+            mesh = obj.data
+            bpy.data.objects.remove(obj, do_unlink=True)
+            bpy.data.meshes.remove(mesh)
+    # Proof the hole exists: no panel vertex inside the cut ellipse,
+    # and rim vertices sitting on it. A failed boolean leaves the
+    # blank's corners only, nowhere near the ellipse.
+    rim = [v for v in verts
+           if abs(math.hypot(v.x / hole_rx,
+                             (v.z - IRIS_CENTRE_Z) / hole_rz) - 1.0) < 0.02]
+    inside = [v for v in verts
+              if math.hypot(v.x / hole_rx,
+                            (v.z - IRIS_CENTRE_Z) / hole_rz) < 0.98]
+    if len(rim) < 24 or inside:
+        raise RuntimeError(
+            f"Iris socket CSG cut failed: {len(rim)} rim verts, "
+            f"{len(inside)} verts inside the hole ellipse")
+    geo = Geo()
+    geo.verts, geo.faces, geo.smooth = verts, faces, smooth
+    return geo
+
+
 def build_iris_socket(p, rng):
-    """Wall panel around the house iris (Adam, 2026-12-17): filler
-    segments run from the iris ring out to a square tile edge
-    (default one 2.5x2.5 m wall panel), so the
-    door sits IN a wall with no gap. Membrane/bark wedges alternate
-    (style slider), carapace ribs run ring->square, a collar ring
-    overlaps the iris tube, corner posts at the square corners,
-    veins/moss/vine shared with the chitin-glass wall sliders.
-    The passage stays open: filler lives outside the ring, and the
-    sill is flush with the floor datum (z=0): the bottom plate
-    sits below datum, no raised threshold to step over."""
+    """Wall panel around the house iris (Adam, 2026-12-17; CSG
+    rework same day): ONE solid panel (default one 2.5x2.5 m wall
+    panel) with the iris ellipse CSG-cut out of it, hole smaller
+    than the iris tube's outer ellipse by the overlap slider, so
+    the iris pops into the wall and overlaps the cut edge all
+    round -- no filler wedges, no collar, no caulk at the join.
+    Carapace frame + corner posts, grown ribs on BOTH panel faces
+    running hole -> frame, glow veins riding the ribs, moss/vine
+    shared with the chitin-glass wall sliders, caulk trim on the
+    outer junctions only. The passage stays open and the sill is
+    flush with the floor datum (z=0): the sill plate sits below
+    datum, no raised threshold to step over."""
+    global LAST_SOCKET_HOLE
     geos = {r: Geo() for r in RECIPES_USED}
     W, H, depth = p.socket_width, p.socket_height, p.wall_thickness
     half_w = W / 2
@@ -1794,61 +1891,60 @@ def build_iris_socket(p, rng):
                              (frame, depth, H))
     geos["carapace"].box((0, 0, H - frame / 2), (W, depth, frame))
     geos["carapace"].box((0, 0, -0.025), (W, depth * 1.15, 0.05))
-    # Filler wedges ring -> square.
-    segs = max(12, round(p.socket_segments))
-    style = p.socket_filler
+    # Solid wall panel, CSG-cut. Panel is a touch thinner than the
+    # frame (recessed both faces, no coplanar z-fighting) and its
+    # edges embed into the frame/sill, so the only visible join is
+    # the clean cut rim around the iris hole.
+    overlap = p.socket_overlap_cm / 100.0
+    hole_rx = IRIS_OUTER_RX - overlap
+    hole_rz = IRIS_OUTER_RZ - overlap
+    panel_depth = depth * 0.92
+    panel_top, panel_bottom = H - frame / 2, -0.02
+    panel_geo = _box_geo(
+        (0, 0, (panel_top + panel_bottom) / 2),
+        (W - frame, panel_depth, panel_top - panel_bottom))
+    # Wall fill style chooses the one panel material: membrane
+    # (matches the flanking chitin-glass panes, pane-clear dial
+    # applies) or bark (solid grown wall). Stored under a tuple
+    # key so build_piece makes it its own socket_wall object
+    # instead of merging it into the corner posts / pane recipe.
+    panel_recipe = "bark" if p.socket_filler == 'BARK' else "membrane"
+    geos[("panel", panel_recipe)] = _csg_cut_panel(
+        panel_geo, hole_rx, hole_rz, panel_depth)
+    LAST_SOCKET_HOLE = (hole_rx, hole_rz, overlap)
+    # Grown ribs on both panel faces, hole rim -> frame (tips embed
+    # in the frame), with a glow vein riding each rib's outer
+    # surface where the density gate lets it. Ribs sit ON the solid
+    # panel -- decoration, not seams between filler pieces.
+    segs = max(8, round(p.socket_segments))
+    rib_r = 0.026 * p.socket_rib_size
     for i in range(segs):
-        a0 = 2 * math.pi * i / segs
-        a1 = 2 * math.pi * (i + 1) / segs
-        # inner edge just inside the iris outer ellipse: overlap
-        inner0 = Vector(((IRIS_OUTER_RX - 0.04) * math.cos(a0), 0,
-                         IRIS_CENTRE_Z + (IRIS_OUTER_RZ - 0.04) * math.sin(a0)))
-        inner1 = Vector(((IRIS_OUTER_RX - 0.04) * math.cos(a1), 0,
-                         IRIS_CENTRE_Z + (IRIS_OUTER_RZ - 0.04) * math.sin(a1)))
-        outer0 = _square_boundary(a0, half_w, H)
-        outer1 = _square_boundary(a1, half_w, H)
-        if style == 'MEMBRANE':
-            recipe, bulge = "membrane", 0.035 * p.pane_bulge
-        elif style == 'BARK':
-            recipe, bulge = "bark", 0.0
-        else:                            # MIXED: alternate wedges
-            recipe, bulge = (("membrane", 0.035 * p.pane_bulge)
-                             if i % 3 != 2 else ("bark", 0.0))
-        # Wedge depth a touch under frame depth; membrane thinner.
-        wd = depth * (0.55 if recipe == "membrane" else 0.85)
-        geos[recipe].wedge(inner0, inner1, outer0, outer1, wd,
-                           bulge=bulge)
-        # Carapace rib along each segment boundary, ring -> square.
-        rib_r = 0.026 * p.socket_rib_size
-        mid = inner0.lerp(outer0, 0.5)
-        geos["carapace"].tube(
-            [(inner0.x, 0, inner0.z), (mid.x, 0, mid.z),
-             (outer0.x, 0, outer0.z)],
-            [rib_r * 1.25, rib_r, rib_r * 0.8], sides=7)
-        # Glow vein riding the rib, both faces (density gate),
-        # stopping short of the square edge so it reads as a vein
-        # in the filler, not a nail through the frame.
-        if rng.random() < p.wall_vein_density:
-            tip = inner0.lerp(outer0, 0.82)
-            for face in (-1, 1):
+        a = 2 * math.pi * i / segs
+        inner = Vector((hole_rx * math.cos(a), 0,
+                        IRIS_CENTRE_Z + hole_rz * math.sin(a)))
+        outer = _square_boundary(a, half_w - frame / 2, H - frame / 2)
+        mid = inner.lerp(outer, 0.5)
+        vein = rng.random() < p.wall_vein_density
+        for face in (-1, 1):
+            y = face * (panel_depth / 2 - rib_r * 0.3)
+            geos["carapace"].tube(
+                [(inner.x, y, inner.z), (mid.x, y, mid.z),
+                 (outer.x, y, outer.z)],
+                [rib_r * 1.3, rib_r, rib_r * 0.75], sides=7)
+            if vein:
+                # Vein on the rib's outer skin, stopping short of
+                # the frame so it reads grown-in, not nailed on.
+                start = inner.lerp(outer, 0.06)
+                tip = inner.lerp(outer, 0.82)
+                vy = face * (panel_depth / 2 + rib_r * 0.55)
                 geos["vein"].tube(
-                    [(inner0.x, face * (depth / 2 - 0.02), inner0.z),
-                     (mid.x, face * (depth / 2 - 0.015), mid.z),
-                     (tip.x, face * (depth / 2 - 0.02), tip.z)],
+                    [(start.x, vy, start.z), (mid.x, vy, mid.z),
+                     (tip.x, vy, tip.z)],
                     [0.005 * p.wall_vein_thickness] * 3, sides=5)
-            geos["resin"].blob((tip.x, -depth / 2 + 0.01, tip.z),
-                               (0.011, 0.011, 0.011), seg=7, rings=5)
-    # Collar rings overlapping the iris tube, both faces: the seam
-    # where socket meets door reads grown-over, not butted.
-    for face in (-1, 1):
-        pts = []
-        for i in range(49):
-            a = 2 * math.pi * i / 48
-            pts.append(((IRIS_OUTER_RX + 0.015) * math.cos(a),
-                        face * (depth / 2 - 0.01),
-                        IRIS_CENTRE_Z + (IRIS_OUTER_RZ + 0.015) * math.sin(a)))
-        geos["carapace"].tube(pts, [0.034 * p.socket_rib_size] * len(pts),
-                              sides=7)
+                if face < 0:
+                    geos["resin"].blob(
+                        (tip.x, vy, tip.z), (0.011, 0.011, 0.011),
+                        seg=7, rings=5)
     # Corner posts at the square corners + root flares.
     if p.wall_corner_post:
         r = 0.055 * p.wall_corner_size
@@ -1888,12 +1984,11 @@ def build_iris_socket(p, rng):
                   Vector((sx * rng.uniform(1.05, 1.35),
                           face * (depth / 2 + 0.01), H - frame - 0.02)),
                   steps=11)
-    # Caulk trim: corners/top/bottom-outside-doorway; the collar
-    # ring is the caulk where socket meets iris.
+    # Caulk trim on the OUTER junctions only (corners / top /
+    # bottom outside the doorway). The iris join needs none: the
+    # tube overlaps the CSG-cut edge (Adam, 2026-12-17).
     _caulk_trim(geos, rng, p, half_w, H, depth, bottom_gap=0.98)
     return geos
-
-
 
 BUILDERS = {"ROOT_FLOOR": build_root_floor,
             "CHITIN_GLASS": build_chitin_glass,
@@ -2057,9 +2152,20 @@ def build_piece(p, piece, location, tile_index=0, parent=None):
                   parent=parent)
     root["piece"] = piece
     root["seed"] = p.seed + tile_index
-    for recipe, geo in geos.items():
+    if piece == "IRIS_SOCKET" and LAST_SOCKET_HOLE is not None:
+        # The CSG hole as built, readable in the Outliner / N-panel
+        # custom properties: hole radii + the overlap that made them.
+        root["iris_hole_rx_m"] = LAST_SOCKET_HOLE[0]
+        root["iris_hole_rz_m"] = LAST_SOCKET_HOLE[1]
+        root["iris_overlap_cm"] = LAST_SOCKET_HOLE[2] * 100.0
+    for key, geo in geos.items():
         if not geo.faces:
             continue
+        # Tuple key ("panel", recipe): the CSG socket panel, its own
+        # socket_wall object in the style's material, never merged
+        # into that recipe's other geometry (corner posts, panes).
+        is_panel = isinstance(key, tuple)
+        recipe = key[1] if is_panel else key
         mat = bf_make_material(f"Homestead_{recipe} [{recipe}]", recipe,
                                p, owner=BF_OWNER)
         if recipe == "membrane" and piece in ("CHITIN_GLASS",
@@ -2083,12 +2189,19 @@ def build_piece(p, piece, location, tile_index=0, parent=None):
                     mat.surface_render_method = 'BLENDED'
                 except Exception:
                     pass
-        component = COMPONENT_BY_PIECE_RECIPE[piece].get(recipe, recipe)
-        _mesh_object(f"{PIECE_LABEL[piece]}_{component} [{recipe}]",
-                     geo, mat, root, piece, recipe=recipe,
-                     component=component)
-    _apply_concept_materials(p, piece,
-                             [r for r, g in geos.items() if g.faces])
+        component = ("socket_wall" if is_panel else
+                     COMPONENT_BY_PIECE_RECIPE[piece].get(recipe, recipe))
+        obj = _mesh_object(f"{PIECE_LABEL[piece]}_{component} [{recipe}]",
+                           geo, mat, root, piece, recipe=recipe,
+                           component=component)
+        if is_panel and LAST_SOCKET_HOLE is not None:
+            obj["iris_hole_rx_m"] = LAST_SOCKET_HOLE[0]
+            obj["iris_hole_rz_m"] = LAST_SOCKET_HOLE[1]
+            obj["iris_overlap_cm"] = LAST_SOCKET_HOLE[2] * 100.0
+    _apply_concept_materials(
+        p, piece,
+        [(k[1] if isinstance(k, tuple) else k)
+         for k, g in geos.items() if g.faces])
     return root
 
 
@@ -2224,8 +2337,8 @@ def build(p, mode=None):
         build_piece(p, p.piece, Vector((0, 0, 0)), parent=root)
         if p.piece == "IRIS_SOCKET":
             msg = (f"IrisSocket panel ({p.socket_width:.1f}x"
-                   f"{p.socket_height:.1f} m, ring hole for the "
-                   f"house iris)")
+                   f"{p.socket_height:.1f} m solid wall, CSG iris "
+                   f"hole, overlap {p.socket_overlap_cm:.1f} cm)")
             human_loc = Vector((p.socket_width / 2 + 0.55, 0, 0))
             extent = 3
         elif p.piece == "ROOT_FLOOR":
@@ -2320,9 +2433,9 @@ class WeirdHomesteadProps(bpy.types.PropertyGroup):
                        ('BRIAR_WALL', "Briar Wall / Fence",
                         "1 m woven thorn fence"),
                        ('IRIS_SOCKET', "Iris Wall Socket",
-                        "2.5x2.5 m wall panel around the house "
-                        "iris ring -- filler to the square edge, "
-                        "no gap"))),
+                        "2.5x2.5 m solid wall panel with the house "
+                        "iris shape CSG-cut out of it -- iris pops "
+                        "in, no seams, no gap"))),
         "live_update": B(name="Live rebuild on slider change", default=True),
         "snap_to_grid": B(name="Snap build origin to 2.5 m grid", default=True,
                           description="Build origin rounds to the "
@@ -2405,7 +2518,14 @@ class WeirdHomesteadProps(bpy.types.PropertyGroup):
         "wall_corner_size": F(name="Corner post size", default=1.0,
                               min=0.4, max=2.2,
                               update=schedule_rebuild),
-        # iris wall socket (v1.3)
+        # iris wall socket (v1.3; v1.4 CSG panel + overlap slider)
+        "socket_overlap_cm": F(
+            name="Iris overlap into wall (cm)", default=1.5, min=0.0,
+            max=4.0, update=schedule_rebuild,
+            description="How much smaller the CSG-cut hole is than "
+                        "the iris tube's outside, so the tube "
+                        "overlaps the wall edge all round. "
+                        "0 = exact fit, 4 = deep overlap"),
         "socket_width": F(name="Socket width (m)", default=2.5, min=2.4,
                           max=4.0, update=schedule_rebuild,
                           description="Panel width; 2.5 = one standard "
@@ -2414,21 +2534,25 @@ class WeirdHomesteadProps(bpy.types.PropertyGroup):
                            min=2.5, max=4.0, update=schedule_rebuild,
                            description="Panel height; 2.5 = one "
                                        "standard wall panel"),
-        "socket_segments": I(name="Filler segments", default=36, min=12,
+        "socket_segments": I(name="Ribs around iris", default=36, min=8,
                              max=72, update=schedule_rebuild,
-                             description="Wedges from ring to square "
-                                         "edge"),
-        "socket_filler": E(name="Filler style", default='MIXED',
+                             description="Grown carapace ribs on both "
+                                         "panel faces, hole rim to "
+                                         "frame"),
+        # Prop name kept from v1.3 (saved scenes); it now chooses
+        # the one solid panel material, there is no filler.
+        "socket_filler": E(name="Wall fill style", default='MEMBRANE',
                            update=schedule_rebuild, items=(
-                               ('MIXED', "Mixed membrane + bark", ""),
-                               ('MEMBRANE', "All membrane pane", ""),
-                               ('BARK', "All bark", ""))),
-        "socket_rib_size": F(name="Rib / collar size", default=1.0,
+                               ('MEMBRANE', "Membrane wall",
+                                "Matches the chitin-glass panes; "
+                                "pane-clear dial applies"),
+                               ('BARK', "Bark wall",
+                                "Solid grown bark panel"))),
+        "socket_rib_size": F(name="Rib size", default=1.0,
                              min=0.4, max=2.2,
                              update=schedule_rebuild,
-                             description="Carapace ribs ring-to-square "
-                                         "and collar over the iris "
-                                         "tube"),
+                             description="Thickness of the grown ribs "
+                                         "on both panel faces"),
         # growth
         "moss_amount": F(name="Moss amount", default=0.45, min=0.0, max=1.0,
                          update=schedule_rebuild),
@@ -2689,14 +2813,14 @@ class WEIRDHOMESTEAD_PT_socket(_Panel):
 
     def draw(self, context):
         lay, p = self.layout, self.props(context)
-        lay.label(text="One 2.5x2.5 m panel around the house iris ring:",
+        lay.label(text="One 2.5x2.5 m solid wall panel, iris shape",
                   icon='HOME')
-        lay.label(text="filler wedges ring -> square edge, no gap.")
+        lay.label(text="CSG-cut out of it: iris pops in, no seams.")
         lay.label(text="Frame/pane/vein/moss/vine dials: wall panel.")
-        for k in ("socket_width", "socket_height", "socket_segments",
-                  "socket_rib_size"):
+        for k in ("socket_overlap_cm", "socket_width", "socket_height",
+                  "socket_segments", "socket_rib_size"):
             lay.prop(p, k, slider=True)
-        lay.prop(p, "socket_filler", text="Filler style")
+        lay.prop(p, "socket_filler", text="Wall fill style")
         lay.label(text="Build Tiled Patch with socket selected =",
                   icon='INFO')
         lay.label(text="floor + socket + flanking wall panels.")

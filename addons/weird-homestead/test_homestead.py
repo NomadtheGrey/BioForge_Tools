@@ -17,7 +17,7 @@ import bioforge_weird_homestead as hs
 
 p = bpy.context.scene.weird_homestead
 print("VERSION", hs.bl_info["version"], "materials lib", hs.BF_MATERIALS_VERSION)
-assert hs.bl_info["version"] == (1, 3, 0)
+assert hs.bl_info["version"] == (1, 4, 0)
 assert hs.BF_OWNER == "weird_homestead"
 for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
           "member_size", "moss_amount", "vine_amount", "thorn_amount",
@@ -36,7 +36,7 @@ for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
           "wall_vein_thickness", "wall_moss_amount",
           "wall_vine_amount", "wall_corner_post", "wall_corner_size",
           "socket_width", "socket_height", "socket_segments",
-          "socket_filler", "socket_rib_size"):
+          "socket_filler", "socket_rib_size", "socket_overlap_cm"):
     assert hasattr(p, k), k
 for r in hs.RECIPES_USED:  # material dials for every recipe used
     for suffix in ("gloss", "color", "subsurface"):
@@ -193,8 +193,9 @@ for piece in hs.PIECES:
         # frame: no defined feel yet -> glossy heuristic, recorded
         assert hs.bf_undefined_components().get("frame") == "glossy"
     elif piece == "IRIS_SOCKET":
-        assert {"socket_frame", "socket_filler", "socket_root",
+        assert {"socket_frame", "socket_wall", "socket_root",
                 "vein", "berry", "peg"} <= comps, comps
+        assert "socket_filler" not in comps, comps  # v1.4: no wedges
     else:
         assert {"post", "withy", "thorn", "berry", "leaf"} <= comps, comps
 
@@ -292,6 +293,87 @@ audit_tagging("SOCKET_PATCH")
 setup_render((5.2,-7.2,3.6),(0,-0.6,1.1),"iris-socket-assembly.png")
 print("V1.3 SOCKET ASSEMBLY OK")
 
+# --- v1.4 CSG socket: overlap slider, solid panel, no wedges -------------
+# Adam's CSG ruling (2026-12-17): iris shape cut from a solid wall
+# panel, overlap slider 0-4 cm default 1.5, no seams/collar/caulk
+# at the join. Geometry is checked, not just the slider value.
+import bmesh
+p.piece='IRIS_SOCKET'
+assert abs(p.socket_overlap_cm - 1.5) < 1e-6, p.socket_overlap_cm
+for ov in (0.0, 1.5, 4.0):
+    p.socket_overlap_cm = ov
+    bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+    panels=[o for o in piece_objects('IRIS_SOCKET')
+            if o.get("bf_component")=="socket_wall"]
+    assert len(panels)==1, [o.name for o in panels]
+    panel=panels[0]
+    exp_rx, exp_rz = hs.IRIS_OUTER_RX-ov/100.0, hs.IRIS_OUTER_RZ-ov/100.0
+    assert hs.LAST_SOCKET_HOLE == (exp_rx, exp_rz, ov/100.0), hs.LAST_SOCKET_HOLE
+    assert abs(panel["iris_hole_rx_m"]-exp_rx)<1e-9
+    assert abs(panel["iris_overlap_cm"]-ov)<1e-9
+    # hole really cut at the labelled radii: rim verts on the
+    # ellipse, no panel verts inside it, passage column empty
+    norm=[math.hypot(v.co.x/exp_rx,(v.co.z-hs.IRIS_CENTRE_Z)/exp_rz)
+          for v in panel.data.vertices]
+    rim=sum(1 for n in norm if abs(n-1.0)<0.02)
+    assert rim>=24, (ov,rim)
+    assert min(norm)>0.98, (ov,min(norm))
+    assert not [v.co for v in panel.data.vertices
+                if abs(v.co.x)<0.5 and 0.3<v.co.z<2.2]
+    # one watertight solid, no wedge/collar/temp geometry left
+    bm=bmesh.new(); bm.from_mesh(panel.data)
+    bad=[e for e in bm.edges if len(e.link_faces)!=2]; bm.free()
+    assert not bad, (ov,len(bad))
+    assert not [o for o in bpy.data.objects if "CSG" in o.name]
+    assert not [o for o in piece_objects('IRIS_SOCKET')
+                if o.get("bf_component")=="socket_filler"]
+    # panel dims/datum unchanged at every overlap
+    lo,hi=bbox(piece_objects('IRIS_SOCKET'))
+    assert abs((hi-lo).x-2.5)<1e-4 and abs(hi.z-2.5)<1e-4, (ov,lo,hi)
+    assert abs(lo.z+0.05)<1e-4, (ov,lo.z)  # sill flush below datum
+    print("CSG SOCKET overlap",ov,"cm hole rx/rz",round(exp_rx,3),
+          round(exp_rz,3),"rim verts",rim,"panel polys",
+          len(panel.data.polygons))
+# wall fill style chooses the one panel material
+for style,recipe in (('MEMBRANE','membrane'),('BARK','bark')):
+    p.socket_filler=style; p.socket_overlap_cm=1.5
+    bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+    panel=[o for o in piece_objects('IRIS_SOCKET')
+           if o.get("bf_component")=="socket_wall"][0]
+    assert panel.get("bf_recipe")==recipe, (style,panel.get("bf_recipe"))
+    print("CSG SOCKET style",style,"->",panel.name)
+p.socket_filler='MEMBRANE'
+# veins/moss/vine still work on the solid panel, both faces
+bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+objs=piece_objects('IRIS_SOCKET')
+vein_ys=[v.co.y for o in objs if o.get("bf_material")=="vein"
+         for v in o.data.vertices]
+assert vein_ys and min(vein_ys)<-0.01 and max(vein_ys)>0.01, vein_ys[:3]
+assert any(o.get("bf_material")=="moss" for o in objs)
+assert any(o.get("bf_material")=="vine" for o in objs)
+vein_verts=len(vein_ys)
+p.wall_vein_density=0.0
+bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+assert not [o for o in piece_objects('IRIS_SOCKET')
+            if o.get("bf_material")=="vein"], "vein density 0 still veined"
+p.wall_vein_density=1.5
+bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+more=sum(len(o.data.vertices) for o in piece_objects('IRIS_SOCKET')
+         if o.get("bf_material")=="vein")
+assert more>vein_verts, (vein_verts,more)
+p.wall_vein_density=0.65
+print("CSG SOCKET veins both faces, density dial moves count",
+      vein_verts,"->",more,"moss+vine present")
+# slider extremes build without crashing, footprint holds
+for segs,rib,ov in ((8,0.4,0.0),(72,2.2,4.0),(36,1.0,1.5)):
+    p.socket_segments=segs; p.socket_rib_size=rib; p.socket_overlap_cm=ov
+    bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+    lo,hi=bbox(piece_objects('IRIS_SOCKET'))
+    assert abs((hi-lo).x-2.5)<1e-4 and abs(hi.z-2.5)<1e-4, (segs,rib,ov)
+    audit_tagging(f"CSG_EXTREME_{segs}_{rib}_{ov}")
+p.socket_segments=36; p.socket_rib_size=1.0; p.socket_overlap_cm=1.5
+print("V1.4 CSG SOCKET OK (overlap 0/1.5/4, manifold panel, no wedges)")
+
 # --- renders: each piece, then patch with human --------------------------
 for piece, cam, tgt, name in (
         ('ROOT_FLOOR', (3.4, -4.0, 3.2), (0, 0, 0), "root-floor.png"),
@@ -303,6 +385,34 @@ for piece, cam, tgt, name in (
     bpy.ops.weird_homestead.build()
     setup_render(cam, tgt, name)
 p.show_grid = True
+# socket back face + socket with a stand-in iris ring popped in
+# (centreline rx 1.0 / rz 1.08, tube 0.15 = outer 1.15/1.23, the
+# house iris the hole is cut for): both faces finished, tube
+# overlaps the cut edge by the 1.5 cm default, no seam gap.
+p.piece='IRIS_SOCKET'; p.show_grid=False
+bpy.ops.weird_homestead.build()
+setup_render((-2.8, 3.8, 2.2), (0, 0, 1.25), "iris-socket-back.png")
+iris_geo=hs.Geo()
+iris_pts=[(1.0*math.cos(2*math.pi*i/64), 0,
+           hs.IRIS_CENTRE_Z+1.08*math.sin(2*math.pi*i/64))
+          for i in range(65)]
+iris_geo.tube(iris_pts, [0.15]*65, sides=12)
+iris_mesh=bpy.data.meshes.new("TestIrisRing")
+iris_mesh.from_pydata([tuple(v) for v in iris_geo.verts], [],
+                      iris_geo.faces)
+iris_mesh.update()
+for poly in iris_mesh.polygons:
+    poly.use_smooth=True
+iris_obj=bpy.data.objects.new("TestIrisRing", iris_mesh)
+bpy.context.scene.collection.objects.link(iris_obj)
+iris_mesh.materials.append(
+    hs._plain_material("TestIrisRingMat", (0.32, 0.14, 0.38)))
+setup_render((2.8, -3.8, 2.2), (0, 0, 1.25), "iris-socket-with-iris.png")
+setup_render((-2.8, 3.8, 2.2), (0, 0, 1.25),
+             "iris-socket-with-iris-back.png")
+bpy.data.objects.remove(iris_obj, do_unlink=True)
+bpy.data.meshes.remove(iris_mesh)
+p.show_grid=True
 
 # --- 2x2 tiled patch + wall row ------------------------------------------
 p.piece = 'CHITIN_GLASS'

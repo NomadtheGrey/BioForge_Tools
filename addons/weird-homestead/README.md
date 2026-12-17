@@ -1,4 +1,4 @@
-# BioForge Weird Homestead — Blender addon v1.3.0
+# BioForge Weird Homestead — Blender addon v1.4.0
 
 Grown building tiles on Adam's 2026-12-17 dimension ruling,
 sibling to Weird Iris /
@@ -17,7 +17,8 @@ file as `bioforge_weird_homestead.py`).
 | House iris ring (outer) | 2.30 x 2.46 m | centre z=1.27 m, opening ~1.86 m tall |
 | Root floor slab | 2.5 x 2.5 m, 0.1 m thick | top surface z=0 (Godot y=0), bottom z=-0.1 |
 | Briar fence | 1 m wide, height slider (default 2.5 m) | bottom z=0 |
-| Caulk trim allowance | vine/border trim inside footprint in plan, protrudes ~2-4 cm in depth per face | hides wall/floor, panel/panel, slab/slab seams + corners; socket doorway bottom left clear, sill flush |
+| Caulk trim allowance | vine/border trim inside footprint in plan, protrudes ~2-4 cm in depth per face | hides wall/floor, panel/panel, slab/slab seams + corners; socket doorway bottom left clear, sill flush; NOT needed at the iris join (CSG cut + overlap, v1.4) |
+| Iris hole (CSG cut) | outer ellipse minus overlap slider (0-4 cm, default 1.5) | hole radii 1.135 x 1.215 m at default; iris tube overlaps the cut edge all round |
 
 People are 1.7-1.8 m, doors ~2 m. One wall panel = one floor slab
 edge, so a room is counted in 2.5 m increments both ways. Junctions
@@ -27,7 +28,7 @@ shared by floor/wall/socket so seams match.
 
 ## Pieces (piece selector, top of the panel)
 
-- **Root Floor Tile** — 1×1 m bark slab (top flush at z=0), dense woven
+- **Root Floor Slab** — 2.5×2.5 m bark slab, 0.1 m thick (top flush at z=0), dense woven
   root network from fixed edge anchors (concept v1, Adam-liked), green
   vein-lightning in the gaps, moss/membrane/soil gap fill, edge-overlap
   braid, polished worn centre, bone corner pegs, resin droplets.
@@ -43,17 +44,45 @@ shared by floor/wall/socket so seams match.
   1 clear chitin-glass) + tint (mirrors membrane colour) +
   thickness/bulge, vein density/glow/thickness, wall moss/vines,
   corner post toggle/size, mid rail; seed in Seed & Variation.
-- **Iris Wall Socket** — one 2.5x2.5 m panel around the house iris
-  ring (outer ellipse 2.30x2.46 m, centre 1.27 m): membrane/bark
-  filler wedges run ring → square edge with carapace ribs and a
-  collar overlapping the iris tube, so the door sits in a wall
-  with no gap; passage stays open, bottom rail is a step-over
-  threshold. **Iris Wall Socket panel:** width/height, filler
-  segments, filler style (mixed/membrane/bark), rib/collar size;
-  frame/pane/vein/moss/vine/corner dials shared with the wall panel
-  so the socket matches the side walls. **Build Tiled Patch** with
-  the socket selected builds the assembly: floor patch + socket +
-  one flanking 2.5 m wall panel each side, flush.
+- **Iris Door (wall included; socket is internal)** — Adam, 2026-12-17:
+  the socketed wall and the house iris portal are ONE build unit.
+  When the player builds the iris, its socketed wall panel comes
+  with it; nobody builds a holed wall on its own. One placement,
+  one recipe/cost, dissolve removes the whole unit, collision is
+  panel-minus-slit (passage walkable, petals/membrane non-blocking
+  when open), one animated tagged GLB (door_open + bf_feel extras),
+  genre themes wall+iris together, orientation = panel facing
+  (petals both faces, so no wrong-side door), stacking = one 2.5 m
+  story panel in a wall run, never a free-standing hole.
+  Audit state (2026-12-17): iris outer top is tangent to the panel
+  top (centre 1.27 + outer radius 1.23 = 2.50), so the CSG hole
+  (top 2.485 at default overlap) leaves a 15 mm radial sliver at
+  top centre — verify in geometry; centre-drop vs caulk-knot fix
+  is Adam's call, not yet chosen. Aperture (inner ring) is
+  1.70 m wide, bottom 0.34 m, top 2.20 m: sill is NOT flush at
+  floor datum, the tube bottom (0.04 m) is stepped over; membrane
+  slit width unpinned. Collision is owed — this proof is not
+  game-ready until panel-minus-slit collision lands in game.
+  The piece itself: one 2.5x2.5 m solid wall panel with the
+  house iris shape (outer ellipse 2.30x2.46 m, centre 1.27 m)
+  CSG-cut out of it (v1.4, Adam 2026-12-17: the v1.3 filler wedges
+  showed black/pink seam bits, so no wedges, no collar, no caulk
+  at the join — the iris pops into the wall). The cut hole is
+  smaller than the iris tube's outside by the **Iris overlap into
+  wall (cm)** slider (0–4, default 1.5), so the tube overlaps the
+  cut edge all round; passage stays open, sill flush with the
+  floor datum. Grown carapace ribs + glow veins ride both panel
+  faces, hole rim → frame. **Iris Wall Socket panel:** iris
+  overlap, width/height, ribs around iris, rib size, wall fill
+  style (membrane wall / bark wall — the one panel material;
+  membrane matches the side panes and the pane-clear dial
+  applies); frame/pane/vein/moss/vine/corner dials shared with
+  the wall panel so the socket matches the side walls. **Build
+  Tiled Patch** with the socket selected builds the assembly:
+  floor patch + socket + one flanking 2.5 m wall panel each side,
+  flush. The panel object (`IrisSocket_socket_wall`) and piece
+  root carry `iris_hole_rx_m` / `iris_hole_rz_m` /
+  `iris_overlap_cm` custom properties as built.
 - **Briar Wall / Fence** — 1 m wide gnarled thorn posts + rails, woven
   withies/strands + sweeping diagonals (concept v1, Adam-liked), hooked
   bone thorns, alien leaves, dark berry clusters, green vein threads,
@@ -109,12 +138,14 @@ component that recipe's geometry mostly is in that piece:
 |---|---|
 | Root Floor | bark→root, moss, vine, leaf, carapace→shell_plate, membrane, vein, bone→peg, resin→berry |
 | Chitin-Glass | carapace→frame, membrane→pane, vein, resin→berry, bone→peg, bark→post, moss, vine, leaf |
-| Iris Socket | carapace→socket_frame, membrane→socket_filler, bark→socket_root, vein, resin→berry, bone→peg, moss, vine, leaf |
+| Iris Socket | carapace→socket_frame, CSG panel→socket_wall (membrane or bark by wall fill style), bark→socket_root, vein, resin→berry, bone→peg, moss, vine, leaf |
 | Briar Wall | bark→post, vine→withy, bone→thorn, resin→berry, vein, moss, leaf |
 | References | root_empty / human / grid, all `bf_recipe = reference` |
 
-`frame` has no defined feel in the canonical library yet, so
-`bf_feel_for` assigns glossy from its carapace recipe and records it
+`frame` (and `socket_wall` / `socket_frame` / `socket_root`) has
+no defined feel in the canonical library yet, so `bf_feel_for`
+assigns from the recipe (socket_wall: glorpy membrane / barky
+bark) and records it
 in `bf_undefined_components()` (Genre Reroll lists it the same way).
 Generated objects also live in a **WeirdHomestead** collection, and
 each build ends with the canonical `bf_tag_collection` safety net
@@ -143,10 +174,14 @@ touch it.
 
 `test_homestead.py`, headless Blender 4.2: install zip → enable →
 build each piece (footprint/full tagging audit incl. empties/human/grid/material asserts) → seed variation
-→ human height + toggles → 2×2 patch seam asserts → folder recipe
-override + embedded fallback → disable/re-enable, with Cycles renders
-(`root-floor.png`, `chitin-glass.png`, `briar-wall.png`,
-`iris-socket.png`, `iris-socket-assembly.png`,
+→ human height + toggles → socket assembly → v1.4 CSG socket
+(overlap 0/1.5/4 cm hole radii + rim/manifold/no-wedge asserts,
+wall fill styles, vein-density dial, slider extremes) → 2×2 patch
+seam asserts → folder recipe override + embedded fallback →
+disable/re-enable, with Cycles renders (`root-floor.png`,
+`chitin-glass.png`, `briar-wall.png`, `iris-socket.png`,
+`iris-socket-back.png`, `iris-socket-with-iris.png`,
+`iris-socket-with-iris-back.png`, `iris-socket-assembly.png`,
 `tiled-patch-human.png`).
 
 ## Honest misses / limits
@@ -160,9 +195,11 @@ override + embedded fallback → disable/re-enable, with Cycles renders
   on both pane faces, not in-material channels.
 - Wall height off 2.5 m stretches the same design rather than
   stacking distinct panels.
-- Socket filler wedges are flat/bulged segments with radial ribs —
-  grown-over read comes from collar + ribs + veins, not a fused
-  remesh; close-ups show wedge seams. Socket width/height sliders
+- Socket panel is a flat CSG-cut slab (recessed a touch inside
+  the frame) with grown ribs/veins on both faces — the cut rim is
+  clean, but the panel face itself has no bulge or relief beyond
+  material noise; membrane style is translucent by the pane-clear
+  dial, bark style is the solid read. Socket width/height sliders
   below the iris outer ellipse would clip the ring (defaults are
   the ruling; mins keep it sane).
 - The human is a proportions mannequin, not a character; the grid is
