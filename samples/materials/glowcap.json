@@ -1,0 +1,9 @@
+{
+  "label": "Glowcap (sample, new recipe)",
+  "color": [0.20, 0.55, 0.45],
+  "gloss": 0.5,
+  "subsurface": 0.5,
+  "clearcoat": 0.2,
+  "emission": [0.2, 0.9, 0.7],
+  "emission_strength": 0.8
+}

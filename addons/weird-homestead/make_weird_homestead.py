@@ -1,0 +1,2242 @@
+# BioForge Weird Homestead -- Blender add-on / script (v1.2 floor+fence)
+# Sibling to Weird Iris Portal, Weird Gauntlet, Weird Overgrowth,
+# Weird Forge. 1 m building tiles for a grown homestead:
+#   * Root Floor Tile   -- bark slab, root network whose edge anchors sit
+#                          at fixed fractions so neighbouring tiles' roots
+#                          meet, moss cushions, vine tendrils, leaves.
+#   * Chitin-Glass Wall -- carapace frame, translucent membrane pane with
+#                          glowing vein branching, moss, climbing vine.
+#   * Briar Wall/Fence  -- bark posts + rails, woven withies/strands,
+#                          bone thorns, leaves, moss.
+# Every piece is exactly 1.000 m in its tiling footprint (floor 1x1 m,
+# walls 1 m wide, height slider defaulting to 1 m) and decoration is
+# clamped inside that footprint, so tiles snap edge-to-edge on a 1 m
+# grid with no overlap or gap. Build origin snaps to the 1 m grid.
+# Scale references: a 1.7 m human figure and a 1 m ground grid, each
+# with its own toggle.
+# Sliders in N-panel "Weird Homestead" (accordion sub-panels), debounced
+# live rebuild. Shared BioForge materials v2 from birth: the library
+# below is embedded between sync markers (edit the canonical
+# bioforge-materials/bioforge_materials.py, run sync_materials.py);
+# folder JSON recipes override it, embedded recipes are the fallback.
+bl_info = {
+    "name": "BioForge Weird Homestead",
+    "author": "Marlowe for Adam Bailey",
+    "version": (1, 2, 0),
+    "blender": (4, 2, 0),
+    "location": "View3D > Sidebar (N) > Weird Homestead",
+    "description": "1 m grown building tiles: root floor, chitin-glass "
+                   "wall, briar wall/fence, with scale references",
+    "category": "Add Mesh",
+}
+import bpy, math, random
+from mathutils import Vector, Euler
+
+# === BIOFORGE MATERIALS BEGIN (synced from bioforge_materials.py; edit there) ===
+# bioforge_materials.py -- canonical shared BioForge material library.
+# Synced verbatim into each Weird addon between BIOFORGE MATERIALS markers
+# by sync_materials.py, so every addon zip stays a single installable file
+# with no dependency on this file at runtime. Edit HERE, then run sync.
+#
+# Runtime materials (v2): recipes can also live as .json files in a folder
+# the user picks in the addon preferences. Search order (highest wins):
+#   1. preference folder  (AddonPreferences.materials_folder, picker in
+#      preferences AND in the Materials accordion)
+#   2. ~/BioForge Materials
+#   3. embedded recipes below (fallback -- a lean zip works alone)
+# Drop a <recipe>.json in the folder and it appears in / overrides the
+# panel with no zip rebuild: the folder is re-scanned (mtime cache) on
+# panel draw, on build (bf_make_material) and on slider refresh, and the
+# Reload Materials button forces it. Each addon carries its own embedded
+# copy of this library, so each scans independently; the folder is the
+# shared source of truth, and a folder set in ANY BioForge addon's
+# preferences is honoured by the others.
+#
+# Snap-on usage in an addon:
+#   BF_OWNER = "myaddon"
+#   def _mat_update(self, context): bf_refresh_materials(self, BF_OWNER)
+#   class MyProps(bpy.types.PropertyGroup):
+#       __annotations__ = {**own_props,
+#                          **bf_material_annotations(update=_mat_update)}
+#   # bf_material_annotations() with no recipe list pre-registers dials
+#   # for every embedded recipe, so folder overrides always have sliders.
+#   # (A brand-new folder-only recipe name cannot gain RNA dials at
+#   # runtime; it draws read-only from its JSON and still applies.)
+#   class MyPreferences(bpy.types.AddonPreferences):
+#       bl_idname = __name__
+#       __annotations__ = {**own_prefs, **bf_preference_annotations()}
+#       def draw(self, context): bf_draw_preferences(self.layout, self)
+#   CLASSES = (..., bf_make_reload_operator(BF_OWNER, "myaddon_props"))
+#   def register():
+#       bf_configure(owner=BF_OWNER, module=__name__,
+#                    scene_attr="myaddon_props")
+#       ... register CLASSES, PointerProperty ...
+#   mat = bf_make_material("MyThing_Shell", "carapace", props, owner=BF_OWNER)
+#   bf_tag_object(obj, "carapace", owner=BF_OWNER)   # smart-attach tag
+#   # Materials accordion sub-panel draw():
+#   bf_draw_materials(self.layout, props, owner=BF_OWNER, context=context)
+#
+# Tagging convention (smart GUI): EVERY generated object is tagged at
+# build time with three custom props:
+#   bf_component = what the part is      ("petal", "root", "chamber")
+#   bf_feel      = how it feels          ("soft", "barky", "glorpy")
+#   bf_recipe    = material recipe       ("petal", "bark", "membrane")
+# (bf_material is kept as a legacy alias of bf_recipe.) The accordion
+# shows only components actually present, counted from TAGGED OBJECTS
+# in the scene only -- unused materials in bpy.data never count, and a
+# material tag on an untagged object does not either. Objects tagged
+# bf_owner for a different addon are ignored by that addon's accordion.
+# Nothing tagged yet (pre-build) shows everything so dials can be
+# pre-tuned; a "Show all" checkbox overrides the filter. Components
+# with no defined feel get a sensible heuristic feel (bf_feel_for) and
+# are recorded in bf_undefined_components() so they can be reported
+# and defined properly later -- undefined is OK, untagged is not.
+import bpy
+import json
+import os
+import re
+
+BF_MATERIALS_VERSION = "2.1.0"
+BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
+
+# Embedded fallback recipes. One per component kind.
+# gloss: 0 matte .. 1 mirror-wet.
+# Defaults preserve the established look: carapace/resin glossy, plants matte.
+BF_RECIPES = {
+    "carapace": dict(label="Carapace (glossy shell)", color=(0.16, 0.10, 0.07),
+                     gloss=0.85, subsurface=0.05, clearcoat=0.9,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    "bark":     dict(label="Bark / rootwood", color=(0.24, 0.16, 0.10),
+                     gloss=0.08, subsurface=0.0, clearcoat=0.0,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    "moss":     dict(label="Moss", color=(0.13, 0.32, 0.10),
+                     gloss=0.02, subsurface=0.25, clearcoat=0.0,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    "leaf":     dict(label="Leaf", color=(0.16, 0.42, 0.14),
+                     gloss=0.22, subsurface=0.35, clearcoat=0.0,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    "vine":     dict(label="Vine", color=(0.20, 0.30, 0.12),
+                     gloss=0.18, subsurface=0.15, clearcoat=0.0,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    "membrane": dict(label="Membrane (wet)", color=(0.45, 0.20, 0.22),
+                     gloss=0.65, subsurface=0.60, clearcoat=0.4,
+                     transmission=0.15, emission=(0, 0, 0), emission_strength=0.0),
+    "resin":    dict(label="Resin (translucent)", color=(0.85, 0.45, 0.08),
+                     gloss=0.88, subsurface=0.20, clearcoat=0.7,
+                     transmission=0.55, emission=(0.35, 0.12, 0.0),
+                     emission_strength=0.15),
+    "bone":     dict(label="Bone (satin)", color=(0.82, 0.76, 0.62),
+                     gloss=0.42, subsurface=0.10, clearcoat=0.0,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    "vein":     dict(label="Vein glow", color=(0.10, 0.35, 0.12),
+                     gloss=0.55, subsurface=0.30, clearcoat=0.2,
+                     transmission=0.0, emission=(0.15, 0.85, 0.25),
+                     emission_strength=1.2),
+    "petal":    dict(label="Petal", color=(0.42, 0.20, 0.55),
+                     gloss=0.38, subsurface=0.45, clearcoat=0.1,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    "skin":     dict(label="Skin / shell flesh", color=(0.35, 0.28, 0.18),
+                     gloss=0.30, subsurface=0.35, clearcoat=0.1,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+}
+BF_EMBEDDED_RECIPES = BF_RECIPES
+
+# Base for a folder-only recipe that omits fields.
+_BF_RECIPE_DEFAULTS = dict(label=None, color=(0.5, 0.5, 0.5), gloss=0.3,
+                           subsurface=0.0, clearcoat=0.0, transmission=0.0,
+                           emission=(0, 0, 0), emission_strength=0.0)
+_BF_FIELDS = tuple(_BF_RECIPE_DEFAULTS)
+_BF_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+_BF_TAG_RE = re.compile(r"\[([a-z0-9][a-z0-9_-]*)\]", re.I)
+
+# Per-addon runtime state (each embedded copy has its own).
+_BF = dict(
+    owner="", module="", scene_attr="",
+    folder_override=None,        # bf_set_materials_folder() / tests
+    home_override=None,          # bf_set_home_materials_folder() / tests
+    signature=None,              # ((path, mtime_ns, size), ...) last scan
+    recipes=None,                # merged runtime recipes (None = unscanned)
+    sources={},                  # name -> "embedded" | "preference: p" | "home: p"
+    errors=[],                   # human-readable JSON problems, shown in panel
+    prev_file_values={},         # name -> (gloss, color, subsurface) last pushed/seen
+    pushing=False,               # reentrancy guard while writing dials
+    applying=False,              # reentrancy guard: apply -> refresh -> scan
+    timer_pending=False,
+)
+
+
+# --------------------------------------------------------------------------
+# Configuration / folder resolution
+# --------------------------------------------------------------------------
+
+def bf_configure(owner="", module="", scene_attr=""):
+    """Call once in register(): tells the library which addon it lives in,
+    so it can find that addon's preferences and scene props."""
+    _BF["owner"], _BF["module"], _BF["scene_attr"] = owner, module, scene_attr
+
+
+def bf_set_addon_module(module):
+    _BF["module"] = module
+
+
+def bf_set_materials_folder(path):
+    """Runtime override of the preference folder (None clears). For tests
+    and scripted use; the preference picker is the user-facing route."""
+    _BF["folder_override"] = path or None
+    _BF["signature"] = None
+
+
+def bf_set_home_materials_folder(path):
+    """Runtime override of ~/BioForge Materials (None clears). Tests."""
+    _BF["home_override"] = path or None
+    _BF["signature"] = None
+
+
+def bf_reset_recipe_cache():
+    """Forget scan cache + pushed-value tracking; next scan re-reads disk.
+    Troubleshooting / tests."""
+    _BF.update(signature=None, recipes=None, sources={}, errors=[],
+               prev_file_values={})
+
+
+def _bf_expand(path):
+    if not path:
+        return ""
+    try:
+        path = bpy.path.abspath(path)      # //relative-to-blend paths
+    except Exception:
+        pass
+    return os.path.normpath(os.path.expanduser(path))
+
+
+def _bf_find_prefs():
+    """This addon's preferences if it has the folder property, else any
+    enabled addon's (one folder set anywhere serves every BioForge addon).
+    Returns the preferences object or None (script run, not installed)."""
+    try:
+        addons = bpy.context.preferences.addons
+    except Exception:
+        return None
+    names = ([_BF["module"]] if _BF["module"] else []) + sorted(addons.keys())
+    for name in names:
+        try:
+            prefs = addons[name].preferences
+        except Exception:
+            continue
+        if prefs is not None and hasattr(prefs, "materials_folder"):
+            return prefs
+    return None
+
+
+def bf_preference_folder():
+    """Folder from the preference picker (or runtime override), '' if unset."""
+    if _BF["folder_override"]:
+        return _bf_expand(_BF["folder_override"])
+    prefs = _bf_find_prefs()
+    if prefs is not None:
+        return _bf_expand(getattr(prefs, "materials_folder", "") or "")
+    return ""
+
+
+def bf_home_folder():
+    if _BF["home_override"]:
+        return _bf_expand(_BF["home_override"])
+    return os.path.join(os.path.expanduser("~"), BF_HOME_FOLDER_NAME)
+
+
+def bf_resolved_folders():
+    """[(kind, path), ...] in priority order: preference, then home.
+    Paths may not exist; embedded recipes are the final fallback."""
+    out = []
+    pref = bf_preference_folder()
+    if pref:
+        out.append(("preference", pref))
+    home = bf_home_folder()
+    if home and home != pref:
+        out.append(("home", home))
+    return out
+
+
+# --------------------------------------------------------------------------
+# Recipe JSON loading (mtime-cached)
+# --------------------------------------------------------------------------
+
+def _bf_clamp01(v):
+    return max(0.0, min(1.0, float(v)))
+
+
+def _bf_clean_fields(raw, where, errors):
+    """Whitelist + validate one recipe dict from JSON. Partial is fine:
+    omitted fields merge over the embedded recipe (or defaults)."""
+    out = {}
+    for key, val in raw.items():
+        if key not in _BF_FIELDS:
+            continue                      # unknown keys ignored, not fatal
+        try:
+            if key == "label":
+                out[key] = str(val)
+            elif key in ("color", "emission"):
+                rgb = tuple(_bf_clamp01(c) for c in list(val)[:3])
+                if len(rgb) != 3:
+                    raise ValueError("needs 3 numbers")
+                out[key] = rgb
+            elif key == "emission_strength":
+                out[key] = max(0.0, min(100.0, float(val)))
+            else:
+                out[key] = _bf_clamp01(val)
+        except Exception as exc:
+            errors.append(f"{where}: bad {key!r} ({exc}); field ignored")
+    return out
+
+
+def _bf_parse_recipe_file(path, errors):
+    """One .json file -> {recipe_name: partial_fields}.
+    Accepted shapes:
+      flat fields            {"label": ..., "gloss": ...}  name = filename
+      wrapped                {"recipes": {"carapace": {...}, ...}}
+      multi                  {"carapace": {...}, "moss": {...}}"""
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except Exception as exc:
+        errors.append(f"{os.path.basename(path)}: unreadable JSON ({exc})")
+        return {}
+    if not isinstance(data, dict):
+        errors.append(f"{os.path.basename(path)}: top level must be an object")
+        return {}
+    if isinstance(data.get("recipes"), dict):
+        items = data["recipes"].items()
+    elif data and all(isinstance(v, dict) for v in data.values()) \
+            and not any(k in _BF_FIELDS for k in data):
+        items = data.items()
+    else:
+        stem = os.path.splitext(os.path.basename(path))[0].lower()
+        items = [(stem, data)]
+    out = {}
+    for name, raw in items:
+        name = str(name).strip().lower()
+        if not _BF_NAME_RE.match(name):
+            errors.append(f"{os.path.basename(path)}: bad recipe name "
+                          f"{name!r} (use a-z 0-9 _ -); skipped")
+            continue
+        if not isinstance(raw, dict):
+            errors.append(f"{os.path.basename(path)}: {name!r} must be an object")
+            continue
+        out[name] = _bf_clean_fields(raw, f"{os.path.basename(path)}:{name}",
+                                     errors)
+    return out
+
+
+def _bf_folder_files():
+    """[(kind, folder, [json paths])] low-to-high priority for merging,
+    plus the cache signature. Missing/empty folders are simply absent."""
+    layers, sig = [], []
+    for kind, folder in reversed(bf_resolved_folders()):
+        try:
+            names = sorted(n for n in os.listdir(folder)
+                           if n.lower().endswith(".json"))
+        except OSError:
+            continue                      # missing folder -> fallback layer
+        paths = []
+        for n in names:
+            p = os.path.join(folder, n)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            paths.append(p)
+            sig.append((p, st.st_mtime_ns, st.st_size))
+        layers.append((kind, folder, paths))
+    return layers, tuple(sig)
+
+
+def _bf_parse_all():
+    """Merge embedded <- home folder <- preference folder."""
+    layers, sig = _bf_folder_files()
+    recipes = {name: dict(rec) for name, rec in BF_RECIPES.items()}
+    sources = {name: "embedded" for name in BF_RECIPES}
+    errors = []
+    for kind, folder, paths in layers:
+        for path in paths:
+            for name, fields in _bf_parse_recipe_file(path, errors).items():
+                base = recipes.get(name) or dict(_BF_RECIPE_DEFAULTS)
+                base.update(fields)
+                if not base.get("label"):
+                    base["label"] = name.replace("_", " ").title()
+                recipes[name] = base
+                sources[name] = f"{kind}: {path}"
+    return recipes, sources, errors, sig
+
+
+def bf_scan_recipes(props=None, owner="", force=False, push=True):
+    """Re-scan recipe folders if any .json changed (mtime/size cache).
+    With props+push, changed file values are written into the dials and
+    live materials refreshed. Panel draw passes push=False (no ID writes
+    during draw) and defers the push to a timer. Returns True if the
+    merged recipe set changed since the last scan."""
+    if _BF["pushing"]:
+        return False
+    layers_sig = _bf_folder_files()[1]
+    changed = force or _BF["recipes"] is None or layers_sig != _BF["signature"]
+    if changed:
+        recipes, sources, errors, sig = _bf_parse_all()
+        _BF.update(recipes=recipes, sources=sources, errors=errors,
+                   signature=sig)
+    if push and props is not None and not _BF["applying"]:
+        bf_apply_folder_recipes(props, owner or _BF["owner"])
+    return changed
+
+
+def bf_all_recipes():
+    """Merged runtime recipes {name: fields}; auto-scans (cheap if cached)."""
+    bf_scan_recipes()
+    return _BF["recipes"]
+
+
+def bf_recipe_names():
+    """Embedded order first, folder-only extras alphabetical."""
+    recipes = bf_all_recipes()
+    return [n for n in BF_RECIPES if n in recipes] + \
+           sorted(n for n in recipes if n not in BF_RECIPES)
+
+
+def bf_get_recipe(name):
+    """Merged recipe for name; unknown names get defaults (label=name)
+    rather than raising, so a typo'd tag is visible in the panel."""
+    rec = bf_all_recipes().get(name)
+    if rec is None:
+        rec = dict(_BF_RECIPE_DEFAULTS, label=str(name))
+    return rec
+
+
+def bf_recipe_source(name):
+    bf_scan_recipes()
+    return _BF["sources"].get(name, "embedded")
+
+
+def bf_recipe_errors():
+    bf_scan_recipes()
+    return list(_BF["errors"])
+
+
+# --------------------------------------------------------------------------
+# Pushing folder values into the dials
+# --------------------------------------------------------------------------
+
+def _bf_close(a, b):
+    """RNA dials are float32; Python recipe floats are float64 -- exact
+    equality would never see a dial as 'still at default'."""
+    if isinstance(a, (tuple, list)):
+        return len(a) == len(b) and all(abs(x - y) < 1e-6
+                                        for x, y in zip(a, b))
+    return abs(a - b) < 1e-6
+
+
+def _bf_dial_values(props, recipe):
+    g, c, s = bf_prop_names(recipe)
+    return (getattr(props, g), tuple(getattr(props, c)), getattr(props, s))
+
+
+def bf_apply_folder_recipes(props, owner=""):
+    """Write folder-recipe gloss/colour/subsurface into the dials, then
+    refresh live materials. Rules, so neither side stomps the other:
+      first sight of a file value: push only dials still at the embedded
+        default (a slider the user already moved wins);
+      file value changed since last scan: push it (editing the JSON is
+        an explicit act -- Reload / auto-scan must show it);
+      file removed: revert dials still holding the file value to the
+        embedded default (a since-moved slider wins)."""
+    if props is None or _BF["pushing"] or _BF["applying"]:
+        return
+    _BF["applying"] = True
+    try:
+        _bf_apply_folder_recipes_inner(props, owner)
+    finally:
+        _BF["applying"] = False
+
+
+def _bf_apply_folder_recipes_inner(props, owner):
+    bf_scan_recipes()                     # ensure merged set is current
+    prev = _BF["prev_file_values"]
+    _BF["pushing"] = True                 # dial writes fire update callbacks;
+    try:                                  # bf_refresh_materials no-ops meanwhile
+        for name in bf_recipe_names():
+            g, c, s = bf_prop_names(name)
+            if not hasattr(props, g):
+                continue                  # folder-only recipe: no dials
+            embedded = BF_RECIPES.get(name)
+            if bf_recipe_source(name) == "embedded":
+                if name in prev and embedded is not None:
+                    cur = _bf_dial_values(props, name)
+                    old = prev.pop(name)
+                    if _bf_close(cur[0], old[0]):
+                        setattr(props, g, embedded["gloss"])
+                    if _bf_close(cur[1], old[1]):
+                        setattr(props, c, embedded["color"])
+                    if _bf_close(cur[2], old[2]):
+                        setattr(props, s, embedded["subsurface"])
+                continue
+            rec = bf_get_recipe(name)
+            file_val = (rec["gloss"], tuple(rec["color"]), rec["subsurface"])
+            cur = _bf_dial_values(props, name)
+            if name not in prev:
+                if embedded is not None:
+                    if _bf_close(cur[0], embedded["gloss"]):
+                        setattr(props, g, file_val[0])
+                    if _bf_close(cur[1], embedded["color"]):
+                        setattr(props, c, file_val[1])
+                    if _bf_close(cur[2], embedded["subsurface"]):
+                        setattr(props, s, file_val[2])
+                else:
+                    setattr(props, g, file_val[0])
+                    setattr(props, c, file_val[1])
+                    setattr(props, s, file_val[2])
+            elif prev[name] != file_val:
+                if prev[name][0] != file_val[0]:
+                    setattr(props, g, file_val[0])
+                if prev[name][1] != file_val[1]:
+                    setattr(props, c, file_val[1])
+                if prev[name][2] != file_val[2]:
+                    setattr(props, s, file_val[2])
+            prev[name] = file_val
+    finally:
+        _BF["pushing"] = False
+    if owner:
+        bf_refresh_materials(props, owner)
+
+
+def _bf_schedule_push(props, owner):
+    """Draw-time change detected: push+refresh from a timer, since ID
+    writes are not allowed inside a panel draw callback."""
+    if _BF["timer_pending"]:
+        return
+    _BF["timer_pending"] = True
+
+    def _fire():
+        _BF["timer_pending"] = False
+        try:
+            target = props
+            scene = getattr(bpy.context, "scene", None)
+            if _BF["scene_attr"] and scene is not None \
+                    and hasattr(scene, _BF["scene_attr"]):
+                target = getattr(scene, _BF["scene_attr"])
+            bf_apply_folder_recipes(target, owner or _BF["owner"])
+        except Exception as exc:
+            print(f"BioForge materials: deferred reload failed: {exc}")
+        return None
+
+    try:
+        bpy.app.timers.register(_fire, first_interval=0.05)
+    except Exception:
+        _BF["timer_pending"] = False
+
+
+# --------------------------------------------------------------------------
+# Properties: dials + preference folder picker
+# --------------------------------------------------------------------------
+
+def bf_prop_names(recipe):
+    return (f"mat_{recipe}_gloss", f"mat_{recipe}_color",
+            f"mat_{recipe}_subsurface")
+
+
+def bf_material_annotations(recipes=None, update=None):
+    """PropertyGroup annotations: gloss/colour/subsurface dial per recipe,
+    plus the accordion's Show-all toggle. recipes=None (recommended)
+    pre-registers dials for every embedded recipe so any folder override
+    has sliders; a tuple restricts to those, as before."""
+    if recipes is None:
+        recipes = tuple(BF_RECIPES)
+    ann = {}
+    for r in recipes:
+        rec = BF_RECIPES[r]
+        g, c, s = bf_prop_names(r)
+        ann[g] = bpy.props.FloatProperty(
+            name=f"{rec['label']} gloss", min=0.0, max=1.0,
+            default=rec["gloss"], update=update,
+            description="0 = matte (plants), 1 = wet glossy (carapace)")
+        ann[c] = bpy.props.FloatVectorProperty(
+            name=f"{rec['label']} colour", subtype="COLOR", size=3,
+            min=0.0, max=1.0, default=rec["color"], update=update)
+        ann[s] = bpy.props.FloatProperty(
+            name=f"{rec['label']} subsurface", min=0.0, max=1.0,
+            default=rec["subsurface"], update=update,
+            description="Light bleeding through the material")
+    ann["bf_show_all_materials"] = bpy.props.BoolProperty(
+        name="Show all materials", default=False,
+        description="Off: only components present in the scene. "
+                    "On: every recipe, present or not")
+    return ann
+
+
+def _bf_folder_pref_update(self, context):
+    """Preference folder changed: rescan and push into this addon's dials."""
+    _BF["signature"] = None
+    props = None
+    scene = getattr(context, "scene", None)
+    if _BF["scene_attr"] and scene is not None \
+            and hasattr(scene, _BF["scene_attr"]):
+        props = getattr(scene, _BF["scene_attr"])
+    bf_scan_recipes(props, _BF["owner"], force=True)
+
+
+def bf_materials_folder_property():
+    return bpy.props.StringProperty(
+        name="BioForge materials folder", subtype="DIR_PATH", default="",
+        description="Folder of recipe .json files. Overrides "
+                    "~/BioForge Materials; empty = home folder, then "
+                    "embedded recipes",
+        update=_bf_folder_pref_update)
+
+
+def bf_preference_annotations():
+    """Merge into AddonPreferences.__annotations__."""
+    return {"materials_folder": bf_materials_folder_property()}
+
+
+def bf_draw_preferences(layout, prefs):
+    """Preference UI: folder picker + where recipes resolve from."""
+    layout.prop(prefs, "materials_folder")
+    bf_scan_recipes()
+    folder_recipes = [n for n in bf_recipe_names()
+                      if bf_recipe_source(n) != "embedded"]
+    layout.label(text="Recipe search: this folder, then "
+                      f"~/{BF_HOME_FOLDER_NAME}, then embedded fallback.")
+    layout.label(text=f"{len(bf_recipe_names())} recipes loaded "
+                      f"({len(folder_recipes)} from folder"
+                      f"{': ' + ', '.join(folder_recipes) if folder_recipes else ''}).")
+    for err in bf_recipe_errors()[:3]:
+        layout.label(text=err, icon="ERROR")
+
+
+def bf_make_reload_operator(owner, scene_attr=""):
+    """Operator class <owner>.reload_materials; add the returned class to
+    the addon's CLASSES. Per-owner idname so several BioForge addons can
+    be enabled at once without colliding."""
+    class BF_OT_reload_materials(bpy.types.Operator):
+        """Re-scan the materials folder and apply recipe JSON changes"""
+        bl_idname = f"{owner}.reload_materials"
+        bl_label = "Reload Materials"
+        bl_options = {"REGISTER"}
+
+        def execute(self, context):
+            props = None
+            if scene_attr and hasattr(context.scene, scene_attr):
+                props = getattr(context.scene, scene_attr)
+            bf_scan_recipes(props, owner, force=True)
+            n_folder = sum(1 for name in bf_recipe_names()
+                           if bf_recipe_source(name) != "embedded")
+            self.report({"INFO"}, f"BioForge materials reloaded: "
+                                  f"{len(bf_recipe_names())} recipes "
+                                  f"({n_folder} from folder)")
+            for area in context.screen.areas if context.screen else []:
+                area.tag_redraw()
+            return {"FINISHED"}
+
+    BF_OT_reload_materials.__name__ = f"BF_OT_reload_materials_{owner}"
+    return BF_OT_reload_materials
+
+
+# --------------------------------------------------------------------------
+# Smart attach: tagging + present-component scan
+# --------------------------------------------------------------------------
+
+# Feels: the basic categories genres/materials think in (Adam,
+# 2026-12-17 -- glorpy/sinewy/barky/glossy-hard/soft/glow/hard).
+# Every recipe and every known component maps to exactly one feel.
+BF_FEELS = ("glorpy", "sinewy", "barky", "glossy", "soft", "glow", "hard")
+BF_FEEL_ALIASES = {
+    "liquid": "glorpy", "wet": "glorpy", "glorp": "glorpy",
+    "chewy": "sinewy", "tough": "sinewy", "fibrous": "sinewy",
+    "crusty": "barky", "rough": "barky",
+    "glossy-hard": "glossy", "shell": "glossy",
+    "fuzzy": "soft", "matte": "soft",
+    "glowing": "glow", "lifeblood": "glow",
+    "bony": "hard",
+}
+BF_FEEL_BY_RECIPE = {
+    "resin": "glorpy", "membrane": "glorpy",
+    "vine": "sinewy", "skin": "sinewy",
+    "bark": "barky",
+    "carapace": "glossy",
+    "moss": "soft", "leaf": "soft", "petal": "soft",
+    "vein": "glow",
+    "bone": "hard", "thorn": "hard",
+}
+# Components whose feel differs from (or is more specific than) their
+# recipe's feel. Anything not here and not a recipe falls through to
+# the keyword heuristic in bf_feel_for and is reported as undefined.
+BF_FEEL_BY_COMPONENT = {
+    "root": "barky", "branch": "barky", "trunk": "barky",
+    "post": "barky", "withy": "sinewy", "tendril": "sinewy",
+    "tendon": "sinewy", "string": "sinewy", "cord": "sinewy",
+    "chamber": "glossy", "shell_plate": "glossy", "scale": "soft",
+    "berry": "glorpy", "sac": "glorpy", "blob": "glorpy",
+    "pane": "glorpy", "seam": "glow", "orb": "glow",
+    "rib": "hard", "peg": "hard", "knob": "hard", "tooth": "hard",
+    "reference": "hard", "human": "hard", "grid": "hard",
+    "light": "glow", "empty": "hard", "root_empty": "hard",
+}
+_BF_FEEL_KEYWORDS = (
+    ("glow", ("glow", "vein", "lifeblood", "ember", "seam")),
+    ("glorpy", ("resin", "membrane", "sac", "blob", "berry", "pane",
+                "liquid", "glorp", "wet", "jelly", "ooze")),
+    ("glossy", ("carapace", "shell", "chitin", "glass", "chamber")),
+    ("soft", ("moss", "leaf", "petal", "scale", "fuzz", "down",
+              "feather", "frond")),
+    ("sinewy", ("vine", "skin", "sinew", "tendon", "tendril", "withy",
+                "string", "cord", "fibre", "fiber", "muscle")),
+    ("barky", ("bark", "root", "branch", "trunk", "wood", "post",
+               "stump", "twig")),
+    ("hard", ("bone", "thorn", "rib", "peg", "knob", "tooth", "claw",
+              "spike", "horn")),
+)
+_BF_UNDEFINED = {}   # component -> feel assigned heuristically
+
+
+def bf_feel_for(recipe=None, component=None):
+    """Feel for a recipe/component. Defined mappings win; undefined
+    components get a keyword-heuristic feel (default "soft") and are
+    recorded for bf_undefined_components() reporting."""
+    comp = str(component or "").strip().lower()
+    rec = str(recipe or "").strip().lower()
+    if comp in BF_FEELS:
+        return comp
+    if comp in BF_FEEL_ALIASES:
+        return BF_FEEL_ALIASES[comp]
+    if comp in BF_FEEL_BY_COMPONENT:
+        return BF_FEEL_BY_COMPONENT[comp]
+    if rec in BF_FEEL_BY_RECIPE:
+        if comp and comp not in BF_RECIPES:
+            _BF_UNDEFINED.setdefault(comp, BF_FEEL_BY_RECIPE[rec])
+        return BF_FEEL_BY_RECIPE[rec]
+    if comp in BF_FEEL_BY_RECIPE:
+        return BF_FEEL_BY_RECIPE[comp]
+    for feel, words in _BF_FEEL_KEYWORDS:
+        if any(w in comp or w in rec for w in words):
+            if comp:
+                _BF_UNDEFINED.setdefault(comp, feel)
+            return feel
+    if comp:
+        _BF_UNDEFINED.setdefault(comp, "soft")
+    return "soft"
+
+
+def bf_undefined_components():
+    """{component: feel} for components tagged without a defined feel
+    mapping -- sensible feel assigned, definition still owed."""
+    return dict(_BF_UNDEFINED)
+
+
+def bf_tag_object(obj, recipe, owner="", component=None, feel=None):
+    """Tag a generated object: bf_component (what it is), bf_feel (how
+    it feels), bf_recipe (its material recipe; bf_material legacy
+    alias). Call for EVERY generated object at build time."""
+    comp = str(component or recipe).strip().lower()
+    rec = str(recipe).strip().lower()
+    obj["bf_component"] = comp
+    obj["bf_feel"] = (BF_FEEL_ALIASES.get(str(feel).strip().lower(),
+                                          str(feel).strip().lower())
+                      if feel else bf_feel_for(rec, comp))
+    obj["bf_recipe"] = rec
+    obj["bf_material"] = rec
+    if owner:
+        obj["bf_owner"] = owner
+    return obj
+
+
+def bf_tag_collection(coll, owner=""):
+    """Safety net: tag any untagged object in a generated collection
+    from its material's bf_recipe (component = recipe), so nothing a
+    builder forgot ships untagged. Returns names newly tagged."""
+    tagged = []
+    for obj in coll.objects:
+        if obj.get("bf_component") and obj.get("bf_feel") \
+                and obj.get("bf_recipe"):
+            continue
+        recipe = None
+        for slot in getattr(obj, "material_slots", []):
+            if slot.material is not None and slot.material.get("bf_recipe"):
+                recipe = slot.material["bf_recipe"]
+                break
+        if recipe is None:
+            recipe = "reference" if obj.type in ("EMPTY", "LIGHT",
+                                                 "CAMERA") else "skin"
+        bf_tag_object(obj, recipe, owner=owner,
+                      component=obj.get("bf_component") or recipe)
+        tagged.append(obj.name)
+    return tagged
+
+
+def _bf_tags_from_value(val):
+    if isinstance(val, str):
+        return [t.strip().lower() for t in re.split(r"[,; ]+", val) if t.strip()]
+    return []
+
+
+def bf_present_recipes(context=None, owner=None):
+    """Recipes actually present, counted from TAGGED OBJECTS in the
+    scene only (bf_recipe/bf_material/bf_component custom props, or a
+    [recipe] name tag on the object). Unused materials in bpy.data
+    and material tags on untagged objects never count. Pieces tagged
+    bf_owner for a different addon are ignored when owner is given."""
+    scene = getattr(context, "scene", None) if context is not None else None
+    objects = scene.objects if scene is not None else bpy.data.objects
+    found = set()
+    for obj in objects:
+        obj_owner = obj.get("bf_owner")
+        if owner and obj_owner and obj_owner != owner:
+            continue
+        for key in ("bf_recipe", "bf_material", "bf_component"):
+            found.update(_bf_tags_from_value(obj.get(key)))
+        found.update(t.lower() for t in _BF_TAG_RE.findall(obj.name))
+    # Component names that are not recipes (root, chamber, reference)
+    # do not invent recipe dials; folder recipes still appear.
+    found &= set(bf_recipe_names()) | set(BF_RECIPES)
+    ordered = [n for n in BF_RECIPES if n in found]
+    ordered += sorted(n for n in found if n not in BF_RECIPES)
+    return ordered
+
+
+def bf_attach_material(obj, recipe, props=None, owner="",
+                       material_name=None, vertex_color=False):
+    """Smart attach: make the recipe material, put it on the object, tag
+    the object. Returns the material."""
+    mat = bf_make_material(material_name or f"{obj.name} [{recipe}]",
+                           recipe, props, owner=owner,
+                           vertex_color=vertex_color)
+    if obj.data is not None and hasattr(obj.data, "materials"):
+        if len(obj.data.materials):
+            obj.data.materials[0] = mat
+        else:
+            obj.data.materials.append(mat)
+    bf_tag_object(obj, recipe, owner=owner)
+    return mat
+
+
+# --------------------------------------------------------------------------
+# Material creation / live refresh
+# --------------------------------------------------------------------------
+
+def _bf_values(recipe, props):
+    rec = bf_get_recipe(recipe)
+    gloss, color, sss = rec["gloss"], rec["color"], rec["subsurface"]
+    if props is not None:
+        g, c, s = bf_prop_names(recipe)
+        if hasattr(props, g):
+            gloss = getattr(props, g)
+            color = tuple(getattr(props, c))
+            sss = getattr(props, s)
+    return rec, gloss, color, sss
+
+
+def _bf_apply(mat, recipe, props):
+    """Push recipe+slider values into an existing material's Principled node.
+    Safe on materials with extra vein/gradient nodes: only Principled
+    inputs not driven by links are touched for colour/emission."""
+    rec, gloss, color, sss = _bf_values(recipe, props)
+    mat.diffuse_color = (*color, 1.0)
+    if not mat.use_nodes:
+        return
+    bsdf = next((n for n in mat.node_tree.nodes
+                 if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        return
+    inp = bsdf.inputs
+    def set_in(names, value):
+        for n in names:
+            if n in inp and not inp[n].links:
+                inp[n].default_value = value
+                return
+    set_in(["Base Color"], (*color, 1.0))
+    set_in(["Roughness"], max(0.03, 1.0 - gloss * 0.97))
+    # Clearcoat scales with gloss for recipes that have it (carapace etc).
+    set_in(["Coat Weight", "Clearcoat"], rec["clearcoat"] * gloss)
+    set_in(["Coat Roughness", "Clearcoat Roughness"], max(0.03, 1.0 - gloss))
+    set_in(["Subsurface Weight", "Subsurface"], sss)
+    set_in(["Transmission Weight", "Transmission"], rec["transmission"])
+    if rec["emission_strength"]:
+        set_in(["Emission Color", "Emission"], (*rec["emission"], 1.0))
+        # Don't stomp a driven/animated emission strength.
+        if "Emission Strength" in inp and not inp["Emission Strength"].links \
+                and not mat.node_tree.animation_data:
+            inp["Emission Strength"].default_value = rec["emission_strength"]
+
+
+def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
+                     color_override=None):
+    """Get-or-create a material from a recipe. Auto-scans the materials
+    folder first, so builds pick up JSON edits. vertex_color=True
+    multiplies base colour by the 'Col' attribute (BioForge convention)."""
+    bf_scan_recipes(props, owner or _BF["owner"])
+    if recipe not in bf_all_recipes():
+        print(f"BioForge materials: unknown recipe {recipe!r}; "
+              f"using defaults (known: {', '.join(bf_recipe_names())})")
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    mat["bf_recipe"] = recipe
+    mat["bf_owner"] = owner
+    mat["bf_source"] = bf_recipe_source(recipe)
+    nt = mat.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        nt.nodes.clear()
+        out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (300, 0)
+        bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); bsdf.location = (0, 0)
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    if vertex_color and not any(n.type == "VERTEX_COLOR" for n in nt.nodes):
+        vc = nt.nodes.new("ShaderNodeVertexColor")
+        vc.layer_name = "Col"; vc.location = (-420, 0)
+        mix = nt.nodes.new("ShaderNodeMixRGB")
+        mix.blend_type = "MULTIPLY"; mix.inputs["Fac"].default_value = 1.0
+        mix.location = (-200, 0)
+        rec, gloss, color, sss = _bf_values(recipe, props)
+        mix.inputs["Color1"].default_value = (*color, 1.0)
+        nt.links.new(vc.outputs["Color"], mix.inputs["Color2"])
+        nt.links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
+        mat["bf_vertex_color"] = True
+    _bf_apply(mat, recipe, props)
+    if color_override is not None:
+        mat.diffuse_color = (*color_override, 1.0)
+        if "Base Color" in bsdf.inputs and not bsdf.inputs["Base Color"].links:
+            bsdf.inputs["Base Color"].default_value = (*color_override, 1.0)
+    return mat
+
+
+def bf_refresh_materials(props, owner):
+    """Live slider update: re-apply values to this addon's materials only.
+    Also picks up folder JSON edits (mtime scan) before applying."""
+    if _BF["pushing"]:
+        return
+    bf_scan_recipes(props, owner)
+    for mat in bpy.data.materials:
+        if mat.get("bf_owner") == owner and mat.get("bf_recipe"):
+            _bf_apply(mat, mat["bf_recipe"], props)
+            mat["bf_source"] = bf_recipe_source(mat["bf_recipe"])
+            # Vertex-colour multiply tint follows the colour dial too.
+            if mat.get("bf_vertex_color") and mat.use_nodes:
+                rec, gloss, color, sss = _bf_values(mat["bf_recipe"], props)
+                for n in mat.node_tree.nodes:
+                    if n.type == "MIX_RGB" and n.blend_type == "MULTIPLY":
+                        n.inputs["Color1"].default_value = (*color, 1.0)
+
+
+# --------------------------------------------------------------------------
+# Materials accordion draw
+# --------------------------------------------------------------------------
+
+def bf_draw_materials(layout, props, recipes=None, owner="", context=None,
+                      present_only=True, show_folder=True):
+    """Identical Materials accordion content in every addon: folder picker
+    + Reload, then one box per recipe. With present_only (default) only
+    components present in the scene are shown once anything is tagged;
+    folder-only recipes appear without a zip rebuild."""
+    owner = owner or _BF["owner"]
+    changed = bf_scan_recipes(push=False)   # no ID writes during draw
+    if changed and props is not None:
+        _bf_schedule_push(props, owner)
+
+    if show_folder:
+        prefs = _bf_find_prefs()
+        if prefs is not None:
+            layout.prop(prefs, "materials_folder", text="Materials folder")
+        else:
+            folder = bf_preference_folder() or bf_home_folder()
+            layout.label(text=f"Materials folder: {folder}")
+        row = layout.row(align=True)
+        if owner:
+            try:
+                getattr(getattr(bpy.ops, owner), "reload_materials")
+                row.operator(f"{owner}.reload_materials", icon="FILE_REFRESH")
+            except Exception:
+                pass                      # operator not registered (yet)
+        if props is not None and hasattr(props, "bf_show_all_materials"):
+            row.prop(props, "bf_show_all_materials", text="Show all")
+        for err in bf_recipe_errors()[:3]:
+            layout.label(text=err, icon="ERROR")
+
+    requested = list(recipes) if recipes else bf_recipe_names()
+    extras = [n for n in bf_recipe_names()
+              if n not in requested and bf_recipe_source(n) != "embedded"]
+    base = requested + extras
+    present = bf_present_recipes(context, owner or None)
+    show_all = bool(getattr(props, "bf_show_all_materials", False)) \
+        if props is not None else False
+    if present_only and present and not show_all:
+        shown = [n for n in base if n in present] + \
+                [n for n in present if n not in base]
+        layout.label(text=f"Present in scene: {', '.join(present)}")
+    else:
+        shown = base
+        if present_only and not present:
+            layout.label(text="Nothing tagged yet — showing all recipes. "
+                              "Build first for present-only view.")
+
+    for r in shown:
+        rec = bf_get_recipe(r)
+        g, c, s = bf_prop_names(r)
+        box = layout.box()
+        source = bf_recipe_source(r)
+        tag = "" if source == "embedded" else \
+            f"  [{source.split(':')[0]} folder]"
+        box.label(text=f"{rec['label']}{tag}")
+        if props is not None and hasattr(props, g):
+            row = box.row(align=True)
+            row.prop(props, c, text="")
+            row.prop(props, g, text="Gloss", slider=True)
+            box.prop(props, s, text="Subsurface", slider=True)
+        else:
+            # Folder-only recipe: no RNA dials can exist for a name
+            # discovered at runtime; values come from the JSON.
+            rgb = ", ".join(f"{v:.2f}" for v in rec["color"])
+            box.label(text=f"From JSON — gloss {rec['gloss']:.2f}, "
+                           f"colour ({rgb}), subsurface "
+                           f"{rec['subsurface']:.2f}. Edit JSON + Reload.")
+# === BIOFORGE MATERIALS END ===
+
+BF_OWNER = "weird_homestead"
+TAG = "weird_homestead"          # custom prop marking our objects
+TILE = 1.0                       # metres; the whole point of the addon
+HUMAN_H = 1.7
+RECIPES_USED = ["bark", "moss", "vine", "leaf", "carapace", "membrane",
+                "vein", "bone", "resin"]
+PIECES = ("ROOT_FLOOR", "CHITIN_GLASS", "BRIAR_WALL")
+PIECE_LABEL = {"ROOT_FLOOR": "RootFloor", "CHITIN_GLASS": "ChitinGlass",
+               "BRIAR_WALL": "BriarWall"}
+
+# Object tagging (v1.2 retrofit): geometry is merged per recipe, so each
+# generated mesh object carries the meaningful component that recipe's
+# geometry mostly IS in that piece (bf_component), its feel
+# (bf_feel, via canonical bf_tag_object / bf_feel_for) and its material
+# recipe (bf_recipe). Empties and scale references are tagged too:
+# root_empty / human / grid, all with bf_recipe "reference" so genre
+# theming and the materials accordion leave them alone. "frame" has no
+# defined feel in the canonical library yet, so bf_feel_for assigns it
+# glossy from its carapace recipe and records it in
+# bf_undefined_components() -- undefined is OK, untagged is not.
+COMPONENT_BY_PIECE_RECIPE = {
+    "ROOT_FLOOR": {
+        "bark": "root", "moss": "moss", "vine": "vine", "leaf": "leaf",
+        "carapace": "shell_plate", "membrane": "membrane",
+        "vein": "vein", "bone": "peg", "resin": "berry",
+    },
+    "CHITIN_GLASS": {
+        "bark": "post", "moss": "moss", "vine": "vine", "leaf": "leaf",
+        "carapace": "frame", "membrane": "pane",
+        "vein": "vein", "bone": "peg", "resin": "berry",
+    },
+    "BRIAR_WALL": {
+        "bark": "post", "moss": "moss", "vine": "withy", "leaf": "leaf",
+        "carapace": "frame", "membrane": "pane",
+        "vein": "vein", "bone": "thorn", "resin": "berry",
+    },
+}
+REFERENCE_COMPONENTS = ("root_empty", "human", "grid", "reference")
+
+
+def _mat_update(self, context):
+    """Materials accordion dial moved: live-refresh, no regrow."""
+    bf_refresh_materials(self, BF_OWNER)
+
+
+# --------------------------------------------------------------------------
+# Geometry accumulator: merged verts/faces per recipe, so each piece is a
+# handful of objects (one per material) instead of hundreds of blobs.
+# --------------------------------------------------------------------------
+def _basis(tangent):
+    t = tangent.normalized()
+    ref = Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))
+    n = t.cross(ref).normalized()
+    return n, t.cross(n).normalized()
+
+
+class Geo:
+    def __init__(self):
+        self.verts = []
+        self.faces = []
+        self.smooth = []
+
+    def _add(self, verts, faces, smooth=False):
+        base = len(self.verts)
+        self.verts.extend(verts)
+        for f in faces:
+            self.faces.append(tuple(base + i for i in f))
+            self.smooth.append(smooth)
+
+    def box(self, center, size, rot=(0, 0, 0)):
+        """Axis box, optionally Euler-rotated. Corners duplicated per
+        face so flat faces stay crisp next to smooth tubes."""
+        c, s = Vector(center), Vector(size)
+        m = Euler(rot).to_matrix()
+        corner = [Vector((x * s.x / 2, y * s.y / 2, z * s.z / 2))
+                  for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+        # index bits: x=4? built x-major: i = xi*4 + yi*2 + zi
+        quads = [(0, 1, 3, 2), (4, 6, 7, 5),      # -x, +x
+                 (0, 4, 5, 1), (2, 3, 7, 6),      # -y, +y
+                 (0, 2, 6, 4), (1, 5, 7, 3)]      # -z, +z
+        verts, faces = [], []
+        for q in quads:
+            faces.append(tuple(len(verts) + i for i in range(4)))
+            verts.extend(c + m @ corner[i] for i in q)
+        self._add(verts, faces, smooth=False)
+
+    def tube(self, points, radii, sides=7):
+        """Tapered tube along a polyline, capped ends."""
+        pts = [Vector(p) for p in points]
+        if isinstance(radii, (int, float)):
+            radii = [radii] * len(pts)
+        rings, n = [], None
+        for i, p in enumerate(pts):
+            if i == 0:
+                t = pts[1] - pts[0]
+            elif i == len(pts) - 1:
+                t = pts[-1] - pts[-2]
+            else:
+                t = pts[i + 1] - pts[i - 1]
+            if t.length < 1e-9:
+                t = Vector((0, 0, 1))
+            t = t.normalized()
+            if n is None:
+                n, _ = _basis(t)
+            else:  # parallel-transport-ish: project previous normal
+                n = n - t * n.dot(t)
+                if n.length < 1e-6:
+                    n, _ = _basis(t)
+                n = n.normalized()
+            b = t.cross(n).normalized()
+            rings.append([p + radii[i] * (math.cos(a) * n + math.sin(a) * b)
+                          for a in (2 * math.pi * k / sides
+                                    for k in range(sides))])
+        verts = [v for ring in rings for v in ring]
+        faces = []
+        for i in range(len(rings) - 1):
+            for k in range(sides):
+                k2 = (k + 1) % sides
+                faces.append((i * sides + k, i * sides + k2,
+                              (i + 1) * sides + k2, (i + 1) * sides + k))
+        # caps as fans around end centres
+        c0, c1 = len(verts), len(verts) + 1
+        verts += [pts[0], pts[-1]]
+        last = (len(rings) - 1) * sides
+        for k in range(sides):
+            k2 = (k + 1) % sides
+            faces.append((c0, k2, k))
+            faces.append((c1, last + k, last + k2))
+        self._add(verts, faces, smooth=True)
+
+    def cone(self, base, tip, radius, sides=7):
+        base, tip = Vector(base), Vector(tip)
+        d = tip - base
+        if d.length < 1e-9:
+            return
+        n, b = _basis(d)
+        ring = [base + radius * (math.cos(a) * n + math.sin(a) * b)
+                for a in (2 * math.pi * k / sides for k in range(sides))]
+        verts = ring + [tip, base]
+        faces = [(k, (k + 1) % sides, sides) for k in range(sides)]
+        faces += [(sides + 1, (k + 1) % sides, k) for k in range(sides)]
+        self._add(verts, faces, smooth=True)
+
+    def blob(self, center, radii, seg=10, rings=7):
+        c, r = Vector(center), Vector(radii)
+        verts = []
+        for i in range(rings + 1):
+            phi = math.pi * i / rings
+            for k in range(seg):
+                th = 2 * math.pi * k / seg
+                verts.append(c + Vector((r.x * math.sin(phi) * math.cos(th),
+                                         r.y * math.sin(phi) * math.sin(th),
+                                         r.z * math.cos(phi))))
+        faces = []
+        for i in range(rings):
+            for k in range(seg):
+                k2 = (k + 1) % seg
+                faces.append((i * seg + k, i * seg + k2,
+                              (i + 1) * seg + k2, (i + 1) * seg + k))
+        self._add(verts, faces, smooth=True)
+
+    def leaf(self, center, direction, size, lift=0.35, shape='POINTED'):
+        """Alien leaf: pointed / fork / ribbon / fan, thin prism.
+        Shape changes length, width and tip split; same cheap geometry."""
+        c, d = Vector(center), Vector(direction)
+        if d.length < 1e-9:
+            d = Vector((1, 0, 0))
+        d = d.normalized()
+        side = Vector((0, 0, 1)).cross(d)
+        if side.length < 1e-6:
+            side = Vector((0, 1, 0))
+        side = side.normalized()
+        up = d.cross(side).normalized()
+        length, width = {'POINTED': (1.0, 0.32), 'FORK': (1.05, 0.30),
+                         'RIBBON': (1.75, 0.13), 'FAN': (0.82, 0.58)}[shape]
+        tip = c + d * size * length + up * size * lift
+        tail = c - d * size * 0.25
+        left = c + d * size * 0.35 + side * size * width + up * size * 0.1
+        right = c + d * size * 0.35 - side * size * width + up * size * 0.1
+        if shape == 'FORK':  # twin tips with a notch between
+            top = [tail, left, tip + side * size * 0.16,
+                   c + d * size * 0.72 + up * size * lift * 0.7,
+                   tip - side * size * 0.16, right]
+            t = up * 0.0025
+            verts = top + [v - t for v in top]
+            n = len(top)
+            faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+            faces += [(i, i + n, (i + 1) % n + n, (i + 1) % n)
+                      for i in range(n)]
+            self._add(verts, faces, smooth=False)
+            return
+        t = up * 0.0025
+        top = [tail, left, tip, right]
+        verts = top + [v - t for v in top]
+        faces = [(0, 1, 2, 3), (7, 6, 5, 4),
+                 (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+        self._add(verts, faces, smooth=False)
+
+    def pane(self, width, height, z0, thickness, bulge, seg=8):
+        """Membrane pane in the XZ plane, gently bulging toward +Y."""
+        def pt(u, v, back):
+            y = bulge * math.sin(math.pi * u) * math.sin(math.pi * v)
+            return Vector((-width / 2 + width * u,
+                           y - (thickness if back else 0.0),
+                           z0 + height * v))
+        verts, faces = [], []
+        for back in (False, True):
+            for j in range(seg + 1):
+                for i in range(seg + 1):
+                    verts.append(pt(i / seg, j / seg, back))
+        n = seg + 1
+        for j in range(seg):
+            for i in range(seg):
+                a = j * n + i
+                faces.append((a, a + n, a + n + 1, a + 1))               # front (+Y)
+                b = a + n * n
+                faces.append((b, b + 1, b + n + 1, b + n))               # back
+        for i in range(seg):  # rim: bottom, top, left, right
+            faces.append((i, n * n + i, n * n + i + 1, i + 1))
+            a, b = seg * n + i, n * n + seg * n + i
+            faces.append((a, a + 1, b + 1, b))
+            a, b = i * n, n * n + i * n
+            faces.append((a, b, b + n, a + n))
+            a, b = i * n + seg, n * n + i * n + seg
+            faces.append((a, a + n, b + n, b))
+        self._add(verts, faces, smooth=True)
+
+
+def clamp(v, a, b):
+    return a if v < a else b if v > b else v
+
+
+def wander_path(rng, start, end, steps, amount, z_fn=None):
+    """Polyline start->end with seeded sideways wander (endpoints exact,
+    so edge anchors stay put however the seed/variation sliders move)."""
+    s, e = Vector(start), Vector(end)
+    d = e - s
+    side = Vector((-d.y, d.x, 0))
+    side = side.normalized() if side.length > 1e-9 else Vector((1, 0, 0))
+    pts = []
+    for i in range(steps + 1):
+        t = i / steps
+        p = s.lerp(e, t)
+        if 0 < i < steps:
+            p += side * rng.uniform(-amount, amount) * math.sin(math.pi * t)
+        if z_fn is not None:
+            p.z = z_fn(t)
+        pts.append(p)
+    return pts
+
+
+# --------------------------------------------------------------------------
+# Piece builders. Each returns {recipe: Geo} in tile-local metres.
+# Footprint contract: floor x,y in [-0.5, 0.5], top at z=0; walls
+# x in [-0.5, 0.5], z in [0, wall_height], centred on y=0. Decoration
+# is clamped inside the footprint; only thorn tips / pane bulge may
+# pass the wall *thickness* (never the 1 m width).
+# --------------------------------------------------------------------------
+def _moss_scatter(geo, rng, p, count, place):
+    """place(rng) -> (center, max_radius) or None to skip."""
+    for _ in range(count):
+        got = place(rng)
+        if got is None:
+            continue
+        c, rmax = got
+        for _ in range(3):
+            r = rng.uniform(0.3, 0.75) * rmax * p.moss_size
+            cc = Vector(c) + Vector((rng.uniform(-0.5, 0.5) * rmax,
+                                     rng.uniform(-0.5, 0.5) * rmax, 0))
+            geo.blob(cc, (r, r * rng.uniform(0.7, 1.0), r * 0.55),
+                     seg=9, rings=6)
+
+
+def _vine_run(geos, rng, p, start, end, steps=7, leaf_chance=0.55):
+    """One wandering vine with leaves, endpoints exact."""
+    pts = wander_path(rng, start, end, steps,
+                      0.09 * p.variation + 0.015)
+    r = 0.011 * p.vine_thickness
+    geos["vine"].tube(pts, [r * (1.25 - 0.6 * i / steps)
+                            for i in range(steps + 1)], sides=6)
+    for pt in pts[1:-1]:
+        if rng.random() < leaf_chance * p.leaf_amount:
+            ang = rng.uniform(0, 2 * math.pi)
+            geos["leaf"].leaf(pt + Vector((0, 0, 0.012)),
+                              Vector((math.cos(ang), math.sin(ang), 0.45)),
+                              rng.uniform(0.035, 0.06) * p.leaf_size)
+    return pts
+
+
+
+def build_root_floor(p, rng):
+    """Concept v1: dense woven roots, green vein lightning in the gaps,
+    moss + dark membrane/soil showing through, polished worn centre."""
+    geos = {r: Geo() for r in RECIPES_USED}
+    t = p.floor_thickness
+    geos["bark"].box((0, 0, -t / 2), (TILE, TILE, t))
+    # Gap-fill bed under the roots (what shows through the weave).
+    fill = p.floor_gap_fill
+    bed_r = 0.5
+    if fill in ('MOSS', 'MIXED'):
+        geos["bark"].box((0, 0, 0.002), (0.98, 0.98, 0.008))  # dark bed; moss cushions scatter on top
+    if fill in ('MEMBRANE', 'MIXED'):
+        for _ in range(round(14 * p.floor_gap_amount)):
+            x, y = rng.uniform(-0.4, 0.4), rng.uniform(-0.4, 0.4)
+            r = rng.uniform(0.05, 0.11) * (0.5 + p.floor_gap_amount)
+            geos["membrane"].blob((x, y, 0.004), (r, r*0.75, 0.006), seg=9, rings=5)
+    if fill in ('SOIL', 'MIXED'):
+        for _ in range(round(26 * p.floor_gap_amount)):
+            x, y = rng.uniform(-0.44, 0.44), rng.uniform(-0.44, 0.44)
+            r = rng.uniform(0.03, 0.075)
+            geos["bark"].blob((x, y, 0.003), (r, r*0.8, 0.010), seg=8, rings=5)
+    # Worn polished centre: flattened glossy carapace inlay under roots.
+    if p.floor_wear > 0.02:
+        wr = 0.34 * p.floor_wear
+        geos["carapace"].blob((0, 0, 0.006), (wr, wr*0.82, 0.010), seg=14, rings=7)
+    anchors = [(-0.5,-0.25),(-0.5,0.25),(0.5,-0.25),(0.5,0.25),
+               (-0.25,-0.5),(0.25,-0.5),(-0.25,0.5),(0.25,0.5)]
+    hub = Vector((rng.uniform(-0.06,0.06)*p.variation,
+                  rng.uniform(-0.06,0.06)*p.variation, 0.016))
+    r0 = 0.030 * p.member_size * p.floor_root_thickness
+    wander = 0.05 + 0.16 * p.floor_root_wander * p.variation
+    def root_run(start, end, radius, steps=7, lift=0.016):
+        pts = wander_path(rng, start, end, steps, wander,
+                          z_fn=lambda tt: 0.010 + lift*math.sin(math.pi*tt))
+        for pt in pts[1:-1]:
+            pt.x = clamp(pt.x, -0.5+radius, 0.5-radius)
+            pt.y = clamp(pt.y, -0.5+radius, 0.5-radius)
+        geos["bark"].tube(pts, [radius*(0.75+0.55*i/steps) for i in range(steps+1)], sides=7)
+        return pts
+    main_pts=[]
+    for ax, ay in anchors:
+        main_pts.append(root_run(Vector((ax,ay,0.010)), hub, r0))
+    # Extra woven roots: edge-to-edge and diagonal, count slider driven.
+    extra = max(0, p.floor_root_count - len(anchors))
+    for i in range(extra):
+        side_a = rng.randrange(4); side_b = (side_a + rng.choice((1,2,3))) % 4
+        def edge_pt(side):
+            u = rng.uniform(-0.42, 0.42)
+            return [Vector((-0.5,u,0.010)), Vector((u,-0.5,0.010)),
+                    Vector((0.5,u,0.010)), Vector((u,0.5,0.010))][side]
+        root_run(edge_pt(side_a), edge_pt(side_b),
+                 r0*rng.uniform(0.45,0.85), steps=8, lift=rng.uniform(0.006,0.026))
+    # Branch rootlets.
+    for pts in main_pts:
+        for _ in range(2):
+            mid = pts[rng.randint(2,5)]; ang=rng.uniform(0,2*math.pi)
+            end = mid + Vector((math.cos(ang),math.sin(ang),0))*rng.uniform(0.13,0.28)
+            end.x=clamp(end.x,-0.46,0.46); end.y=clamp(end.y,-0.46,0.46); end.z=0.009
+            root_run(mid, end, r0*0.42, steps=4, lift=0.006)
+    geos["bark"].blob(hub, (r0*2.0,r0*1.8,r0*1.1), seg=10, rings=7)
+    # Edge overlap braid: roots hugging each seam so tiles read continuous.
+    if p.floor_edge_overlap > 0.02:
+        er = 0.016 * p.floor_edge_overlap * p.floor_root_thickness
+        inset = 0.5 - er - 0.004
+        for a,b in [((-inset,-inset),(inset,-inset)),((inset,-inset),(inset,inset)),
+                    ((inset,inset),(-inset,inset)),((-inset,inset),(-inset,-inset))]:
+            pts=wander_path(rng, Vector((*a,0.014)), Vector((*b,0.014)), 9,
+                            0.018*p.floor_edge_overlap,
+                            z_fn=lambda tt:0.014+0.008*math.sin(math.pi*tt*3))
+            geos["bark"].tube(pts,[er]*10,sides=6)
+    # Green vein lightning: branching thin tubes hub -> anchors + forks.
+    if p.floor_vein_glow > 0.02:
+        vr = 0.0035 + 0.005*p.floor_vein_glow
+        def vein(start,end,radius,depth):
+            pts=wander_path(rng,start,end,6,0.07*p.floor_root_wander+0.015,
+                            z_fn=lambda tt:0.026+0.006*math.sin(math.pi*tt))
+            geos["vein"].tube(pts,[radius*(1-0.5*i/6) for i in range(7)],sides=5)
+            if depth>0:
+                for _ in range(2):
+                    mid=pts[rng.randint(2,4)]; ang=rng.uniform(0,2*math.pi)
+                    e=mid+Vector((math.cos(ang),math.sin(ang),0))*rng.uniform(0.08,0.18)
+                    e.x=clamp(e.x,-0.47,0.47); e.y=clamp(e.y,-0.47,0.47); e.z=0.024
+                    vein(mid,e,radius*0.62,depth-1)
+        for ax,ay in anchors:
+            vein(hub+Vector((0,0,0.012)), Vector((ax*0.92,ay*0.92,0.024)), vr, 2)
+    for sx in (-1,1):
+        for sy in (-1,1):
+            geos["bone"].cone((sx*0.43,sy*0.43,0.0),(sx*0.43,sy*0.43,0.04*p.member_size),
+                              0.015*p.member_size,sides=6)
+    def moss_place(r):
+        x,y=r.uniform(-0.42,0.42),r.uniform(-0.42,0.42)
+        if p.floor_wear>0.3 and math.hypot(x,y)<0.30*p.floor_wear:
+            return None
+        return (x,y,0.008),0.080
+    _moss_scatter(geos["moss"],rng,p,round(34*p.moss_amount*(0.4+p.floor_gap_amount)),moss_place)
+    for _ in range(round(4*p.vine_amount)):
+        a=Vector((rng.choice((-0.44,0.44)),rng.uniform(-0.44,0.44),0.020))
+        b=Vector((rng.uniform(-0.44,0.44),rng.choice((-0.44,0.44)),0.020))
+        _vine_run(geos,rng,p,a,b)
+    for _ in range(rng.randint(2,5)):
+        geos["resin"].blob(hub+Vector((rng.uniform(-0.09,0.09),rng.uniform(-0.09,0.09),0.024)),
+                           (0.013,0.013,0.018),seg=8,rings=6)
+    return geos
+
+def build_chitin_glass(p, rng):
+    geos = {r: Geo() for r in RECIPES_USED}
+    h, depth = p.wall_height, p.wall_thickness
+    w = 0.085 * p.member_size            # frame member width
+    rail = 0.075 * p.member_size
+    # Carapace frame: posts + rails span exactly 1 m wide, 0..h tall.
+    for sx in (-1, 1):
+        geos["carapace"].box((sx * (0.5 - w / 2), 0, h / 2), (w, depth, h))
+    geos["carapace"].box((0, 0, rail / 2), (TILE, depth, rail))
+    geos["carapace"].box((0, 0, h - rail / 2), (TILE, depth, rail))
+    if p.mid_rail:
+        geos["carapace"].box((0, 0, h / 2), (TILE - 2 * w, depth * 0.8,
+                                             rail * 0.7))
+    # Segment ridges on the posts (insect-plate feel).
+    n_seg = max(2, round(h / 0.22))
+    for sx in (-1, 1):
+        for i in range(1, n_seg):
+            z = h * i / n_seg
+            geos["carapace"].box((sx * (0.5 - w / 2), 0, z),
+                                 (w * 1.12, depth * 1.06, 0.018))
+    # Translucent membrane pane, tucked under the frame.
+    pane_w, pane_h = TILE - 2 * w + 0.03, h - 2 * rail + 0.03
+    geos["membrane"].pane(pane_w, pane_h, rail - 0.015, p.pane_thickness,
+                          bulge=-0.03 * p.pane_bulge)
+    # Vein branching across the pane front, seeded recursive-ish.
+    def vein(start, direction, length, radius, depth_left):
+        end = start + direction * length
+        end.x = clamp(end.x, -pane_w / 2 + 0.02, pane_w / 2 - 0.02)
+        end.z = clamp(end.z, rail + 0.02, h - rail - 0.02)
+        end.y = -0.012 - 0.03 * p.pane_bulge * \
+            math.sin(math.pi * (end.x / pane_w + 0.5)) * \
+            math.sin(math.pi * clamp((end.z - rail) / max(pane_h, 1e-6), 0, 1))
+        pts = wander_path(rng, start, end, 4, 0.03 * p.variation + 0.005)
+        geos["vein"].tube(pts, [radius * (1 - 0.45 * i / 4) for i in range(5)],
+                          sides=5)
+        if depth_left <= 0 or radius < 0.0022:
+            geos["resin"].blob(end, (0.011, 0.011, 0.011), seg=7, rings=5)
+            return
+        for sgn in (-1, 1):
+            ang = sgn * rng.uniform(0.35, 0.8) * (0.5 + p.variation)
+            d = Vector((direction.x * math.cos(ang) - direction.z * math.sin(ang),
+                        0,
+                        direction.x * math.sin(ang) + direction.z * math.cos(ang)))
+            vein(end, d.normalized(), length * rng.uniform(0.55, 0.75),
+                 radius * 0.68, depth_left - 1)
+    vein(Vector((rng.uniform(-0.1, 0.1) * p.variation, -0.014, rail + 0.01)),
+         Vector((rng.uniform(-0.15, 0.15), 0, 1)).normalized(),
+         h * 0.34, 0.010 * p.member_size, 3)
+    # a second, finer tree reaching down from the top rail
+    vein(Vector((rng.uniform(-0.3, 0.3), -0.014, h - rail - 0.01)),
+         Vector((rng.uniform(-0.3, 0.3), 0, -1)).normalized(),
+         h * 0.22, 0.006 * p.member_size, 2)
+    # Bone rivets along the rails.
+    for i in range(5):
+        x = -0.4 + 0.2 * i
+        for z in (rail / 2, h - rail / 2):
+            geos["bone"].cone((x, -depth / 2, z), (x, -depth / 2 - 0.03, z),
+                              0.013 * p.member_size, sides=6)
+    # Moss along the bottom rail + a vine climbing one post.
+    def moss_place(r):
+        return (r.uniform(-0.44, 0.44), r.choice((-1, 1)) * depth * 0.32,
+                rail + 0.01), 0.06
+    _moss_scatter(geos["moss"], rng, p, round(14 * p.moss_amount), moss_place)
+    if p.vine_amount > 0.02:
+        sx = rng.choice((-1, 1))
+        _vine_run(geos, rng, p,
+                  Vector((sx * (0.5 - w / 2), -depth / 2 - 0.01, 0.02)),
+                  Vector((-sx * 0.18, -depth / 2 - 0.01, h - rail - 0.02)),
+                  steps=9)
+    return geos
+
+
+
+def build_briar_wall(p, rng):
+    """Concept v1: gnarled thorn posts, woven withies, hooked bone
+    thorns, alien leaves, dark berry clusters, green vein threads."""
+    geos = {r: Geo() for r in RECIPES_USED}
+    h, depth = p.wall_height, p.wall_thickness
+    post_r = 0.042 * p.member_size * p.fence_post_thickness
+    gate = p.fence_gate_gap
+    gap_half = 0.17 if gate else 0.0
+    def sag_z(x, z):
+        return z - p.fence_sag * 0.12 * math.sin(math.pi*(x+0.5)) * (z/max(h,1e-6))
+    def in_gap(x):
+        return gate and abs(x) < gap_half
+    post_x = [-0.5+post_r, 0.5-post_r]
+    if gate:
+        post_x += [-gap_half, gap_half]
+    else:
+        post_x.append(0.0)
+    for x in post_x:
+        pts=wander_path(rng,Vector((x,0,0)),Vector((x,0,h)),7,0.035*p.variation+0.004)
+        for pt in pts[1:-1]:
+            pt.x=clamp(pt.x,-0.5+post_r,0.5-post_r); pt.y=clamp(pt.y,-depth/2,depth/2)
+        geos["bark"].tube(pts,[post_r*(1.25-0.45*i/7) for i in range(8)],sides=8)
+        # root flare feet + lashing rings
+        for k in range(4):
+            ang=k*math.pi/2+rng.uniform(-0.3,0.3)
+            end=Vector((clamp(x+math.cos(ang)*0.09,-0.49,0.49),
+                        math.sin(ang)*depth*0.7,0.012))
+            geos["bark"].tube([Vector((x,0,0.07)),end],[post_r*0.55,post_r*0.18],sides=6)
+        for z in (0.16*h,0.82*h):
+            ring=[Vector((x+math.cos(a)*(post_r+0.006),math.sin(a)*(post_r+0.006),z+0.008*math.sin(a*3)))
+                  for a in [2*math.pi*i/10 for i in range(11)]]
+            geos["vine"].tube(ring,[0.007*p.vine_thickness]*11,sides=5)
+        # hooked thorns on posts
+        for _ in range(round(14*p.fence_thorn_density)):
+            z=rng.uniform(0.06,h-0.04); sgn=(1 if x>0 else -1) if gate and abs(abs(x)-gap_half)<1e-6 else rng.choice((-1,1))  # gate thorns point out, not into opening
+            base=Vector((x+sgn*post_r*0.7,rng.uniform(-depth*0.3,depth*0.3),z))
+            hook=p.fence_thorn_hook
+            mid=base+Vector((sgn*0.045*p.thorn_size,0,0.018*p.thorn_size))
+            tip=mid+Vector((sgn*0.035*p.thorn_size,0,(0.05-0.09*hook)*p.thorn_size))
+            tip.x=clamp(tip.x,-0.49,0.49); tip.z=clamp(tip.z,0.02,h-0.005)
+            geos["bone"].tube([base,mid,tip],[0.011*p.thorn_size,0.008*p.thorn_size,0.0015],sides=6)
+    # Rails (split at gate)
+    spans=[(-0.5,-gap_half),(gap_half,0.5)] if gate else [(-0.5,0.5)]
+    for z0 in (0.055,h-0.055):
+        for xa,xb in spans:
+            pts=[]
+            for i in range(9):
+                x=xa+(xb-xa)*i/8
+                pts.append(Vector((x,rng.uniform(-0.008,0.008)*p.variation,sag_z(x,z0))))
+            geos["bark"].tube(pts,[post_r*0.78]*9,sides=7)
+    # Withies
+    n_withy=max(2,p.fence_withy_count)
+    withy_x=[-0.44+0.88*i/max(n_withy-1,1) for i in range(n_withy)]
+    withy_x=[x for x in withy_x if not in_gap(x)]
+    for x in withy_x:
+        pts=[]
+        for i in range(7):
+            z=0.04+(h-0.08)*i/6
+            pts.append(Vector((x+rng.uniform(-0.01,0.01)*p.variation,0,sag_z(x,z))))
+        geos["vine"].tube(pts,[0.014*p.vine_thickness]*7,sides=6)
+    # Woven strands; tightness pulls weave toward centre plane + fattens.
+    rows=max(2,round(p.weave_rows*h))
+    strand_r=0.016*p.vine_thickness*(0.75+0.55*p.fence_weave_tightness)
+    y_amp=(depth/2)*(1.05-0.65*p.fence_weave_tightness)
+    leaf_budget=p.fence_leaf_count
+    for row in range(rows):
+        z_base=0.10+(h-0.20)*(row/max(rows-1,1)) if rows>1 else h/2
+        for xa,xb in spans:
+            xs=[xa]+[x for x in withy_x if xa<x<xb]+[xb]
+            pts=[]
+            for i,x in enumerate(xs):
+                y=y_amp*(1 if (i+row)%2==0 else -1)
+                if i in (0,len(xs)-1): y=0.0
+                pts.append(Vector((x,y,sag_z(x,z_base+rng.uniform(-0.012,0.012)*p.variation))))
+            geos["vine" if row%2 else "bark"].tube(pts,[strand_r]*len(pts),sides=6)
+            # green vein thread along some strands
+            if row%2==0:
+                vpts=[pt+Vector((0,(0.018 if pt.y>=0 else -0.018),0.012)) for pt in pts]
+                geos["vein"].tube(vpts,[0.0035]*len(vpts),sides=5)
+            for pt in pts[1:-1]:
+                if not in_gap(pt.x) and rng.random()<0.85*p.fence_thorn_density:
+                    sgn=1 if pt.y>=0 else -1
+                    mid=pt+Vector((rng.uniform(-0.015,0.015),sgn*0.04*p.thorn_size,0.015*p.thorn_size))
+                    tip=mid+Vector((0,sgn*0.035*p.thorn_size,(0.045-0.085*p.fence_thorn_hook)*p.thorn_size))
+                    tip.x=clamp(tip.x,-0.49,0.49); tip.z=clamp(tip.z,0.02,h-0.005)
+                    geos["bone"].tube([pt,mid,tip],[0.010*p.thorn_size,0.007*p.thorn_size,0.0015],sides=6)
+                if leaf_budget>0 and not in_gap(pt.x) and rng.random()<0.65*p.leaf_amount:
+                    leaf_budget-=1
+                    ang=rng.uniform(0,2*math.pi)
+                    geos["leaf"].leaf(pt+Vector((0,0.025,0.015)),
+                        Vector((math.cos(ang),0.65,0.55)),
+                        rng.uniform(0.045,0.075)*p.leaf_size,
+                        shape=p.fence_leaf_shape)
+    # Diagonal woven strands (concept: big sweeping diagonals over grid)
+    for xa,xb in spans:
+        for k in range(3):
+            z0=0.14+k*(h-0.28)/2
+            pts=[]
+            for i in range(9):
+                x=xa+(xb-xa)*i/8
+                z=z0+(0.16 if k%2==0 else -0.16)*(i/8-0.5)*2
+                pts.append(Vector((x,depth*0.42*(1 if k%2==0 else -1)+rng.uniform(-0.012,0.012),sag_z(x,clamp(z+rng.uniform(-0.02,0.02)*p.variation,0.06,h-0.06)))))
+            geos["bark"].tube(pts,[strand_r*1.25]*9,sides=6)
+    # Remaining leaves clustered top/posts (concept: leaves crown the fence)
+    while leaf_budget>0:
+        leaf_budget-=1
+        x=rng.uniform(-0.46,0.46)
+        if in_gap(x): continue
+        z=rng.uniform(h*0.55,h-0.03)
+        ang=rng.uniform(0,2*math.pi)
+        geos["leaf"].leaf(Vector((x,rng.choice((-1,1))*depth*0.4,z)),
+            Vector((math.cos(ang),0.6,0.7)),rng.uniform(0.05,0.085)*p.leaf_size,
+            shape=p.fence_leaf_shape)
+    # Berry clusters hanging in weave
+    for _ in range(p.fence_berry_count):
+        x=rng.uniform(-0.42,0.42)
+        if in_gap(x): continue
+        y=rng.choice((-1,1))*depth*0.48; z=rng.uniform(0.22,max(h-0.18,0.24))
+        geos["vine"].tube([Vector((x,y,z+0.07)),Vector((x,y,z))],[0.004,0.003],sides=5)
+        for k in range(rng.randint(5,9)):
+            geos["resin"].blob((x+rng.uniform(-0.025,0.025),y+rng.uniform(-0.015,0.015),
+                                z-k*0.018+rng.uniform(-0.008,0.008)),
+                               (0.015,0.015,0.015),seg=8,rings=6)
+    def moss_place(r):
+        x=r.choice(post_x)+r.uniform(-0.05,0.05)
+        if in_gap(x):
+            return None
+        return (clamp(x,-0.45,0.45),r.uniform(-depth/2,depth/2),r.uniform(0.02,0.30*h)),0.065
+    _moss_scatter(geos["moss"],rng,p,round(22*p.moss_amount*p.fence_post_moss),moss_place)
+    return geos
+
+
+BUILDERS = {"ROOT_FLOOR": build_root_floor,
+            "CHITIN_GLASS": build_chitin_glass,
+            "BRIAR_WALL": build_briar_wall}
+
+
+# --------------------------------------------------------------------------
+# Scene assembly
+# --------------------------------------------------------------------------
+def _clamp_geos(geos, piece, p):
+    """Hard guarantee of the tiling contract, whatever the sliders do:
+    floor verts stay in the 1x1 m square, wall verts in the 1 m width
+    and 0..height. Cut faces sit flush on the seam, so a neighbour
+    tile continues the root/strand instead of overlapping it."""
+    for geo in geos.values():
+        out = []
+        for v in geo.verts:
+            x = clamp(v.x, -TILE / 2, TILE / 2)
+            if piece == "ROOT_FLOOR":
+                out.append(Vector((x, clamp(v.y, -TILE / 2, TILE / 2), v.z)))
+            else:
+                out.append(Vector((x, v.y, clamp(v.z, 0.0, p.wall_height))))
+        geo.verts = out
+
+
+def _plain_material(name, color, alpha=1.0):
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = next((n for n in mat.node_tree.nodes
+                 if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is not None:
+        bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.85
+        if "Alpha" in bsdf.inputs:
+            bsdf.inputs["Alpha"].default_value = alpha
+    mat.diffuse_color = (*color, alpha)
+    return mat
+
+
+def _homestead_collection():
+    """Collection holding every generated object (also linked into the
+    scene collection), so bf_tag_collection can run as a safety net
+    over exactly our objects -- never the user's camera/lights/etc."""
+    coll = bpy.data.collections.get("WeirdHomestead")
+    if coll is None:
+        coll = bpy.data.collections.new("WeirdHomestead")
+    if coll.name not in bpy.context.scene.collection.children:
+        bpy.context.scene.collection.children.link(coll)
+    return coll
+
+
+def _link_generated(obj):
+    bpy.context.scene.collection.objects.link(obj)
+    coll = _homestead_collection()
+    if obj.name not in coll.objects:
+        coll.objects.link(obj)
+
+
+def _mesh_object(name, geo, mat, parent, piece, recipe=None,
+                 component=None):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([tuple(v) for v in geo.verts], [], geo.faces)
+    mesh.update()
+    for poly, smooth in zip(mesh.polygons, geo.smooth):
+        poly.use_smooth = smooth
+    obj = bpy.data.objects.new(name, mesh)
+    _link_generated(obj)
+    if mat is not None:
+        mesh.materials.append(mat)
+    obj.parent = parent
+    obj[TAG] = piece
+    # Every generated mesh is tagged, no exceptions: piece geometry
+    # with its meaningful component, scale references as reference.
+    bf_tag_object(obj, recipe or "reference", owner=BF_OWNER,
+                  component=component or recipe or "reference")
+    return obj
+
+
+def _empty(name, location, piece, parent=None, component="root_empty"):
+    obj = bpy.data.objects.new(name, None)
+    _link_generated(obj)
+    obj.location = location
+    obj.empty_display_type = 'PLAIN_AXES'
+    obj.empty_display_size = 0.18
+    obj[TAG] = piece
+    obj["tile_size_m"] = TILE
+    bf_tag_object(obj, "reference", owner=BF_OWNER, component=component)
+    if parent is not None:
+        obj.parent = parent
+    return obj
+
+
+def build_piece(p, piece, location, tile_index=0, parent=None):
+    """Build one tile at `location` (its origin: floor top centre /
+    wall base centre). Returns the parent empty."""
+    rng = random.Random(p.seed + tile_index * 7919 +
+                        PIECES.index(piece) * 104729)
+    geos = BUILDERS[piece](p, rng)
+    _clamp_geos(geos, piece, p)
+    root = _empty(f"WeirdHomestead_{PIECE_LABEL[piece]}", location, piece,
+                  parent=parent)
+    root["piece"] = piece
+    root["seed"] = p.seed + tile_index
+    for recipe, geo in geos.items():
+        if not geo.faces:
+            continue
+        mat = bf_make_material(f"Homestead_{recipe} [{recipe}]", recipe,
+                               p, owner=BF_OWNER)
+        if recipe == "membrane":
+            # Pane translucency: alpha is not a recipe field and
+            # bf_refresh_materials never touches it, so it survives
+            # dial moves and folder reloads.
+            bsdf = next((n for n in mat.node_tree.nodes
+                         if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is not None and "Alpha" in bsdf.inputs:
+                bsdf.inputs["Alpha"].default_value = p.pane_alpha
+        # Concept sliders that live in the material: vein/berry glow
+        # strength and the alien leaf palette. Applied after the recipe
+        # so folder materials still carry the base look.
+        bsdf = next((n for n in mat.node_tree.nodes
+                     if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is not None:
+            palettes = {'VERDANT': (0.16, 0.42, 0.14),
+                        'ABYSSAL': (0.05, 0.28, 0.34),
+                        'EMBER': (0.55, 0.20, 0.06),
+                        'ULTRAVIOLET': (0.32, 0.12, 0.48),
+                        'ACID': (0.45, 0.72, 0.10),
+                        'FROST': (0.55, 0.75, 0.72)}
+            if recipe == "leaf" and piece == "BRIAR_WALL":
+                c = palettes[p.fence_leaf_palette]
+                bsdf.inputs["Base Color"].default_value = (*c, 1.0)
+                mat.diffuse_color = (*c, 1.0)
+            if recipe == "vein" and piece == "ROOT_FLOOR":
+                for key in ("Emission Color", "Emission"):
+                    if key in bsdf.inputs:
+                        bsdf.inputs[key].default_value = (0.08, 0.9, 0.18, 1.0)
+                if "Emission Strength" in bsdf.inputs:
+                    bsdf.inputs["Emission Strength"].default_value = \
+                        2.2 * p.floor_vein_glow
+            if recipe == "resin" and piece == "BRIAR_WALL":
+                # dark glossy berries, glow dial lifts emission
+                bsdf.inputs["Base Color"].default_value = (0.03, 0.02, 0.06, 1.0)
+                mat.diffuse_color = (0.03, 0.02, 0.06, 1.0)
+                for key in ("Emission Color", "Emission"):
+                    if key in bsdf.inputs:
+                        bsdf.inputs[key].default_value = (0.25, 0.05, 0.45, 1.0)
+                if "Emission Strength" in bsdf.inputs:
+                    bsdf.inputs["Emission Strength"].default_value = \
+                        0.9 * p.fence_berry_glow
+        component = COMPONENT_BY_PIECE_RECIPE[piece].get(recipe, recipe)
+        _mesh_object(f"{PIECE_LABEL[piece]}_{component} [{recipe}]",
+                     geo, mat, root, piece, recipe=recipe,
+                     component=component)
+    return root
+
+
+def build_human(p, location, parent):
+    """1.7 m scale figure, feet at z=0, crown exactly at 1.70 m."""
+    geo = Geo()
+    # legs, torso, arms as tapered tubes; head sphere crowns at 1.70.
+    for sx in (-1, 1):
+        geo.tube([(sx * 0.09, 0, 0.02), (sx * 0.085, 0, 0.45),
+                  (sx * 0.08, 0, 0.88)], [0.055, 0.05, 0.065], sides=8)
+        geo.box((sx * 0.09, 0.05, 0.025), (0.09, 0.24, 0.05))       # foot
+        geo.tube([(sx * 0.21, 0, 1.38), (sx * 0.25, 0, 1.05),
+                  (sx * 0.24, 0, 0.76)], [0.045, 0.04, 0.035], sides=8)
+    geo.blob((0, 0, 1.13), (0.17, 0.105, 0.31), seg=12, rings=9)    # torso
+    geo.tube([(0, 0, 1.40), (0, 0, 1.50)], [0.05, 0.045], sides=8)  # neck
+    geo.blob((0, 0, HUMAN_H - 0.115), (0.105, 0.11, 0.115),
+             seg=12, rings=9)                                       # head
+    root = _empty("ScaleHuman_1.7m", location, "REFERENCE", parent=parent,
+                  component="human")
+    root["height_m"] = HUMAN_H
+    obj = _mesh_object("ScaleHuman_1.7m_Body", geo,
+                       _plain_material("Homestead_ScaleHuman",
+                                       (0.35, 0.45, 0.55)),
+                       root, "REFERENCE", recipe="reference",
+                       component="human")
+    obj["height_m"] = HUMAN_H
+    return root
+
+
+def build_grid(p, location, parent, extent=2):
+    """1 m ground grid lines, `extent` metres each way from origin."""
+    geo = Geo()
+    for i in range(-extent, extent + 1):
+        geo.box((i * TILE, 0, 0.002), (0.012, 2 * extent * TILE, 0.004))
+        geo.box((0, i * TILE, 0.002), (2 * extent * TILE, 0.012, 0.004))
+    root = _empty("ScaleGrid_1m", location, "REFERENCE", parent=parent,
+                  component="grid")
+    root["spacing_m"] = TILE
+    _mesh_object("ScaleGrid_1m_Lines", geo,
+                 _plain_material("Homestead_ScaleGrid", (0.75, 0.72, 0.3)),
+                 root, "REFERENCE", recipe="reference", component="grid")
+    return root
+
+
+def clear_homestead():
+    for obj in [o for o in bpy.data.objects if o.get(TAG)]:
+        bpy.data.objects.remove(obj, do_unlink=True)
+
+
+def _apply_reference_visibility(p):
+    for obj in bpy.data.objects:
+        if obj.name.startswith("ScaleHuman"):
+            obj.hide_viewport = obj.hide_render = not p.show_human
+        elif obj.name.startswith("ScaleGrid"):
+            obj.hide_viewport = obj.hide_render = not p.show_grid
+
+
+def _origin(p):
+    loc = bpy.context.scene.cursor.location.copy()
+    if p.snap_to_grid:
+        loc.x = round(loc.x / TILE) * TILE
+        loc.y = round(loc.y / TILE) * TILE
+        loc.z = round(loc.z / TILE) * TILE
+    return loc
+
+
+def build(p, mode=None):
+    """mode: 'SINGLE' (selected piece) or 'PATCH' (cols x rows floor
+    tiles with a wall row along the back edge). Replaces the previous
+    homestead build. Returns (root_empty, message)."""
+    mode = mode or p.last_mode
+    p.last_mode = mode
+    clear_homestead()
+    origin = _origin(p)
+    root = _empty("WeirdHomestead", origin, "ROOT")
+    root["mode"] = mode
+    if mode == "PATCH":
+        cols, rows = p.tile_cols, p.tile_rows
+        wall = p.piece if p.piece != "ROOT_FLOOR" else "CHITIN_GLASS"
+        idx = 0
+        for iy in range(rows):
+            for ix in range(cols):
+                build_piece(p, "ROOT_FLOOR",
+                            Vector(((ix - (cols - 1) / 2) * TILE,
+                                    (iy - (rows - 1) / 2) * TILE, 0)),
+                            tile_index=idx, parent=root)
+                idx += 1
+        for ix in range(cols):  # wall row on the back (+Y) edge
+            piece = wall if ix % 2 == 0 else (
+                "BRIAR_WALL" if wall == "CHITIN_GLASS" else "CHITIN_GLASS")
+            build_piece(p, piece,
+                        Vector(((ix - (cols - 1) / 2) * TILE,
+                                rows * TILE / 2, 0)),
+                        tile_index=idx, parent=root)
+            idx += 1
+        msg = (f"{cols}x{rows} root floor patch + {cols} wall tiles "
+               f"({cols * TILE:.0f}x{rows * TILE:.0f} m)")
+        human_loc = Vector((cols * TILE / 2 + 0.55, 0, 0))
+        extent = max(cols, rows)
+    else:
+        build_piece(p, p.piece, Vector((0, 0, 0)), parent=root)
+        msg = f"{PIECE_LABEL[p.piece]} tile (1.000 m footprint)"
+        human_loc = Vector((0.95, 0, 0))
+        extent = 2
+    build_human(p, human_loc, root)
+    build_grid(p, Vector((0, 0, 0)), root, extent=extent)
+    # Safety net: anything a builder forgot gets tagged from its
+    # material (component = recipe; empties as reference) instead of
+    # shipping untagged. Explicit tags above mean this normally
+    # finds nothing -- the test asserts exactly that.
+    newly = bf_tag_collection(_homestead_collection(), owner=BF_OWNER)
+    if newly:
+        print(f"Weird Homestead: safety-net tagged {newly}")
+    _apply_reference_visibility(p)
+    return root, msg
+
+
+# --------------------------------------------------------------------------
+# Properties / UI
+# --------------------------------------------------------------------------
+_timer = [None]
+
+
+def schedule_rebuild(self, context):
+    p = context.scene.weird_homestead
+    if not p.live_update:
+        return
+    if not any(ob.get(TAG) for ob in bpy.data.objects):
+        return  # nothing built yet -- don't spawn on slider touch
+    if _timer[0] is not None:
+        try:
+            bpy.app.timers.unregister(_timer[0])
+        except Exception:
+            pass
+
+    def cb():
+        _timer[0] = None
+        build(context.scene.weird_homestead)
+        return None
+    _timer[0] = cb
+    bpy.app.timers.register(cb, first_interval=0.4)
+
+
+def _reference_toggle(self, context):
+    _apply_reference_visibility(context.scene.weird_homestead)
+
+
+F = bpy.props.FloatProperty
+I = bpy.props.IntProperty
+B = bpy.props.BoolProperty
+E = bpy.props.EnumProperty
+
+
+class WeirdHomesteadProps(bpy.types.PropertyGroup):
+    __annotations__ = {
+        # piece selector + build behaviour
+        "piece": E(name="Piece", default='ROOT_FLOOR',
+                   update=schedule_rebuild, items=(
+                       ('ROOT_FLOOR', "Root Floor Tile",
+                        "1x1 m bark slab with a root network, moss, vines"),
+                       ('CHITIN_GLASS', "Chitin-Glass Wall",
+                        "1 m carapace frame, translucent veined membrane"),
+                       ('BRIAR_WALL', "Briar Wall / Fence",
+                        "1 m woven thorn fence"))),
+        "live_update": B(name="Live rebuild on slider change", default=True),
+        "snap_to_grid": B(name="Snap build origin to 1 m grid", default=True,
+                          description="Build origin rounds to whole metres "
+                                      "so tiles land edge-to-edge"),
+        "last_mode": E(name="Last build mode", default='SINGLE',
+                       items=(('SINGLE', "Single", ""), ('PATCH', "Patch", ""))),
+        "tile_cols": I(name="Patch columns", default=2, min=1, max=8,
+                       update=schedule_rebuild),
+        "tile_rows": I(name="Patch rows", default=2, min=1, max=8,
+                       update=schedule_rebuild),
+        # size / thickness
+        "wall_height": F(name="Wall height (m)", default=1.0, min=0.5,
+                         max=2.6, update=schedule_rebuild,
+                         description="Wall tile height; width stays 1 m. "
+                                     "1.0 = square tile, stack for taller"),
+        "floor_thickness": F(name="Floor thickness", default=0.12, min=0.04,
+                             max=0.35, update=schedule_rebuild),
+        "wall_thickness": F(name="Wall thickness", default=0.14, min=0.06,
+                            max=0.40, update=schedule_rebuild),
+        "member_size": F(name="Frame / root size", default=1.0, min=0.45,
+                         max=2.2, update=schedule_rebuild),
+        "pane_thickness": F(name="Pane thickness", default=0.012, min=0.004,
+                            max=0.05, update=schedule_rebuild),
+        "pane_bulge": F(name="Pane bulge", default=1.0, min=0.0, max=2.5,
+                        update=schedule_rebuild),
+        "pane_alpha": F(name="Pane opacity", default=0.45, min=0.05, max=1.0,
+                        update=schedule_rebuild,
+                        description="Membrane pane alpha (lower = clearer)"),
+        "mid_rail": B(name="Chitin mid rail", default=False,
+                      update=schedule_rebuild),
+        "weave_rows": I(name="Briar weave rows / m", default=7, min=2,
+                        max=10, update=schedule_rebuild),
+        # growth
+        "moss_amount": F(name="Moss amount", default=0.45, min=0.0, max=1.0,
+                         update=schedule_rebuild),
+        "moss_size": F(name="Moss cushion size", default=1.0, min=0.4,
+                       max=2.2, update=schedule_rebuild),
+        "vine_amount": F(name="Vine amount", default=0.5, min=0.0, max=1.0,
+                         update=schedule_rebuild),
+        "vine_thickness": F(name="Vine thickness", default=1.0, min=0.4,
+                            max=2.5, update=schedule_rebuild),
+        "leaf_amount": F(name="Leaf amount", default=0.6, min=0.0, max=1.0,
+                         update=schedule_rebuild),
+        "leaf_size": F(name="Leaf size", default=1.0, min=0.4, max=2.2,
+                       update=schedule_rebuild),
+        "thorn_amount": F(name="Thorn amount", default=0.7, min=0.0, max=1.0,
+                          update=schedule_rebuild),
+        "thorn_size": F(name="Thorn size", default=1.0, min=0.4, max=2.2,
+                        update=schedule_rebuild),
+        # root floor (concept v1 sliders)
+        "floor_root_count": I(name="Root count", default=20, min=8, max=44,
+                              update=schedule_rebuild),
+        "floor_root_thickness": F(name="Root thickness", default=1.0, min=0.4,
+                                  max=2.2, update=schedule_rebuild),
+        "floor_root_wander": F(name="Root wander", default=0.7, min=0.0,
+                               max=1.5, update=schedule_rebuild),
+        "floor_gap_fill": E(name="Gap fill", default='MIXED',
+                            update=schedule_rebuild, items=(
+                                ('MOSS', "Moss", ""), ('MEMBRANE', "Membrane", ""),
+                                ('SOIL', "Soil / clods", ""), ('MIXED', "Mixed", ""))),
+        "floor_gap_amount": F(name="Gap fill amount", default=0.7, min=0.0,
+                              max=1.5, update=schedule_rebuild),
+        "floor_vein_glow": F(name="Vein glow", default=0.55, min=0.0, max=2.0,
+                             update=schedule_rebuild),
+        "floor_edge_overlap": F(name="Edge overlap braid", default=0.7, min=0.0,
+                                max=1.5, update=schedule_rebuild,
+                                description="Roots hugging each seam so "
+                                            "tiles read continuous"),
+        "floor_wear": F(name="Wear (polished centre)", default=0.45, min=0.0,
+                        max=1.0, update=schedule_rebuild),
+        # briar fence (concept v1 sliders)
+        "fence_withy_count": I(name="Withy count", default=9, min=3, max=21,
+                               update=schedule_rebuild),
+        "fence_weave_tightness": F(name="Weave tightness", default=0.55, min=0.0,
+                                   max=1.0, update=schedule_rebuild),
+        "fence_thorn_density": F(name="Thorn density", default=0.75, min=0.0,
+                                 max=1.5, update=schedule_rebuild),
+        "fence_thorn_hook": F(name="Thorn hook", default=0.55, min=0.0, max=1.0,
+                              update=schedule_rebuild,
+                              description="0 = straight spikes, 1 = hooked claws"),
+        "fence_leaf_count": I(name="Leaf count", default=42, min=0, max=160,
+                              update=schedule_rebuild),
+        "fence_leaf_shape": E(name="Leaf shape (alien)", default='POINTED',
+                              update=schedule_rebuild, items=(
+                                  ('POINTED', "Pointed", ""), ('FORK', "Forked", ""),
+                                  ('RIBBON', "Ribbon", ""), ('FAN', "Fan", ""))),
+        "fence_leaf_palette": E(name="Leaf palette", default='VERDANT',
+                                update=schedule_rebuild, items=(
+                                    ('VERDANT', "Verdant", ""), ('ABYSSAL', "Abyssal", ""),
+                                    ('EMBER', "Ember", ""), ('ULTRAVIOLET', "Ultraviolet", ""),
+                                    ('ACID', "Acid", ""), ('FROST', "Frost Spore", ""))),
+        "fence_berry_count": I(name="Berry clusters", default=6, min=0, max=24,
+                               update=schedule_rebuild),
+        "fence_berry_glow": F(name="Berry glow", default=0.15, min=0.0, max=2.0,
+                              update=schedule_rebuild),
+        "fence_sag": F(name="Sag", default=0.35, min=0.0, max=1.0,
+                       update=schedule_rebuild,
+                       description="Middle droop (height is Wall height)"),
+        "fence_post_thickness": F(name="Post thickness", default=1.0, min=0.5,
+                                  max=2.0, update=schedule_rebuild),
+        "fence_post_moss": F(name="Post moss", default=0.8, min=0.0, max=1.5,
+                             update=schedule_rebuild),
+        "fence_gate_gap": B(name="Gate gap", default=False,
+                            update=schedule_rebuild,
+                            description="Leave a centre opening with gate posts"),
+        # variation
+        "seed": I(name="Seed", default=20261216, min=0, max=99999999,
+                  update=schedule_rebuild),
+        "variation": F(name="Variation (wander)", default=0.7, min=0.0,
+                       max=1.5, update=schedule_rebuild,
+                       description="How far roots/vines/weave stray from "
+                                   "straight. Edge anchors never move, so "
+                                   "seams keep meeting at any setting"),
+        # scale references
+        "show_human": B(name="Show 1.7 m human", default=True,
+                        update=_reference_toggle),
+        "show_grid": B(name="Show 1 m grid", default=True,
+                       update=_reference_toggle),
+        # shared BioForge material dials (all embedded recipes, so
+        # folder overrides always have sliders)
+        **bf_material_annotations(update=_mat_update),
+    }
+
+
+class WeirdHomesteadPreferences(bpy.types.AddonPreferences):
+    bl_idname = __name__
+    __annotations__ = {**bf_preference_annotations()}
+
+    def draw(self, context):
+        bf_draw_preferences(self.layout, self)
+
+
+class WEIRDHOMESTEAD_OT_build(bpy.types.Operator):
+    bl_idname = "weird_homestead.build"
+    bl_label = "Build Tile"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        _root, msg = build(context.scene.weird_homestead, mode='SINGLE')
+        self.report({'INFO'}, f"Weird Homestead: {msg}")
+        return {'FINISHED'}
+
+
+class WEIRDHOMESTEAD_OT_build_patch(bpy.types.Operator):
+    bl_idname = "weird_homestead.build_patch"
+    bl_label = "Build Tiled Patch"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        _root, msg = build(context.scene.weird_homestead, mode='PATCH')
+        self.report({'INFO'}, f"Weird Homestead: {msg}")
+        return {'FINISHED'}
+
+
+class WEIRDHOMESTEAD_OT_clear(bpy.types.Operator):
+    bl_idname = "weird_homestead.clear"
+    bl_label = "Clear Homestead"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        clear_homestead()
+        return {'FINISHED'}
+
+
+class _Panel(bpy.types.Panel):
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "Weird Homestead"
+
+    def props(self, context):
+        return context.scene.weird_homestead
+
+
+class WEIRDHOMESTEAD_PT_main(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_main"
+    bl_label = "Weird Homestead"
+
+    def draw(self, context):
+        lay, p = self.layout, self.props(context)
+        lay.prop(p, "piece", text="")
+        lay.operator("weird_homestead.build", icon='MESH_GRID')
+        row = lay.row(align=True)
+        row.prop(p, "tile_cols", text="Cols")
+        row.prop(p, "tile_rows", text="Rows")
+        lay.operator("weird_homestead.build_patch", icon='MOD_ARRAY')
+        lay.operator("weird_homestead.clear", icon='TRASH')
+        lay.prop(p, "live_update")
+        lay.prop(p, "snap_to_grid")
+        lay.label(text="Tiles are exactly 1.000 m in footprint;",
+                  icon='SNAP_GRID')
+        lay.label(text="decoration is clamped inside the seam.")
+
+
+class WEIRDHOMESTEAD_PT_size(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_size"
+    bl_label = "Size & Thickness"
+    bl_parent_id = "WEIRDHOMESTEAD_PT_main"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        lay, p = self.layout, self.props(context)
+        for k in ("wall_height", "floor_thickness", "wall_thickness",
+                  "member_size", "pane_thickness", "pane_bulge",
+                  "pane_alpha", "weave_rows"):
+            lay.prop(p, k, slider=True)
+        lay.prop(p, "mid_rail")
+
+
+class WEIRDHOMESTEAD_PT_growth(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_growth"
+    bl_label = "Moss, Vine & Thorn"
+    bl_parent_id = "WEIRDHOMESTEAD_PT_main"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        lay, p = self.layout, self.props(context)
+        for k in ("moss_amount", "moss_size", "vine_amount",
+                  "vine_thickness", "leaf_amount", "leaf_size",
+                  "thorn_amount", "thorn_size"):
+            lay.prop(p, k, slider=True)
+
+
+class WEIRDHOMESTEAD_PT_floor(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_floor"
+    bl_label = "Root Floor"
+    bl_parent_id = "WEIRDHOMESTEAD_PT_main"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        lay, p = self.layout, self.props(context)
+        for k in ("floor_root_count", "floor_root_thickness",
+                  "floor_root_wander", "floor_gap_amount", "floor_vein_glow",
+                  "floor_edge_overlap", "floor_wear"):
+            lay.prop(p, k, slider=True)
+        lay.prop(p, "floor_gap_fill", text="Gap fill")
+        lay.label(text="Seed is in Seed & Variation.", icon='INFO')
+
+
+class WEIRDHOMESTEAD_PT_fence(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_fence"
+    bl_label = "Briar Fence"
+    bl_parent_id = "WEIRDHOMESTEAD_PT_main"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        lay, p = self.layout, self.props(context)
+        lay.prop(p, "wall_height", slider=True, text="Fence height (m)")
+        for k in ("fence_withy_count", "fence_weave_tightness",
+                  "fence_thorn_density", "thorn_size", "fence_thorn_hook",
+                  "fence_leaf_count", "fence_berry_count", "fence_berry_glow",
+                  "fence_sag", "fence_post_thickness", "fence_post_moss"):
+            lay.prop(p, k, slider=True)
+        lay.prop(p, "fence_leaf_shape", text="Leaf shape")
+        lay.prop(p, "fence_leaf_palette", text="Leaf palette")
+        lay.prop(p, "fence_gate_gap")
+
+
+class WEIRDHOMESTEAD_PT_variation(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_variation"
+    bl_label = "Seed & Variation"
+    bl_parent_id = "WEIRDHOMESTEAD_PT_main"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        lay, p = self.layout, self.props(context)
+        lay.prop(p, "seed")
+        lay.prop(p, "variation", slider=True)
+        lay.label(text="Edge anchors are fixed: roots meet", icon='INFO')
+        lay.label(text="across seams at any seed.")
+
+
+class WEIRDHOMESTEAD_PT_scale(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_scale"
+    bl_label = "Scale Reference"
+    bl_parent_id = "WEIRDHOMESTEAD_PT_main"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        lay, p = self.layout, self.props(context)
+        lay.prop(p, "show_human")
+        lay.prop(p, "show_grid")
+        lay.label(text="Human crown = 1.70 m; grid = 1 m squares.")
+
+
+class WEIRDHOMESTEAD_PT_materials(_Panel):
+    bl_idname = "WEIRDHOMESTEAD_PT_materials"
+    bl_label = "Materials"
+    bl_parent_id = "WEIRDHOMESTEAD_PT_main"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        bf_draw_materials(self.layout, self.props(context), RECIPES_USED,
+                          owner=BF_OWNER, context=context)
+
+
+def menu_fn(self, context):
+    self.layout.operator("weird_homestead.build", icon='MESH_GRID')
+
+
+CLASSES = (WeirdHomesteadProps, WeirdHomesteadPreferences,
+           WEIRDHOMESTEAD_OT_build, WEIRDHOMESTEAD_OT_build_patch,
+           WEIRDHOMESTEAD_OT_clear,
+           bf_make_reload_operator(BF_OWNER, "weird_homestead"),
+           WEIRDHOMESTEAD_PT_main, WEIRDHOMESTEAD_PT_size,
+           WEIRDHOMESTEAD_PT_growth, WEIRDHOMESTEAD_PT_floor,
+           WEIRDHOMESTEAD_PT_fence, WEIRDHOMESTEAD_PT_variation,
+           WEIRDHOMESTEAD_PT_scale, WEIRDHOMESTEAD_PT_materials)
+
+
+def register():
+    bf_configure(owner=BF_OWNER, module=__name__, scene_attr="weird_homestead")
+    for c in CLASSES:
+        bpy.utils.register_class(c)
+    bpy.types.Scene.weird_homestead = bpy.props.PointerProperty(
+        type=WeirdHomesteadProps)
+    bpy.types.VIEW3D_MT_mesh_add.append(menu_fn)
+
+
+def unregister():
+    bpy.types.VIEW3D_MT_mesh_add.remove(menu_fn)
+    del bpy.types.Scene.weird_homestead
+    for c in reversed(CLASSES):
+        bpy.utils.unregister_class(c)
+
+
+if __name__ == "__main__":
+    try:
+        register()
+    except Exception:
+        pass
+    build(bpy.context.scene.weird_homestead, mode='SINGLE')

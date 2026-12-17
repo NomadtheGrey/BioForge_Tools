@@ -1,0 +1,196 @@
+{
+  "_comment": "BioForge Genre Reroll genre recipe. Ranges are [lo, hi] draws per feel; delete any line to fall back to the embedded default. Feels: glorpy, sinewy, barky, glossy, soft, glow, hard.",
+  "label": "Pretty",
+  "harmony": [
+    [
+      "analogous",
+      0.5
+    ],
+    [
+      "triadic",
+      0.5
+    ]
+  ],
+  "glow_sat": [
+    0.5,
+    0.85
+  ],
+  "jitter": 0.02,
+  "feels": {
+    "glorpy": {
+      "sat": [
+        0.45,
+        0.75
+      ],
+      "val": [
+        0.55,
+        0.85
+      ],
+      "gloss": [
+        0.65,
+        0.9
+      ],
+      "glow": [
+        0.3,
+        0.9
+      ],
+      "sss": [
+        0.4,
+        0.7
+      ],
+      "hue_pull": 0.65,
+      "attr_sat": 1.05,
+      "attr_val": 1.0
+    },
+    "sinewy": {
+      "sat": [
+        0.35,
+        0.6
+      ],
+      "val": [
+        0.45,
+        0.75
+      ],
+      "gloss": [
+        0.35,
+        0.6
+      ],
+      "glow": [
+        0,
+        0
+      ],
+      "sss": [
+        0.3,
+        0.55
+      ],
+      "hue_pull": 0.6,
+      "attr_sat": 1.0,
+      "attr_val": 1.0
+    },
+    "barky": {
+      "sat": [
+        0.25,
+        0.5
+      ],
+      "val": [
+        0.3,
+        0.55
+      ],
+      "gloss": [
+        0.05,
+        0.25
+      ],
+      "glow": [
+        0,
+        0
+      ],
+      "sss": [
+        0.0,
+        0.08
+      ],
+      "hue_pull": 0.55,
+      "attr_sat": 0.95,
+      "attr_val": 1.0
+    },
+    "glossy": {
+      "sat": [
+        0.4,
+        0.7
+      ],
+      "val": [
+        0.35,
+        0.65
+      ],
+      "gloss": [
+        0.8,
+        0.98
+      ],
+      "glow": [
+        0,
+        0
+      ],
+      "sss": [
+        0.0,
+        0.1
+      ],
+      "hue_pull": 0.6,
+      "attr_sat": 1.0,
+      "attr_val": 1.0
+    },
+    "soft": {
+      "sat": [
+        0.45,
+        0.8
+      ],
+      "val": [
+        0.55,
+        0.9
+      ],
+      "gloss": [
+        0.05,
+        0.3
+      ],
+      "glow": [
+        0,
+        0
+      ],
+      "sss": [
+        0.25,
+        0.5
+      ],
+      "hue_pull": 0.7,
+      "attr_sat": 1.1,
+      "attr_val": 1.05
+    },
+    "glow": {
+      "sat": [
+        0.55,
+        0.85
+      ],
+      "val": [
+        0.6,
+        0.95
+      ],
+      "gloss": [
+        0.5,
+        0.8
+      ],
+      "glow": [
+        0.5,
+        1.4
+      ],
+      "sss": [
+        0.2,
+        0.4
+      ],
+      "hue_pull": 0.8,
+      "attr_sat": 1.1,
+      "attr_val": 1.05
+    },
+    "hard": {
+      "sat": [
+        0.1,
+        0.3
+      ],
+      "val": [
+        0.65,
+        0.9
+      ],
+      "gloss": [
+        0.3,
+        0.55
+      ],
+      "glow": [
+        0,
+        0
+      ],
+      "sss": [
+        0.05,
+        0.15
+      ],
+      "hue_pull": 0.5,
+      "attr_sat": 0.9,
+      "attr_val": 1.0
+    }
+  }
+}

@@ -1,0 +1,301 @@
+# Headless test: install zip -> enable -> build each piece (exact 1 m
+# footprint) -> human/grid scale reference + toggles -> 2x2 tiled patch
+# -> folder recipe override + embedded fallback -> renders ->
+# disable/re-enable.
+# ~/workspace/tools/blender-4.2/blender -b --factory-startup -noaudio \
+#   --python test_homestead.py
+import bpy, os, json, math, shutil
+from mathutils import Vector
+
+HERE = os.path.expanduser("~/workspace/blender-proof/homestead/slider-script")
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o, do_unlink=True)
+z = os.path.join(HERE, "bioforge-weird-homestead-addon.zip")
+bpy.ops.preferences.addon_install(filepath=z, overwrite=True)
+bpy.ops.preferences.addon_enable(module="bioforge_weird_homestead")
+import bioforge_weird_homestead as hs
+
+p = bpy.context.scene.weird_homestead
+print("VERSION", hs.bl_info["version"], "materials lib", hs.BF_MATERIALS_VERSION)
+assert hs.bl_info["version"] == (1, 2, 0)
+assert hs.BF_OWNER == "weird_homestead"
+for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
+          "member_size", "moss_amount", "vine_amount", "thorn_amount",
+          "seed", "variation", "show_human", "show_grid",
+          "tile_cols", "tile_rows", "snap_to_grid",
+          "floor_root_count", "floor_root_thickness", "floor_root_wander",
+          "floor_gap_fill", "floor_gap_amount", "floor_vein_glow",
+          "floor_edge_overlap", "floor_wear",
+          "fence_withy_count", "fence_weave_tightness",
+          "fence_thorn_density", "fence_thorn_hook", "fence_leaf_count",
+          "fence_leaf_shape", "fence_leaf_palette", "fence_berry_count",
+          "fence_berry_glow", "fence_sag", "fence_post_thickness",
+          "fence_post_moss", "fence_gate_gap"):
+    assert hasattr(p, k), k
+for r in hs.RECIPES_USED:  # material dials for every recipe used
+    for suffix in ("gloss", "color", "subsurface"):
+        assert hasattr(p, f"mat_{r}_{suffix}"), (r, suffix)
+prefs = bpy.context.preferences.addons["bioforge_weird_homestead"].preferences
+assert hasattr(prefs, "materials_folder"), "preference folder picker missing"
+assert hasattr(bpy.ops.weird_homestead, "reload_materials")
+print("PROPS + PREFS + RELOAD OP OK")
+
+
+def bbox(objects):
+    lo = Vector((1e9,) * 3)
+    hi = Vector((-1e9,) * 3)
+    for o in objects:
+        if o.type != 'MESH':
+            continue
+        for c in o.bound_box:
+            w = o.matrix_world @ Vector(c)
+            lo = Vector(map(min, lo, w))
+            hi = Vector(map(max, hi, w))
+    return lo, hi
+
+
+def piece_objects(piece):
+    return [o for o in bpy.data.objects
+            if o.get("weird_homestead") == piece and o.type == 'MESH']
+
+
+def audit_tagging(label):
+    """v1.2: EVERY generated object (mesh + empty + human/grid) is
+    tagged bf_component/bf_feel/bf_recipe/bf_owner with a meaningful
+    component. Returns {(component, feel, recipe): count}."""
+    from collections import Counter
+    allowed = set()
+    for m in hs.COMPONENT_BY_PIECE_RECIPE.values():
+        allowed.update(m.values())
+    allowed.update(hs.REFERENCE_COMPONENTS)
+    table = Counter()
+    objs = [o for o in bpy.data.objects if o.get("weird_homestead")]
+    assert objs, label
+    for o in objs:
+        comp, feel, rec = (o.get("bf_component"), o.get("bf_feel"),
+                           o.get("bf_recipe"))
+        assert comp in allowed, (label, o.name, comp)
+        assert feel in hs.BF_FEELS, (label, o.name, feel)
+        assert rec in hs.RECIPES_USED or rec == "reference", \
+            (label, o.name, rec)
+        assert o.get("bf_owner") == "weird_homestead", o.name
+        if comp in hs.REFERENCE_COMPONENTS:
+            assert rec == "reference", (label, o.name, comp, rec)
+        table[(comp, feel, rec)] += 1
+    print("TAGGING", label, "objects", len(objs),
+          dict(sorted(table.items())),
+          "undefined", hs.bf_undefined_components())
+    return table
+
+
+def setup_render(cam_loc, target, name):
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = 24
+    sc.cycles.device = 'CPU'
+    sc.cycles.use_denoising = True
+    sc.render.resolution_x = sc.render.resolution_y = 680
+    world = bpy.data.worlds.new("W") if not sc.world else sc.world
+    sc.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes["Background"]
+    bg.inputs[0].default_value = (0.05, 0.06, 0.05, 1)
+    bg.inputs[1].default_value = 0.8
+    cam_data = bpy.data.cameras.new("Cam")
+    cam = bpy.data.objects.new("Cam", cam_data)
+    sc.collection.objects.link(cam)
+    cam.location = cam_loc
+    direction = Vector(target) - Vector(cam_loc)
+    cam.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
+    sc.camera = cam
+    sun_data = bpy.data.lights.new("Sun", 'SUN')
+    sun_data.energy = 3.2
+    sun = bpy.data.objects.new("Sun", sun_data)
+    sc.collection.objects.link(sun)
+    sun.rotation_euler = (math.radians(48), 0, math.radians(35))
+    sc.render.filepath = os.path.join(HERE, name)
+    bpy.ops.render.render(write_still=True)
+    print("RENDERED", name)
+    for o in (cam, sun):
+        bpy.data.objects.remove(o, do_unlink=True)
+
+
+bpy.context.scene.cursor.location = (0, 0, 0)
+p.live_update = False  # deterministic headless builds
+
+# --- each piece: exact footprint, tagging, materials -------------------
+expect = {"ROOT_FLOOR": (1.0, 1.0), "CHITIN_GLASS": (1.0, None),
+          "BRIAR_WALL": (1.0, None)}
+for piece in hs.PIECES:
+    p.piece = piece
+    bpy.ops.weird_homestead.build()
+    bpy.context.view_layer.update()
+    objs = piece_objects(piece)
+    assert objs, piece
+    lo, hi = bbox(objs)
+    size = hi - lo
+    print(piece, "objects", len(objs), "bbox lo", tuple(round(v, 4) for v in lo),
+          "hi", tuple(round(v, 4) for v in hi))
+    assert abs(size.x - 1.0) < 1e-4, (piece, size.x)          # 1 m wide
+    if piece == "ROOT_FLOOR":
+        assert abs(size.y - 1.0) < 1e-4, size.y               # 1x1 m
+        assert abs(lo.x + 0.5) < 1e-4 and abs(hi.x - 0.5) < 1e-4
+        assert abs(lo.y + 0.5) < 1e-4 and abs(hi.y - 0.5) < 1e-4
+        assert abs(lo.z + p.floor_thickness) < 1e-4
+    else:
+        assert abs(size.z - p.wall_height) < 1e-4, (piece, size.z)
+        assert abs(lo.z) < 1e-4
+    # every mesh tagged for the smart Materials accordion
+    for o in objs:
+        assert o.get("bf_owner") == "weird_homestead", o.name
+        assert o.get("bf_material") in hs.RECIPES_USED, o.name
+        mat = o.data.materials[0]
+        assert mat.get("bf_owner") == "weird_homestead", mat.name
+        assert mat.get("bf_recipe") == o.get("bf_material"), mat.name
+    present = hs.bf_present_recipes(bpy.context, owner="weird_homestead")
+    print(piece, "present recipes", present)
+    assert len(present) >= 4, present
+    assert all(r in hs.RECIPES_USED for r in present), present
+    assert "reference" not in present, present
+    table = audit_tagging(piece)
+    comps = {c for c, _f, _r in table}
+    assert {"root_empty", "human", "grid"} <= comps, comps
+    if piece == "ROOT_FLOOR":
+        assert {"root", "moss", "vein", "berry", "leaf"} <= comps, comps
+    elif piece == "CHITIN_GLASS":
+        assert {"frame", "pane", "vein", "berry", "peg"} <= comps, comps
+        # frame: no defined feel yet -> glossy heuristic, recorded
+        assert hs.bf_undefined_components().get("frame") == "glossy"
+    else:
+        assert {"post", "withy", "thorn", "berry", "leaf"} <= comps, comps
+
+# seed variation changes geometry but not the footprint
+p.piece = 'ROOT_FLOOR'
+bpy.ops.weird_homestead.build()
+v1 = [tuple(v.co) for o in piece_objects('ROOT_FLOOR')
+      for v in o.data.vertices[:40]]
+p.seed += 12345
+bpy.ops.weird_homestead.build()
+bpy.context.view_layer.update()
+v2 = [tuple(v.co) for o in piece_objects('ROOT_FLOOR')
+      for v in o.data.vertices[:40]]
+assert v1 != v2, "seed change did not change geometry"
+lo, hi = bbox(piece_objects('ROOT_FLOOR'))
+assert abs((hi - lo).x - 1.0) < 1e-4 and abs((hi - lo).y - 1.0) < 1e-4
+print("SEED VARIATION OK (footprint unchanged)")
+
+# --- scale references ----------------------------------------------------
+human = bpy.data.objects["ScaleHuman_1.7m_Body"]
+lo, hi = bbox([human])
+print("HUMAN height", round(hi.z - lo.z, 4), "lo.z", round(lo.z, 4))
+assert abs((hi.z - lo.z) - 1.7) < 0.01
+grid = bpy.data.objects["ScaleGrid_1m_Lines"]
+assert grid.parent["spacing_m"] == 1.0
+p.show_human = False
+assert human.hide_viewport and human.hide_render
+p.show_human = True
+assert not human.hide_viewport
+p.show_grid = False
+assert grid.hide_viewport
+p.show_grid = True
+print("SCALE REFERENCE + TOGGLES OK")
+
+# --- v1.1 slider variants: floor dials, fence gate/palette/shape --------
+p.piece='ROOT_FLOOR'; p.floor_root_count=34; p.floor_gap_fill='MIXED'
+p.floor_vein_glow=1.4; p.floor_wear=0.7; p.floor_edge_overlap=1.2
+bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+lo,hi=bbox(piece_objects('ROOT_FLOOR')); assert abs((hi-lo).x-1)<1e-4 and abs((hi-lo).y-1)<1e-4
+assert any(o.get("bf_material")=="vein" for o in piece_objects('ROOT_FLOOR'))
+p.piece='BRIAR_WALL'; p.fence_gate_gap=True; p.fence_leaf_shape='FORK'
+p.fence_leaf_palette='ULTRAVIOLET'; p.fence_berry_count=10; p.fence_sag=0.7
+bpy.ops.weird_homestead.build(); bpy.context.view_layer.update()
+lo,hi=bbox(piece_objects('BRIAR_WALL')); assert abs((hi-lo).x-1)<1e-4 and abs((hi-lo).z-p.wall_height)<1e-4
+# gate: no bark/vine verts in centre opening above ankle height
+centre=[v.co.x for o in piece_objects('BRIAR_WALL') for v in o.data.vertices
+        if abs(v.co.x)<0.10 and v.co.z>0.25]
+print("GATE centre verts above ankle", len(centre))
+assert len(centre) < 40, centre
+p.fence_gate_gap=False; p.fence_leaf_shape='POINTED'; p.fence_leaf_palette='VERDANT'
+p.floor_root_count=20; p.floor_vein_glow=0.55; p.floor_wear=0.45; p.floor_edge_overlap=0.7
+p.fence_berry_count=6; p.fence_sag=0.35; p.seed=20261216
+print("V1.1 FLOOR+FENCE SLIDERS OK")
+
+# --- renders: each piece, then patch with human --------------------------
+for piece, cam, tgt, name in (
+        ('ROOT_FLOOR', (2.1, -2.4, 2.0), (0.25, 0, 0.15), "root-floor.png"),
+        ('CHITIN_GLASS', (2.4, -2.7, 1.5), (0.25, 0, 0.55), "chitin-glass.png"),
+        ('BRIAR_WALL', (2.4, -2.7, 1.5), (0.25, 0, 0.55), "briar-wall.png")):
+    p.piece = piece
+    p.show_grid = False
+    bpy.ops.weird_homestead.build()
+    setup_render(cam, tgt, name)
+p.show_grid = True
+
+# --- 2x2 tiled patch + wall row ------------------------------------------
+p.piece = 'CHITIN_GLASS'
+p.tile_cols, p.tile_rows = 2, 2
+bpy.ops.weird_homestead.build_patch()
+bpy.context.view_layer.update()
+floors = [o for o in bpy.data.objects if o.name.startswith("WeirdHomestead_RootFloor")]
+walls = [o for o in bpy.data.objects
+         if o.get("piece") in ("CHITIN_GLASS", "BRIAR_WALL")]
+print("PATCH floor tiles", len(floors), "wall tiles", len(walls),
+      [o.get("piece") for o in walls])
+assert len(floors) == 4 and len(walls) == 2
+lo, hi = bbox(piece_objects('ROOT_FLOOR'))
+print("PATCH floor bbox", tuple(round(v, 3) for v in lo),
+      tuple(round(v, 3) for v in hi))
+assert abs((hi - lo).x - 2.0) < 1e-4 and abs((hi - lo).y - 2.0) < 1e-4
+# adjacent floor tiles share an exact seam (no gap/overlap)
+centers = sorted((o.matrix_world.translation.x, o.matrix_world.translation.y)
+                 for o in floors)
+assert centers == [(-0.5, -0.5), (-0.5, 0.5), (0.5, -0.5), (0.5, 0.5)], centers
+setup_render((3.2, -3.6, 2.6), (0.3, 0.2, 0.4), "tiled-patch-human.png")
+audit_tagging("PATCH")
+print("TILED PATCH OK")
+
+# --- folder recipe override, then embedded fallback ----------------------
+folder = os.path.join(HERE, "_test_materials")
+shutil.rmtree(folder, ignore_errors=True)
+os.makedirs(folder)
+with open(os.path.join(folder, "moss.json"), "w") as f:
+    json.dump({"label": "Moss (homestead test override)",
+               "color": [0.9, 0.1, 0.8], "gloss": 0.5,
+               "subsurface": 0.1}, f)
+prefs.materials_folder = folder
+bpy.ops.weird_homestead.reload_materials()
+print("MOSS SOURCE (folder)", hs.bf_recipe_source("moss"))
+assert hs.bf_recipe_source("moss") != "embedded"
+bpy.ops.weird_homestead.build_patch()
+moss_mat = bpy.data.materials["Homestead_moss [moss]"]
+col = tuple(moss_mat.node_tree.nodes["Principled BSDF"]
+            .inputs["Base Color"].default_value)[:3]
+print("MOSS COLOUR (folder)", tuple(round(c, 3) for c in col),
+      "mat source", moss_mat.get("bf_source"))
+assert abs(col[0] - 0.9) < 0.02 and abs(col[2] - 0.8) < 0.02, col
+# fallback: clear the folder, reload, embedded recipe returns
+prefs.materials_folder = ""
+hs.bf_set_home_materials_folder(os.path.join(HERE, "_no_such_folder"))
+bpy.ops.weird_homestead.reload_materials()
+print("MOSS SOURCE (fallback)", hs.bf_recipe_source("moss"))
+assert hs.bf_recipe_source("moss") == "embedded"
+bpy.ops.weird_homestead.build_patch()
+col = tuple(moss_mat.node_tree.nodes["Principled BSDF"]
+            .inputs["Base Color"].default_value)[:3]
+embedded = hs.BF_EMBEDDED_RECIPES["moss"]["color"]
+print("MOSS COLOUR (fallback)", tuple(round(c, 3) for c in col),
+      "embedded", embedded)
+assert all(abs(a - b) < 0.02 for a, b in zip(col, embedded)), col
+hs.bf_set_home_materials_folder(None)
+shutil.rmtree(folder, ignore_errors=True)
+print("FOLDER RECIPE + FALLBACK OK")
+
+# --- disable / re-enable --------------------------------------------------
+bpy.ops.preferences.addon_disable(module="bioforge_weird_homestead")
+bpy.ops.preferences.addon_enable(module="bioforge_weird_homestead")
+p2 = bpy.context.scene.weird_homestead
+p2.live_update = False
+bpy.ops.weird_homestead.build()
+assert piece_objects(p2.piece)
+print("DISABLE/RE-ENABLE OK")
+print("ALL HOMESTEAD TESTS PASSED")
