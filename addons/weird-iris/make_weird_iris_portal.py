@@ -143,7 +143,7 @@
 bl_info = {
     "name": "BioForge Weird Iris Portal",
     "author": "Adam Bailey / Marlowe",
-    "version": (1, 13, 2),
+    "version": (1, 13, 3),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Iris; Add > Mesh",
     "description": "Parametric iris portal grown as one fused organic unit, with sliders",
@@ -217,7 +217,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.2.2"
+BF_MATERIALS_VERSION = "2.3.0"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -1033,11 +1033,17 @@ def _bf_apply(mat, recipe, props):
             if n in inp and inp[n].links:
                 inp[n].default_value = value
                 return
-    # bf_emission_dim: addons whose emission strength is graph-driven
-    # (pulse masks) set this so the constant emission colour stays
-    # dim -- glTF folds the strength graph at mask=1, so a full-
-    # strength colour exports as a uniform wash (2026-12-18 gauntlet/
-    # forge grey-base fix). Godot feel_office owns the real glow.
+    # bf_emission_dim: constant emission colour stays dim. NO links
+    # or drivers into Emission Color/Strength anywhere: Blender
+    # 5.3's exporter folds a linked strength graph to emissiveFactor
+    # [1,1,1] (Adam GUI white portal, 2026-12-18) where 4.2 folded
+    # dim. Pulse attributes still export for Godot feel_office,
+    # which owns the real glow.
+    if mat.get("bf_vbase_dial"):
+        # Col is normalized variation; the colour dial IS the
+        # exported baseColorFactor, final colour follows live.
+        bf_set_vbase(mat, color)
+        mat["bf_bake_base"] = [float(c) for c in color[:3]]
     dim = float(mat.get("bf_emission_dim", 1.0))
     emission = tuple(c * dim for c in rec["emission"])
     set_in(["Base Color"], (*color, 1.0))
@@ -1058,16 +1064,68 @@ def _bf_apply(mat, recipe, props):
             inp["Emission Strength"].default_value = rec["emission_strength"]
 
 
+def bf_wire_vertex_base(nt, bsdf, base):
+    """Wire 'Col' vertex colours into Base Color as Col x base.
+
+    Col carries NORMALIZED variation (final colour / base, HDR
+    values >1 allowed for vein cores), base is the constant colour.
+    The ShaderNodeMix MULTIPLY graph is the one shape glTF exporters
+    fold into baseColorFactor=base + COLOR_0=Col (verified Blender
+    4.2 exporter; Adam's 5.3 exporter folds the same standard graph).
+    That matters twice over (2026-12-18, Adam GUI): Godot 4.7's
+    importer does NOT set vertex_color_use_as_albedo (4.8 does), so
+    a white baseColorFactor x ignored COLOR_0 renders white in a
+    plain scene; with base exported, 4.7 shows the base colour and
+    4.8/Blender show base x Col = final. Returns the Mix node
+    (named BF_VBASE; its B input is the exported base colour)."""
+    for n in list(nt.nodes):
+        if n.name in ("BF_VC", "BF_VBASE"):
+            nt.nodes.remove(n)
+    vc = nt.nodes.new("ShaderNodeVertexColor")
+    vc.name = "BF_VC"; vc.layer_name = "Col"; vc.location = (-640, 0)
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.name = "BF_VBASE"; mix.data_type = 'RGBA'
+    mix.blend_type = 'MULTIPLY'; mix.location = (-420, 0)
+    mix.inputs[0].default_value = 1.0
+    mix.inputs["B"].default_value = (*base[:3], 1.0)
+    nt.links.new(vc.outputs["Color"], mix.inputs["A"])
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Base Color"].default_value = (*base[:3], 1.0)
+    return mix
+
+
+def bf_normalize_col(final, base):
+    """Final colour -> normalized Col variation (final / base).
+    No clamp: vein cores legitimately exceed 1 in the channel the
+    base is dark in; float COLOR_0 carries it, and a clamping
+    exporter only mutes the vein, never whites the piece."""
+    return tuple(final[k] / base[k] if base[k] > 1e-6 else final[k]
+                 for k in range(3))
+
+
+def bf_set_vbase(mat, base):
+    """Update the exported base colour (BF_VBASE B input) if present."""
+    if not mat.use_nodes:
+        return False
+    mix = next((n for n in mat.node_tree.nodes if n.name == "BF_VBASE"),
+               None)
+    if mix is None:
+        return False
+    mix.inputs["B"].default_value = (*base[:3], 1.0)
+    return True
+
+
+
 def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
                      color_override=None):
     """Get-or-create a material from a recipe. Auto-scans the materials
     folder first, so builds pick up JSON edits. vertex_color=True
-    drives Base Color straight from the 'Col' vertex colours, which
-    must therefore carry FINAL colour (recipe colour baked in at
-    build; bf_bake_base records it so live colour-dial moves can
-    rescale Col -- see bf_refresh_materials). The old palette x
-    shade-Col multiply graph exported white base x grey shade to
-    Godot (2026-12-18 gauntlet/forge fix, same as overgrowth)."""
+    wires Base Color = 'Col' x dial colour (bf_wire_vertex_base):
+    Col carries NORMALIZED variation (final / dial colour, HDR ok),
+    the dial colour exports as baseColorFactor so plain Godot 4.7
+    -- whose importer ignores COLOR_0 albedo -- still shows the
+    colour, while Blender/4.8 multiply through to final. Live
+    colour-dial moves just re-aim the base; Col never rescales."""
     bf_scan_recipes(props, owner or _BF["owner"])
     if recipe not in bf_all_recipes():
         print(f"BioForge materials: unknown recipe {recipe!r}; "
@@ -1084,16 +1142,15 @@ def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
         out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (300, 0)
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); bsdf.location = (0, 0)
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    if vertex_color and not any(n.type == "VERTEX_COLOR" for n in nt.nodes):
-        vc = nt.nodes.new("ShaderNodeVertexColor")
-        vc.layer_name = "Col"; vc.location = (-420, 0)
+    if vertex_color:
         rec, gloss, color, sss = _bf_values(recipe, props)
-        # Col is final colour; socket default is the recipe colour so
-        # anything reading the unlinked value stays sane. Exported
-        # baseColorFactor stays white, COLOR_0 carries the colour.
-        bsdf.inputs["Base Color"].default_value = (*color, 1.0)
-        nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+        # Col = normalized variation (final / dial colour), wired
+        # Col x dial colour so baseColorFactor exports the dial
+        # colour -- plain Godot 4.7 (no vertex-colour albedo) shows
+        # the colour, 4.8/Blender show final. See bf_wire_vertex_base.
+        bf_wire_vertex_base(nt, bsdf, color)
         mat["bf_vertex_color"] = True
+        mat["bf_vbase_dial"] = True
         mat["bf_bake_base"] = [float(c) for c in color[:3]]
     _bf_apply(mat, recipe, props)
     if color_override is not None:
@@ -1113,30 +1170,9 @@ def bf_refresh_materials(props, owner):
         if mat.get("bf_owner") == owner and mat.get("bf_recipe"):
             _bf_apply(mat, mat["bf_recipe"], props)
             mat["bf_source"] = bf_recipe_source(mat["bf_recipe"])
-            # Baked final colour follows the colour dial too: rescale
-            # Col by new/baked per channel (no rebuild/regrow), the
-            # overgrowth _sync_material_nodes pattern.
-            if mat.get("bf_vertex_color") and mat.use_nodes:
-                rec, gloss, color, sss = _bf_values(mat["bf_recipe"], props)
-                baked = mat.get("bf_bake_base")
-                if baked is not None and any(
-                        abs(color[k] - baked[k]) > 1e-6 for k in range(3)):
-                    ratio = [color[k] / baked[k] if baked[k] > 1e-6
-                             else 1.0 for k in range(3)]
-                    for ob in bpy.data.objects:
-                        if ob.type != 'MESH' or mat.name not in [
-                                sl.material.name if sl.material else ""
-                                for sl in ob.material_slots]:
-                            continue
-                        col_attr = ob.data.attributes.get("Col")
-                        if col_attr is None:
-                            continue
-                        for d in col_attr.data:
-                            c = list(d.color)
-                            for k in range(3):
-                                c[k] = max(0.0, min(1.0, c[k] * ratio[k]))
-                            d.color = c
-                    mat["bf_bake_base"] = [float(c) for c in color[:3]]
+            # Normalized Col needs no rescale on colour-dial moves:
+            # _bf_apply re-aims BF_VBASE (the exported base colour)
+            # and final = base x Col follows live.
 
 
 # --------------------------------------------------------------------------
@@ -1439,15 +1475,15 @@ def iris_mat(name, recipe, p):
 
 def vein_attr_mat(name, base, recipe, p, estr=1.0, alpha=1.0,
                   pulse_speed=1.1):
-    """Veins IN THE MATERIAL (v1.4): base colour from 'Col' (dark rim /
-    green core baked per-vertex), emission from 'vein_glow' multiplied
-    by a pulse wave phased by 'pulse_phase' (branch depth), so the
-    surge travels trunk -> twig through the texture itself. No tube
-    geometry anywhere. diffuse_color fallback keeps Solid mode coloured.
-    v1.5: tagged with a shared recipe and _bf_apply'd -- Base Color
-    and Emission Color are LINKED, so the library skips them and the
-    vertex palette + pulse survive; gloss/subsurface/coat/transmission
-    follow the Materials dials live."""
+    """Veins IN THE MATERIAL (v1.4): base colour = 'Col' normalized
+    variation (dark rim / green core, final/base) x base colour, so
+    baseColorFactor exports and plain Godot 4.7 shows colour (its
+    importer ignores COLOR_0 albedo). Constant dim emission only --
+    a linked Emission Strength pulse graph folds to emissiveFactor
+    [1,1,1] in Blender 5.3's exporter (Adam white portal); the
+    vein_glow/pulse_phase attributes export for Godot feel_office
+    to pulse. No tube geometry. Gloss/subsurface/coat/transmission
+    follow the Materials dials live via _bf_apply."""
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
     m.diffuse_color = (*base, 1)
@@ -1455,67 +1491,24 @@ def vein_attr_mat(name, base, recipe, p, estr=1.0, alpha=1.0,
     out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (640, 0)
     b = nt.nodes.new("ShaderNodeBsdfPrincipled"); b.location = (360, 0)
     b.inputs["Alpha"].default_value = alpha
-    # Export-safe emission (2026-12-18 Godot white-disc fix): glTF
-    # cannot carry Attribute graphs -- a linked Emission Color
-    # exports as emissiveFactor [1,1,1] (white blowout) and an
-    # Attribute-fed Base Color exports white, whatever the socket
-    # defaults say. So: Col rides a VertexColor node (exports as
-    # COLOR_0, final baked colour), Emission Color is the constant
-    # vein green, and the per-vertex vein mask x pulse drives
-    # Emission Strength instead (exporter falls back to the socket
-    # default below: a dim sane glow, feel_office does the rest).
+    # Constant dim emission (see docstring): exporter-proof in both
+    # Blender 4.2 and 5.3, uniform wash stays under the base colour.
     b.inputs["Emission Color"].default_value = (0.0045, 0.0255, 0.0075, 1.0)  # vein x0.03: exporter folds strength at mask=1, uniform wash must stay under dark petal base; Godot feel_office owns real glow
     b.inputs["Emission Strength"].default_value = estr * 0.18
     b.inputs["Base Color"].default_value = (*base, 1.0)
     b.inputs["Subsurface Radius"].default_value = (0.12, 0.4, 0.1)
-    col = nt.nodes.new("ShaderNodeVertexColor"); col.layer_name = "Col"
-    col.location = (-260, 140)
-    glow = nt.nodes.new("ShaderNodeVertexColor")
-    glow.layer_name = "vein_glow"
-    glow.location = (-260, -80)
-    sep = nt.nodes.new("ShaderNodeSeparateColor"); sep.location = (-80, -80)
-    ph = nt.nodes.new("ShaderNodeAttribute"); ph.attribute_name = "pulse_phase"
-    ph.location = (-260, -280)
-    time = nt.nodes.new("ShaderNodeValue"); time.name = "PulseTime"
-    time.location = (-260, -440)
-    mul = nt.nodes.new("ShaderNodeMath"); mul.operation = 'MULTIPLY'
-    mul.inputs[1].default_value = -6.28318; mul.location = (-40, -280)
-    add = nt.nodes.new("ShaderNodeMath"); add.operation = 'ADD'
-    add.location = (100, -340)
-    sine = nt.nodes.new("ShaderNodeMath"); sine.operation = 'SINE'
-    sine.location = (240, -340)
-    scale = nt.nodes.new("ShaderNodeMath"); scale.operation = 'MULTIPLY_ADD'
-    scale.inputs[1].default_value = 0.75; scale.inputs[2].default_value = 0.85
-    scale.location = (380, -340)
-    # strength = vein_glow green x pulse x estr (was: emission
-    # colour = vein_glow rgb x pulse at constant estr -- same look)
-    gmul = nt.nodes.new("ShaderNodeMath"); gmul.operation = 'MULTIPLY'
-    gmul.location = (40, -80)
-    gain = nt.nodes.new("ShaderNodeMath"); gain.operation = 'MULTIPLY'
-    gain.name = "BFVeinGain"; gain.inputs[1].default_value = estr
-    gain.location = (200, -80)
-    nt.links.new(col.outputs["Color"], b.inputs["Base Color"])
-    nt.links.new(ph.outputs["Fac"], mul.inputs[0])
-    nt.links.new(mul.outputs[0], add.inputs[0])
-    nt.links.new(time.outputs[0], add.inputs[1])
-    nt.links.new(add.outputs[0], sine.inputs[0])
-    nt.links.new(sine.outputs[0], scale.inputs[0])
-    nt.links.new(glow.outputs["Color"], sep.inputs["Color"])
-    nt.links.new(sep.outputs["Green"], gmul.inputs[0])
-    nt.links.new(scale.outputs[0], gmul.inputs[1])
-    nt.links.new(gmul.outputs[0], gain.inputs[0])
-    nt.links.new(gain.outputs[0], b.inputs["Emission Strength"])
+    # Col x base (bf_wire_vertex_base): Col is normalized variation
+    # (final / base), base exports as baseColorFactor so plain
+    # Godot 4.7 -- importer ignores COLOR_0 albedo -- shows purple/
+    # green/bark instead of white; Blender/4.8 multiply to final.
+    bf_wire_vertex_base(nt, b, base)
+    # NO linked/driver emission: Blender 5.3 exporter folds a linked
+    # Emission Strength graph to emissiveFactor [1,1,1] (Adam GUI
+    # white portal). Constant dim emission only; vein_glow /
+    # pulse_phase attributes still export for Godot feel_office.
     nt.links.new(b.outputs[0], out.inputs[0])
     if alpha < 1:
         m.surface_render_method = 'DITHERED'
-    drv = time.outputs[0].driver_add("default_value")
-    drv.driver.type = 'SCRIPTED'
-    drv.driver.expression = f"frame * 0.09 * {pulse_speed:.3f}"
-    var = drv.driver.variables.new(); var.name = "frame"
-    var.type = 'SINGLE_PROP'
-    var.targets[0].id_type = 'SCENE'
-    var.targets[0].id = bpy.context.scene
-    var.targets[0].data_path = "frame_current"
     # Shared recipe tag + dial values (linked inputs skipped, above).
     m["bf_recipe"] = recipe
     m["bf_owner"] = BF_OWNER
@@ -1539,26 +1532,27 @@ def set_viewport_material_preview():
         pass
 
 def set_pulse_driver(mat, base, speed, glow_factor=1.0):
-    """Animate a material's Emission Strength with the frame counter.
-    Global (no depth) pulse for petal/membrane veins; the skin and the
-    main vessels pulse by branch depth via a PulseTime node instead."""
+    """Constant emission strength (name kept for callers). A frame
+    driver on Emission Strength exports as emissiveFactor [1,1,1]
+    under Blender 5.3's exporter, so no driver/link: dim constant,
+    Godot feel_office pulses from the exported attributes."""
     if not mat or not mat.use_nodes:
         return
     mat["pulse_base"] = base
+    mat["bf_emission_dim"] = 0.18
+    if mat.node_tree.animation_data:
+        mat.node_tree.animation_data_clear()
     for nd in mat.node_tree.nodes:
         if nd.type == 'BSDF_PRINCIPLED':
-            sock = nd.inputs["Emission Strength"]
-            drv = sock.driver_add("default_value")
-            drv.driver.type = 'SCRIPTED'
-            drv.driver.expression = (
-                f"{base * glow_factor:.4f}*(0.45+1.05*(0.5+0.5*"
-                f"sin(frame*0.09*{speed:.3f})))")
-            if not drv.driver.variables:
-                var = drv.driver.variables.new(); var.name = "frame"
-                var.type = 'SINGLE_PROP'
-                var.targets[0].id_type = 'SCENE'
-                var.targets[0].id = bpy.context.scene
-                var.targets[0].data_path = "frame_current"
+            nd.inputs["Emission Strength"].default_value = \
+                base * glow_factor
+            # dim constant emission colour (exporter-proof)
+            rec = bf_get_recipe(mat.get("bf_recipe", "vein"))
+            for key in ("Emission Color", "Emission"):
+                if key in nd.inputs and not nd.inputs[key].links:
+                    nd.inputs[key].default_value = (
+                        *(c * 0.18 for c in rec["emission"]), 1.0)
+                    break
 
 def ensure_playing():
     """Pulse is frame-driven: if the timeline is paused it looks
@@ -1780,8 +1774,10 @@ def petal_geom(p):
             vein_col = [VEIN_RIM[k] + (VEIN_CORE[k] - VEIN_RIM[k]) *
                         min(1.0, vm * 1.4) for k in range(3)]
             mixw = min(1.0, vm ** 2 * 1.6)
-            col_vals.extend([c[k] * (1 - mixw) + vein_col[k] * mixw
-                             for k in range(3)] + [1.0])
+            final = [c[k] * (1 - mixw) + vein_col[k] * mixw
+                     for k in range(3)]
+            col_vals.extend([*bf_normalize_col(final, srgb("#8a2578")),
+                             1.0])
             g = vm ** 2 * (0.35 + 0.45 * best_depth)
             glow_vals.extend([VEIN_PULSE[0] * g, VEIN_PULSE[1] * g,
                               VEIN_PULSE[2] * g, 1.0])
@@ -2058,7 +2054,8 @@ def build_membrane_geometry(p):
                 # tendon shading stays in the colour, subtle
                 tw = tendon * 0.30 * p.membrane_tendon
                 c = [c[k] * (1 - tw) + VEIN_PULSE[k] * tw for k in range(3)]
-                mcols.extend([*c, 1.0])
+                mcols.extend([*bf_normalize_col(c, srgb("#1e5c2a")),
+                              1.0])
                 g = vm ** 2 * (0.35 + 0.5 * best_depth)
                 glows.extend([VEIN_PULSE[0] * g, VEIN_PULSE[1] * g,
                               VEIN_PULSE[2] * g, 1.0])
@@ -2417,6 +2414,7 @@ def grow_organic(p):
     me.attributes.new("vein_mask", 'FLOAT', 'POINT')
     # foreach_set per attribute: direct .data[i].color references alias
     # the active colour attribute in Blender 4.2 (verified headless).
+    col = col / np.array(srgb("#6b4a33"))[None]
     me.color_attributes["Col"].data.foreach_set("color", rgba(col))
     me.color_attributes["vein_glow"].data.foreach_set("color", rgba(glow))
     me.attributes["pulse_phase"].data.foreach_set(
@@ -2540,8 +2538,8 @@ def on_door(self, context):
     pose_petals(self); pose_membrane(self)
 
 def on_glow(self, context):
-    # Vein materials (skin/petals/membrane): emission strength from
-    # bloodGlow, PulseTime driver rate from pulseSpeed.
+    # Vein materials: constant emission strength from bloodGlow
+    # (no gain graph / PulseTime driver -- exporter white-out).
     strengths = {"GrownSkinBarkVeins": 0.95, "PetalBlade": 0.9,
                  "PetalBladeVibrant": 0.9, "MembraneVeiny": 1.0}
     for name, k in strengths.items():
@@ -2550,22 +2548,12 @@ def on_glow(self, context):
             continue
         for nd in m.node_tree.nodes:
             if nd.type == 'BSDF_PRINCIPLED':
-                # socket default = glTF export fallback (dim); the
-                # BFVeinGain node carries the live Blender strength
                 nd.inputs["Emission Strength"].default_value = \
                     k * self.bloodGlow * 0.18
-            if nd.name == "BFVeinGain":
-                nd.inputs[1].default_value = k * self.bloodGlow
-        # drivers live on the node TREE in 4.2
-        if m.node_tree.animation_data:
-            for d in m.node_tree.animation_data.drivers:
-                if "PulseTime" in d.data_path:
-                    d.driver.expression = f"frame * 0.09 * {self.pulseSpeed:.3f}"
-    for m in bpy.data.materials:      # global-pulse materials (tendons)
+    for m in bpy.data.materials:      # tendon materials
         if "pulse_base" in m:
             set_pulse_driver(m, m["pulse_base"], self.pulseSpeed,
                              0.4 + 0.5 * self.bloodGlow)
-    ensure_playing()                  # speed change must be visible
 
 def _mat_update(self, context):
     # Materials dials are LIVE: re-apply to tagged materials only,

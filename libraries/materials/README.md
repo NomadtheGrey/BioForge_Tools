@@ -1,4 +1,4 @@
-# BioForge Materials — shared snap-on library (runtime, v2.2.1)
+# BioForge Materials — shared snap-on library (runtime, v2.3.0)
 
 Canonical: `bioforge_materials.py`. Recipes defined once: carapace (glossy
 clearcoat), bark, moss, leaf, vine, membrane (wet), resin (translucent),
@@ -19,14 +19,22 @@ file, run sync, rebuild zips. Never edit the embedded copy.
 
 glTF cannot carry Attribute-node graphs: linked Emission Color exported
 as emissiveFactor [1,1,1] (white disc in Godot), Attribute-fed Col as
-white base, palette gradients as grey. Now Col rides VertexColor
-(COLOR_0 final colour), Emission Color is constant dim vein green, and
-the vein mask x pulse drives Emission Strength. Export with Custom
-Properties + Vertex Colors on. Regression: libraries/materials/
-test_export_materials.py. Gauntlet/Forge followed same day (materials
-v2.2.2): palette x shade-Col multiply graphs baked to final colour
-(recipe x shade x grain; gauntlet bark/rim/vein-core), live colour
-dials rescale/recompute Col, pulse emission dim via bf_emission_dim.
+white base, palette gradients as grey.
+
+v2.3.0 (Adam GUI retest, same day): two more traps. Godot **4.7**'s
+importer does not set `vertex_color_use_as_albedo` (4.8 does), so a
+white baseColorFactor × COLOR_0 renders white in a plain scene; and
+Blender **5.3**'s exporter folds a linked/driver Emission Strength
+graph to emissiveFactor [1,1,1] (4.2 folded dim). Now Base Color =
+`Col` normalized variation (final/base, HDR vein cores) × constant
+base via a ShaderNodeMix MULTIPLY graph (`bf_wire_vertex_base`), which
+exporters fold to baseColorFactor=base + COLOR_0=Col: plain 4.7 shows
+the base colour, Blender/4.8 multiply through to final. Emission is
+constant dim only — no links/drivers into Emission Color/Strength;
+vein_glow/pulse_phase attributes still export for feel_office to
+pulse. Export with Custom Properties + Vertex Colors on. Regression:
+libraries/materials/test_export_materials.py (asserts coloured
+baseColorFactor + dim emissive), plain-Godot-4.7 screenshot proof.
 
 ## Runtime recipe folders
 

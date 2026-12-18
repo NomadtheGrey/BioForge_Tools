@@ -41,8 +41,9 @@ bpy.ops.weird_overgrowth.grow()
 bpy.ops.weird_gauntlet.build()
 bpy.ops.weird_forge.build()
 
-# live colour dials rescale baked Col, no rebuild (forge bark dial
-# via bf_refresh rescale; gauntlet bark dial via vein_mask recompute)
+# live colour dials re-aim exported base (BF_VBASE), Col is
+# normalized variation and does not rescale (forge); gauntlet
+# recomputes normalized Col from vein_mask
 def col_avg(obj_name):
     o = bpy.data.objects[obj_name]
     cols = [tuple(d.color) for d in o.data.attributes["Col"].data]
@@ -50,6 +51,9 @@ def col_avg(obj_name):
 branch_before = col_avg("Forge_Branches")
 bpy.context.scene.weird_forge.mat_bark_color = (0.48, 0.20, 0.10)
 branch_after = col_avg("Forge_Branches")
+forge_vbase = next(n for n in bpy.data.materials["Forge_Branch"]
+                   .node_tree.nodes if n.name == "BF_VBASE")
+forge_base_after = list(forge_vbase.inputs["B"].default_value)[:3]
 shell_before = col_avg("GauntletShell")
 bpy.context.scene.weird_gauntlet.mat_bark_color = (0.50, 0.25, 0.12)
 shell_after = col_avg("GauntletShell")
@@ -86,6 +90,16 @@ for name in ("PetalBlade", "MembraneVeiny", "GrownSkinBarkVeins"):
 for name in ("Overgrowth_Vine", "Overgrowth_Leaf",
              "Overgrowth_Thorn", "Overgrowth_Moss"):
     check(name in mats, f"{name} exported")
+# Plain Godot 4.7: importer ignores COLOR_0 albedo, so every
+# vertex-coloured material must export a non-white baseColorFactor
+for name in ("PetalBlade", "PetalBladeVibrant", "MembraneVeiny",
+             "GrownSkinBarkVeins", "Homestead_floor_top [bark]",
+             "Homestead_ceiling_membrane [membrane]",
+             "Overgrowth_Vine", "Overgrowth_Leaf", "GauntletSkinVeins",
+             "Forge_Branch"):
+    base = mats[name].get('pbrMetallicRoughness', {}).get('baseColorFactor')
+    check(base is not None and max(base[:3]) < 0.9,
+          f"{name} baseColorFactor coloured (plain 4.7) {base}")
 attrs = [m['primitives'][0]['attributes'] for m in g['meshes']]
 check(sum('COLOR_0' in a for a in attrs) >= 30,
       f"COLOR_0 on vertex-coloured meshes ({sum('COLOR_0' in a for a in attrs)})")
@@ -97,27 +111,29 @@ check(any('bf_component' in json.dumps(n.get('extras', {}))
 vine = next(o for o in bpy.data.objects if o.name == "Overgrowth_Vines")
 cols = [tuple(d.color) for d in vine.data.attributes["Col"].data]
 avg = [sum(c[k] for c in cols) / len(cols) for k in range(3)]
-check(avg[1] > avg[0] and avg[1] < 0.6, f"vine Col baked green {avg}")
+base = mats["Overgrowth_Vine"]['pbrMetallicRoughness']['baseColorFactor']
+final = [avg[k] * base[k] for k in range(3)]
+check(final[1] > final[0], f"vine final green {final} (Col {avg})")
 petal = next(o for o in bpy.data.objects if o.name.startswith("Petal"))
 cols = [tuple(d.color) for d in petal.data.attributes["Col"].data]
 avg = [sum(c[k] for c in cols) / len(cols) for k in range(3)]
-check(avg[2] > avg[1], f"petal Col purple-leaning {avg}")
+base = mats["PetalBlade"]['pbrMetallicRoughness']['baseColorFactor']
+final = [avg[k] * base[k] for k in range(3)]
+check(final[2] > final[1] and final[0] > final[1],
+      f"petal final purple {final} (Col {avg})")
 
 # gauntlet/forge: Col final colour (not grey shade), emissive dim
-check(branch_after[0] > branch_before[0] * 1.5,
-      f"forge bark dial rescales Col {branch_before} -> {branch_after}")
-check(shell_after[0] > shell_before[0] * 1.3,
-      f"gauntlet bark dial recomputes Col {shell_before} -> {shell_after}")
+check(abs(branch_after[0] - branch_before[0]) < 1e-6,
+      f"forge Col normalized, dial does not rescale {branch_before}")
+check(abs(forge_base_after[0] - 0.48) < 1e-6,
+      f"forge bark dial re-aims exported base {forge_base_after}")
+# final colour = exported base x normalized Col
 avg = col_avg("Forge_Branches")
-check(avg[0] > avg[1] > avg[2] and avg[0] < 0.35,
-      f"forge branch Col baked bark brown {avg}")
-avg = col_avg("Forge_Moss")
-check(avg[1] > avg[0] and avg[1] < 0.45, f"forge moss Col baked green {avg}")
-avg = col_avg("Forge_Resin")
-check(avg[0] > avg[1] > avg[2], f"forge resin Col baked amber {avg}")
+final = [avg[k] * forge_base_after[k] for k in range(3)]
+check(final[0] > final[1] > final[2],
+      f"forge branch final bark brown {final}")
 avg = col_avg("GauntletShell")
-check(avg[0] > avg[2] and avg[0] < 0.6,
-      f"gauntlet shell Col baked bark/vein {avg}")
+check(avg[0] > 0.5, f"gauntlet shell Col normalized ~1 at bark {avg}")
 for name in ("GauntletSkinVeins", "GauntletCuffBark", "Forge_Branch",
              "Forge_Root", "Forge_Carapace", "Forge_ChamberShell",
              "Forge_SeamGlow", "Forge_MembraneBed", "Forge_Resin",

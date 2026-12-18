@@ -61,7 +61,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.2.2"
+BF_MATERIALS_VERSION = "2.3.0"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -877,11 +877,17 @@ def _bf_apply(mat, recipe, props):
             if n in inp and inp[n].links:
                 inp[n].default_value = value
                 return
-    # bf_emission_dim: addons whose emission strength is graph-driven
-    # (pulse masks) set this so the constant emission colour stays
-    # dim -- glTF folds the strength graph at mask=1, so a full-
-    # strength colour exports as a uniform wash (2026-12-18 gauntlet/
-    # forge grey-base fix). Godot feel_office owns the real glow.
+    # bf_emission_dim: constant emission colour stays dim. NO links
+    # or drivers into Emission Color/Strength anywhere: Blender
+    # 5.3's exporter folds a linked strength graph to emissiveFactor
+    # [1,1,1] (Adam GUI white portal, 2026-12-18) where 4.2 folded
+    # dim. Pulse attributes still export for Godot feel_office,
+    # which owns the real glow.
+    if mat.get("bf_vbase_dial"):
+        # Col is normalized variation; the colour dial IS the
+        # exported baseColorFactor, final colour follows live.
+        bf_set_vbase(mat, color)
+        mat["bf_bake_base"] = [float(c) for c in color[:3]]
     dim = float(mat.get("bf_emission_dim", 1.0))
     emission = tuple(c * dim for c in rec["emission"])
     set_in(["Base Color"], (*color, 1.0))
@@ -902,16 +908,68 @@ def _bf_apply(mat, recipe, props):
             inp["Emission Strength"].default_value = rec["emission_strength"]
 
 
+def bf_wire_vertex_base(nt, bsdf, base):
+    """Wire 'Col' vertex colours into Base Color as Col x base.
+
+    Col carries NORMALIZED variation (final colour / base, HDR
+    values >1 allowed for vein cores), base is the constant colour.
+    The ShaderNodeMix MULTIPLY graph is the one shape glTF exporters
+    fold into baseColorFactor=base + COLOR_0=Col (verified Blender
+    4.2 exporter; Adam's 5.3 exporter folds the same standard graph).
+    That matters twice over (2026-12-18, Adam GUI): Godot 4.7's
+    importer does NOT set vertex_color_use_as_albedo (4.8 does), so
+    a white baseColorFactor x ignored COLOR_0 renders white in a
+    plain scene; with base exported, 4.7 shows the base colour and
+    4.8/Blender show base x Col = final. Returns the Mix node
+    (named BF_VBASE; its B input is the exported base colour)."""
+    for n in list(nt.nodes):
+        if n.name in ("BF_VC", "BF_VBASE"):
+            nt.nodes.remove(n)
+    vc = nt.nodes.new("ShaderNodeVertexColor")
+    vc.name = "BF_VC"; vc.layer_name = "Col"; vc.location = (-640, 0)
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.name = "BF_VBASE"; mix.data_type = 'RGBA'
+    mix.blend_type = 'MULTIPLY'; mix.location = (-420, 0)
+    mix.inputs[0].default_value = 1.0
+    mix.inputs["B"].default_value = (*base[:3], 1.0)
+    nt.links.new(vc.outputs["Color"], mix.inputs["A"])
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Base Color"].default_value = (*base[:3], 1.0)
+    return mix
+
+
+def bf_normalize_col(final, base):
+    """Final colour -> normalized Col variation (final / base).
+    No clamp: vein cores legitimately exceed 1 in the channel the
+    base is dark in; float COLOR_0 carries it, and a clamping
+    exporter only mutes the vein, never whites the piece."""
+    return tuple(final[k] / base[k] if base[k] > 1e-6 else final[k]
+                 for k in range(3))
+
+
+def bf_set_vbase(mat, base):
+    """Update the exported base colour (BF_VBASE B input) if present."""
+    if not mat.use_nodes:
+        return False
+    mix = next((n for n in mat.node_tree.nodes if n.name == "BF_VBASE"),
+               None)
+    if mix is None:
+        return False
+    mix.inputs["B"].default_value = (*base[:3], 1.0)
+    return True
+
+
+
 def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
                      color_override=None):
     """Get-or-create a material from a recipe. Auto-scans the materials
     folder first, so builds pick up JSON edits. vertex_color=True
-    drives Base Color straight from the 'Col' vertex colours, which
-    must therefore carry FINAL colour (recipe colour baked in at
-    build; bf_bake_base records it so live colour-dial moves can
-    rescale Col -- see bf_refresh_materials). The old palette x
-    shade-Col multiply graph exported white base x grey shade to
-    Godot (2026-12-18 gauntlet/forge fix, same as overgrowth)."""
+    wires Base Color = 'Col' x dial colour (bf_wire_vertex_base):
+    Col carries NORMALIZED variation (final / dial colour, HDR ok),
+    the dial colour exports as baseColorFactor so plain Godot 4.7
+    -- whose importer ignores COLOR_0 albedo -- still shows the
+    colour, while Blender/4.8 multiply through to final. Live
+    colour-dial moves just re-aim the base; Col never rescales."""
     bf_scan_recipes(props, owner or _BF["owner"])
     if recipe not in bf_all_recipes():
         print(f"BioForge materials: unknown recipe {recipe!r}; "
@@ -928,16 +986,15 @@ def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
         out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (300, 0)
         bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled"); bsdf.location = (0, 0)
         nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    if vertex_color and not any(n.type == "VERTEX_COLOR" for n in nt.nodes):
-        vc = nt.nodes.new("ShaderNodeVertexColor")
-        vc.layer_name = "Col"; vc.location = (-420, 0)
+    if vertex_color:
         rec, gloss, color, sss = _bf_values(recipe, props)
-        # Col is final colour; socket default is the recipe colour so
-        # anything reading the unlinked value stays sane. Exported
-        # baseColorFactor stays white, COLOR_0 carries the colour.
-        bsdf.inputs["Base Color"].default_value = (*color, 1.0)
-        nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+        # Col = normalized variation (final / dial colour), wired
+        # Col x dial colour so baseColorFactor exports the dial
+        # colour -- plain Godot 4.7 (no vertex-colour albedo) shows
+        # the colour, 4.8/Blender show final. See bf_wire_vertex_base.
+        bf_wire_vertex_base(nt, bsdf, color)
         mat["bf_vertex_color"] = True
+        mat["bf_vbase_dial"] = True
         mat["bf_bake_base"] = [float(c) for c in color[:3]]
     _bf_apply(mat, recipe, props)
     if color_override is not None:
@@ -957,30 +1014,9 @@ def bf_refresh_materials(props, owner):
         if mat.get("bf_owner") == owner and mat.get("bf_recipe"):
             _bf_apply(mat, mat["bf_recipe"], props)
             mat["bf_source"] = bf_recipe_source(mat["bf_recipe"])
-            # Baked final colour follows the colour dial too: rescale
-            # Col by new/baked per channel (no rebuild/regrow), the
-            # overgrowth _sync_material_nodes pattern.
-            if mat.get("bf_vertex_color") and mat.use_nodes:
-                rec, gloss, color, sss = _bf_values(mat["bf_recipe"], props)
-                baked = mat.get("bf_bake_base")
-                if baked is not None and any(
-                        abs(color[k] - baked[k]) > 1e-6 for k in range(3)):
-                    ratio = [color[k] / baked[k] if baked[k] > 1e-6
-                             else 1.0 for k in range(3)]
-                    for ob in bpy.data.objects:
-                        if ob.type != 'MESH' or mat.name not in [
-                                sl.material.name if sl.material else ""
-                                for sl in ob.material_slots]:
-                            continue
-                        col_attr = ob.data.attributes.get("Col")
-                        if col_attr is None:
-                            continue
-                        for d in col_attr.data:
-                            c = list(d.color)
-                            for k in range(3):
-                                c[k] = max(0.0, min(1.0, c[k] * ratio[k]))
-                            d.color = c
-                    mat["bf_bake_base"] = [float(c) for c in color[:3]]
+            # Normalized Col needs no rescale on colour-dial moves:
+            # _bf_apply re-aims BF_VBASE (the exported base colour)
+            # and final = base x Col follows live.
 
 
 # --------------------------------------------------------------------------
