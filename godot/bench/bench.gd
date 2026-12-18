@@ -344,6 +344,8 @@ static func model_bounds(root: Node) -> AABB:
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
+		if node.name == "SensoryDebug":
+			continue  # debug shapes never inflate model bounds/framing
 		if node is MeshInstance3D and node.mesh:
 			var box: AABB = node.global_transform * node.get_aabb()
 			bounds = box if first else bounds.merge(box)

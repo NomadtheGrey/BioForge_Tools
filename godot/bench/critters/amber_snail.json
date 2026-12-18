@@ -10,8 +10,10 @@
       "lag": 0.95,
       "lean": 0.4,
       "squash": 0.7,
+      "startle": 0.4,
       "step_height": null,
       "stretch": 0.65,
+      "twitch": 0.4,
       "wobble": 0.85
     },
     "overrides": {
@@ -39,6 +41,34 @@
   "flags": [],
   "gait": "glide-creep (batch-1 DRAFT vector; hop absent, step n/a)",
   "parts": [],
-  "schema": "bioforge-critter-sidecar/1",
-  "vectors_version": "1.0.0"
+  "schema": "bioforge-critter-sidecar/2",
+  "sensory": {
+    "base": {
+      "attention_s": 4.0,
+      "ground_disc_m": 4.0,
+      "ground_ring": 0.5,
+      "ground_thickness_m": 0.4,
+      "hearing_m": 10.0,
+      "hearing_wall_muffle": 0.5,
+      "light_preference": 0.0,
+      "light_sensitivity": 0.5,
+      "reaction_s": 0.3,
+      "regard": 0.4,
+      "smell": 0.4,
+      "smell_drift_m": 10.0,
+      "smell_wind": 0.5,
+      "vision_cone_deg": 180.0,
+      "vision_facing_deg": 0.0,
+      "vision_m": 12.0
+    },
+    "overrides": {},
+    "senses_on": {
+      "ground": true,
+      "hearing": true,
+      "light": true,
+      "smell": true,
+      "vision": true
+    }
+  },
+  "vectors_version": "1.1.0"
 }

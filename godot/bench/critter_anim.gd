@@ -18,7 +18,7 @@ extends Node
 
 const KEYS := ["squash", "stretch", "anticipation", "lag", "wobble",
 	"ease", "breathing", "lean", "blink", "bobble", "gait_tempo",
-	"step_height"]
+	"step_height", "twitch", "startle"]
 const LABELS := {
 	"squash": "Squash", "stretch": "Stretch",
 	"anticipation": "Anticipation (crouch first)", "lag": "Lag (parts trail)",
@@ -27,6 +27,8 @@ const LABELS := {
 	"bobble": "Bobble (body up-down travel)",
 	"gait_tempo": "Gait tempo (x, not m/s)",
 	"step_height": "Step height",
+	"twitch": "Twitch (ear/nose flicks)",
+	"startle": "Startle (freeze before bolt)",
 }
 const STATES := ["idle", "move", "hop", "attack", "hurt", "sleep"]
 const PHASES := ["anticipation", "airborne", "landing", "settle"]
@@ -35,6 +37,43 @@ const PHASES := ["anticipation", "airborne", "landing", "settle"]
 const ROLES := ["body", "head", "limb", "tail", "eye", "lag_part",
 	"wing", "eyestalk", "hose", "garden", "spring"]
 const LAG_ROLES := ["tail", "lag_part", "wing", "eyestalk", "hose", "garden", "spring"]
+const SENSES := ["vision", "hearing", "ground", "smell", "light"]
+const SENSORY_KEYS := ["regard", "reaction_s", "attention_s",
+	"vision_cone_deg", "vision_m", "vision_facing_deg", "hearing_m",
+	"hearing_wall_muffle", "ground_disc_m", "ground_thickness_m",
+	"ground_ring", "smell", "smell_drift_m", "smell_wind",
+	"light_sensitivity", "light_preference"]
+const SENSORY_LABELS := {
+	"regard": "Regard (watches you)", "reaction_s": "Reaction delay (s)",
+	"attention_s": "Attention span (s)",
+	"vision_cone_deg": "Vision cone (degrees)", "vision_m": "Vision range (m)",
+	"vision_facing_deg": "Vision facing (deg, 0 fwd, ±90 side)",
+	"hearing_m": "Hearing range (m)",
+	"hearing_wall_muffle": "Hearing wall muffle",
+	"ground_disc_m": "Ground-sense disc (m)",
+	"ground_thickness_m": "Ground disc thickness (m)",
+	"ground_ring": "Ground ring (0 disc, 1 ring)",
+	"smell": "Smell strength", "smell_drift_m": "Smell drift (m)",
+	"smell_wind": "Smell wind lean",
+	"light_sensitivity": "Light sensitivity",
+	"light_preference": "Light preference (-1 night, +1 day)",
+}
+const SENSORY_RANGES := {
+	"regard": [0.0, 1.0], "reaction_s": [0.02, 3.0], "attention_s": [0.1, 60.0],
+	"vision_cone_deg": [10.0, 360.0], "vision_m": [0.0, 60.0],
+	"vision_facing_deg": [-180.0, 180.0], "hearing_m": [0.0, 60.0],
+	"hearing_wall_muffle": [0.0, 1.0], "ground_disc_m": [0.0, 40.0],
+	"ground_thickness_m": [0.05, 3.0], "ground_ring": [0.0, 1.0],
+	"smell": [0.0, 1.0], "smell_drift_m": [0.0, 60.0], "smell_wind": [0.0, 1.0],
+	"light_sensitivity": [0.0, 1.0], "light_preference": [-1.0, 1.0],
+}
+const SENSE_FIELDS := {
+	"vision": ["vision_cone_deg", "vision_m", "vision_facing_deg"],
+	"hearing": ["hearing_m", "hearing_wall_muffle"],
+	"ground": ["ground_disc_m", "ground_thickness_m", "ground_ring"],
+	"smell": ["smell", "smell_drift_m", "smell_wind"],
+	"light": ["light_sensitivity", "light_preference"],
+}
 const DEFAULT_PHASE_PORTIONS := {"anticipation": 0.25, "airborne": 0.35,
 	"landing": 0.15, "settle": 0.25}
 
@@ -44,6 +83,8 @@ var phase := 0.0          # 0..1 cycle position
 var playing := true
 var slowmo := 1.0         # 0.05..1 time scale from the panel
 var target: Node3D
+var debug_shapes := true
+var _debug_root: Node3D
 var _parts: Array = []    # {node, role, index, rest_pos, rest_rot, rest_scale}
 
 func _init() -> void:
@@ -55,16 +96,28 @@ static func default_vector() -> Dictionary:
 	return {"squash": 0.4, "stretch": 0.4, "anticipation": 0.5,
 		"lag": 0.5, "wobble": 0.5, "ease": 0.7, "breathing": 0.5,
 		"lean": 0.4, "blink": 0.5, "bobble": 0.5, "gait_tempo": 1.0,
-		"step_height": 0.4}
+		"step_height": 0.4, "twitch": 0.4, "startle": 0.4}
+
+static func default_sensory() -> Dictionary:
+	return {"regard": 0.4, "reaction_s": 0.3, "attention_s": 4.0,
+		"vision_cone_deg": 180.0, "vision_m": 12.0, "vision_facing_deg": 0.0,
+		"hearing_m": 10.0, "hearing_wall_muffle": 0.5, "ground_disc_m": 4.0,
+		"ground_thickness_m": 0.4, "ground_ring": 0.5, "smell": 0.4,
+		"smell_drift_m": 10.0, "smell_wind": 0.5,
+		"light_sensitivity": 0.5, "light_preference": 0.0}
 
 static func default_sidecar(critter_id: String) -> Dictionary:
-	# Canonical schema bioforge-critter-sidecar/1 (libraries/vectors).
+	# Canonical schema bioforge-critter-sidecar/2 (libraries/vectors v1.1);
+	# /1 cards upgrade with sensory defaults on read.
 	return {
-		"schema": "bioforge-critter-sidecar/1", "vectors_version": "1.0.0",
+		"schema": "bioforge-critter-sidecar/2", "vectors_version": "1.1.0",
 		"critter_id": critter_id, "body_class": "part_built",
 		"gait": "bobble-drift", "body": {"size_m": 0.8}, "feel": {},
 		"animation": {"base": default_vector(), "overrides": {
 			"states": {}, "phases": {}, "phase_fractions": {}}},
+		"sensory": {"base": default_sensory(),
+			"senses_on": {"vision": true, "hearing": true, "ground": true,
+				"smell": true, "light": true}, "overrides": {}},
 		"parts": [], "flags": [],
 	}
 
@@ -161,6 +214,65 @@ static func normalize(raw: Dictionary) -> Dictionary:
 					portions[ph] = portions[ph] / total
 				fractions[str(s)] = portions
 	out.animation.overrides.phase_fractions = fractions
+	# Sensory vector (schema /2): /1 cards get defaults; disabled senses
+	# keep stored sliders (reversible), resolve_sensory makes them n/a.
+	var sensory_raw: Dictionary = raw.get("sensory", {})
+	var sensory_base: Dictionary = sensory_raw.get("base", {})
+	for key in SENSORY_KEYS:
+		if sensory_base.has(key) and sensory_base[key] != null:
+			var r: Array = SENSORY_RANGES[key]
+			out.sensory.base[key] = clampf(float(sensory_base[key]),
+				float(r[0]), float(r[1]))
+	var senses_raw: Dictionary = sensory_raw.get("senses_on", {})
+	for sense in SENSES:
+		if senses_raw.has(sense):
+			out.sensory.senses_on[sense] = bool(senses_raw[sense])
+	var sensory_ov: Dictionary = sensory_raw.get("overrides", {})
+	var sensory_states := {}
+	var sensory_states_raw: Dictionary = sensory_ov.get("states", {})
+	for st in sensory_states_raw:
+		if STATES.has(str(st)):
+			sensory_states[str(st)] = null if sensory_states_raw[st] == null \
+				else _clean_sensory_delta_map(sensory_states_raw[st])
+	out.sensory.overrides = {"states": sensory_states}
+	if str(raw.get("schema", "")).ends_with("/1"):
+		out.flags = ["upgraded sidecar /1 -> /2: sensory defaults added"]
+	return out
+
+static func _clean_sensory_delta_map(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is Dictionary:
+		for key in raw:
+			if SENSORY_KEYS.has(str(key)) and raw[key] != null:
+				var r: Array = SENSORY_RANGES[str(key)]
+				out[str(key)] = clampf(float(raw[key]),
+					-(float(r[1]) - float(r[0])), float(r[1]) - float(r[0]))
+	return out
+
+# Resolved sensory: base + state deltas; disabled sense fields resolve
+# null (n/a, distinct from enabled-at-0); regard/reaction/attention
+# always live. Absent sensory state (null) resolves null whole.
+static func resolve_sensory(card: Dictionary, for_state := "") -> Variant:
+	var sensory: Dictionary = card.get("sensory", {})
+	var out: Dictionary = default_sensory()
+	var base: Dictionary = sensory.get("base", {})
+	for key in SENSORY_KEYS:
+		if base.get(key) != null:
+			out[key] = float(base[key])
+	var states: Dictionary = sensory.get("overrides", {}).get("states", {})
+	if for_state != "" and states.has(for_state):
+		if states[for_state] == null:
+			return null
+		for key in states[for_state]:
+			out[key] = float(out[key]) + float(states[for_state][key])
+	for key in SENSORY_KEYS:
+		var r: Array = SENSORY_RANGES[key]
+		out[key] = clampf(float(out[key]), float(r[0]), float(r[1]))
+	var senses_on: Dictionary = sensory.get("senses_on", {})
+	for sense in SENSE_FIELDS:
+		if not bool(senses_on.get(sense, true)):
+			for key in SENSE_FIELDS[sense]:
+				out[key] = null
 	return out
 
 static func _clean_delta_map(raw: Variant) -> Dictionary:
@@ -414,6 +526,7 @@ func set_target(root: Node3D) -> int:
 			"rest_pos": node.position, "rest_rot": node.rotation,
 			"rest_scale": node.scale})
 	apply_pose(phase)
+	rebuild_debug()
 	return _parts.size()
 
 func part_count() -> int:
@@ -425,6 +538,113 @@ func roles_present() -> Array:
 		if not roles.has(p.role):
 			roles.append(p.role)
 	return roles
+
+# --- sensory debug shapes ----------------------------------------------------
+# Translucent shapes at true scale so Adam can SEE the senses: vision
+# cone (facing-rotated), hearing sphere, ground disc/ring, smell drift
+# plume leaning downwind, light halo (warm day / cool night by
+# preference). Disabled senses draw nothing. Bench-only, never saved.
+func rebuild_debug() -> void:
+	if is_instance_valid(_debug_root):
+		_debug_root.queue_free()
+	_debug_root = null
+	if target == null or not debug_shapes or _parts.is_empty():
+		return
+	var resolved: Variant = resolve_sensory(sidecar, state)
+	if resolved == null:
+		return
+	var sv: Dictionary = resolved
+	_debug_root = Node3D.new()
+	_debug_root.name = "SensoryDebug"
+	target.add_child(_debug_root)
+	var eye_h := 0.8
+	for p in _parts:
+		if p.role in ["eye", "head", "eyestalk"]:
+			eye_h = maxf(eye_h, (p.node as Node3D).position.y)
+	if sv.get("vision_m") != null and float(sv.vision_m) > 0.01:
+		var cone := MeshInstance3D.new()
+		cone.name = "DebugVisionCone"
+		var cm := CylinderMesh.new()
+		var half := deg_to_rad(float(sv.vision_cone_deg) * 0.5)
+		cm.top_radius = 0.02
+		cm.bottom_radius = maxf(tan(minf(half, 1.45)) * float(sv.vision_m), 0.05)
+		cm.height = float(sv.vision_m)
+		cm.radial_segments = 24
+		cone.mesh = cm
+		cone.material_override = _debug_mat(Color(1.0, 0.85, 0.25, 0.13))
+		# Cylinder axis is Y; lay it forward (+Z local) from the eyes,
+		# rotated by facing (0 forward, +-90 prey-side).
+		var facing := deg_to_rad(float(sv.vision_facing_deg))
+		var dir := Vector3(sin(facing), 0, cos(facing))
+		cone.position = Vector3(0, eye_h, 0) + dir * float(sv.vision_m) * 0.5
+		cone.rotation = Vector3(PI * 0.5, facing, 0)
+		_debug_root.add_child(cone)
+	if sv.get("hearing_m") != null and float(sv.hearing_m) > 0.01:
+		var sph := _debug_ball("DebugHearingSphere", float(sv.hearing_m),
+			Color(0.35, 0.65, 1.0, 0.07 * (1.0 - 0.6 * float(sv.hearing_wall_muffle))))
+		sph.position = Vector3(0, eye_h, 0)
+		_debug_root.add_child(sph)
+	if sv.get("ground_disc_m") != null and float(sv.ground_disc_m) > 0.01:
+		var disc := MeshInstance3D.new()
+		disc.name = "DebugGroundDisc"
+		var tm := TorusMesh.new()
+		var ring := float(sv.ground_ring)
+		tm.inner_radius = float(sv.ground_disc_m) * ring * 0.92
+		tm.outer_radius = float(sv.ground_disc_m)
+		tm.rings = 40
+		tm.ring_segments = 6
+		disc.mesh = tm
+		disc.scale.y = maxf(float(sv.ground_thickness_m), 0.02) / \
+			maxf(float(sv.ground_disc_m) * (1.0 - ring * 0.92), 0.05)
+		disc.position.y = float(sv.ground_thickness_m) * 0.5
+		disc.material_override = _debug_mat(Color(0.55, 0.9, 0.45, 0.16))
+		_debug_root.add_child(disc)
+	if sv.get("smell_drift_m") != null and float(sv.smell) > 0.01:
+		var plume := _debug_ball("DebugSmellPlume", 0.5,
+			Color(0.75, 0.45, 1.0, 0.10 + 0.18 * float(sv.smell)))
+		var drift := float(sv.smell_drift_m)
+		plume.scale = Vector3(0.6 + drift * 0.08, 0.5,
+			maxf(drift * 0.5, 0.3))
+		plume.position = Vector3(drift * 0.25 * float(sv.smell_wind),
+			eye_h * 0.7, -drift * 0.25)
+		_debug_root.add_child(plume)
+	if sv.get("light_sensitivity") != null and float(sv.light_sensitivity) > 0.01:
+		var pref := float(sv.light_preference)
+		var halo := _debug_ball("DebugLightHalo",
+			0.45 + 0.55 * float(sv.light_sensitivity),
+			Color(1.0, 0.75, 0.3, 0.16) if pref >= 0.0
+			else Color(0.45, 0.6, 1.0, 0.16))
+		halo.position = Vector3(0, eye_h + 0.25, 0)
+		_debug_root.add_child(halo)
+
+func _debug_mat(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.no_depth_test = false
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+func _debug_ball(ball_name: String, radius: float,
+		color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = ball_name
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = 24
+	sm.rings = 12
+	mi.mesh = sm
+	mi.material_override = _debug_mat(color)
+	return mi
+
+func debug_shape_names() -> Array:
+	var names: Array = []
+	if is_instance_valid(_debug_root):
+		for child in _debug_root.get_children():
+			names.append(child.name)
+	return names
 
 func _process(delta: float) -> void:
 	if not playing or _parts.is_empty():
@@ -459,6 +679,14 @@ func apply_pose(cycle: float) -> void:
 	var bobble := num(v, "bobble")
 	var step: Variant = v.get("step_height")
 	var step_h := 0.0 if step == null else float(step)
+	var twitch := num(v, "twitch")
+	var startle := num(v, "startle")
+	# Startle: held freeze early in hurt/anticipation, then release.
+	var freeze := 0.0
+	if state in ["hurt", "attack"] and cycle < 0.35:
+		freeze = startle * (1.0 - cycle / 0.35)
+	# Twitch: fast small secondary flicks, deterministic per part.
+	var twitch_wave := sin(cycle * TAU * 7.0) * twitch
 
 	# Eased cycle: ease blends raw phase toward smoothstepped phase.
 	var eased := lerpf(cycle, cycle * cycle * (3.0 - 2.0 * cycle),
@@ -479,6 +707,7 @@ func apply_pose(cycle: float) -> void:
 			travel = absf(wave) * 0.22 * bobble
 		"hurt":
 			travel = sin(minf(cycle * 2.0, 1.0) * PI) * 0.12 * bobble
+	travel *= 1.0 - 0.85 * freeze
 	# Anticipation crouch before the airborne portion.
 	var crouch := 0.0
 	if cycle < antic_end and state in ["hop", "attack", "move"]:
@@ -526,6 +755,7 @@ func apply_pose(cycle: float) -> void:
 				if state == "sleep":
 					pos.y -= 0.06 * squash
 			"head":
+				rot.y += twitch_wave * 0.05
 				pos.y += travel * 0.92 - crouch * 0.25 \
 					+ lag_wave * 0.05 * lag
 				rot.x += lag_wave * 0.22 * lag + lean * 0.12 * wave
@@ -546,7 +776,9 @@ func apply_pose(cycle: float) -> void:
 			_:
 				if LAG_ROLES.has(role):
 					pos.y += travel * 0.85 + lag_wave * 0.09 * lag
-					rot.z += lag_wave * 0.45 * lag
+					rot.z += lag_wave * 0.45 * lag \
+					+ sin(cycle * TAU * 7.0 + float(idx) * 2.3) * 0.06 * twitch
+					pos.x += sin(cycle * TAU * 9.0 + float(idx) * 1.7) * 0.015 * twitch
 					rot.x += cos((eased - 0.14 * lag) * TAU
 						+ float(idx) * 0.7) * 0.25 * lag
 					scl *= 1.0 + 0.08 * jiggle * lag

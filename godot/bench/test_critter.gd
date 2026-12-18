@@ -24,7 +24,7 @@ func _run() -> void:
 	# Sidecar: deltas resolve over base, n/a stays null, absent state
 	# falls back to idle, phase delta stacks on state delta.
 	var snail := Anim.load_sidecar("res://bench/critters/amber_snail.json")
-	check("snail sidecar loads", snail.get("critter_id") == "amber_snail" and snail.get("schema") == "bioforge-critter-sidecar/1")
+	check("snail sidecar loads", snail.get("critter_id") == "amber_snail" and snail.get("schema") == "bioforge-critter-sidecar/2")
 	check("step_height n/a is null, not 0",
 		Anim.resolve(snail, "move").get("step_height") == null)
 	check("absent hop falls back to idle vector",
@@ -127,9 +127,9 @@ func _run() -> void:
 	await process_frame
 	check("F9 tabs are Feels|Critter",
 		bench.panel.tab_titles() == ["Feels", "Critter"])
-	check("critter panel present with 12 sliders",
+	check("critter panel present with 14 sliders (incl Twitch/Startle)",
 		bench.critter_panel != null
-		and bench.critter_panel._sliders.size() == 12)
+		and bench.critter_panel._sliders.size() == 14)
 	bench.show_critter_proof("pogo")
 	await process_frame
 	check("pogo proof on bench with bf_anim parts",
@@ -154,6 +154,28 @@ func _run() -> void:
 	var saved: String = bench.critter_panel.save_sidecar()
 	check("panel saves sidecar JSON", saved != ""
 		and FileAccess.file_exists(saved))
+
+	# Sensory schema /2: /1 upgrades, disabled sense n/a, regard live,
+	# state deltas, debug shapes cone/sphere/disc/smell/light.
+	var old := Anim.normalize({"critter_id": "old", "schema": "bioforge-critter-sidecar/1", "animation": {"base": {}}})
+	check("/1 upgrades to /2 sensory defaults", old.schema == "bioforge-critter-sidecar/2" and float(old.sensory.base.regard) == 0.4 and float(old.animation.base.twitch) == 0.4)
+	var card := Anim.normalize({"critter_id": "s", "sensory": {"base": {"regard": 0.9, "vision_m": 20.0}, "senses_on": {"vision": false}, "overrides": {"states": {"sleep": {"regard": -0.3}}}}})
+	var sv: Dictionary = Anim.resolve_sensory(card)
+	check("disabled vision n/a, regard live", sv.get("vision_m") == null and float(sv.regard) == 0.9)
+	check("sensory state delta", absf(float(Anim.resolve_sensory(card, "sleep").regard) - 0.6) < 0.001)
+	check("stored vision slider kept while off", float(card.sensory.base.vision_m) == 20.0)
+	bench.critter_panel.load_sample("Proof spheres")
+	bench.show_critter_proof("quadruped")
+	await process_frame
+	var names: Array = bench.critter_panel.performer.debug_shape_names()
+	check("debug shapes cone/sphere/disc/smell/light", names.has("DebugVisionCone") and names.has("DebugHearingSphere") and names.has("DebugGroundDisc") and names.has("DebugSmellPlume") and names.has("DebugLightHalo"))
+	bench.critter_panel._on_sense_toggle("vision", false)
+	await process_frame
+	check("vision off removes cone, slider n/a", not bench.critter_panel.performer.debug_shape_names().has("DebugVisionCone") and not bench.critter_panel._sensory_sliders["vision_m"].editable)
+	bench.critter_panel._on_sense_toggle("vision", true)
+	bench.critter_panel._on_sensory_slider("regard", 0.95)
+	check("regard slider edits sensory base", absf(float(bench.critter_panel.sidecar().sensory.base.regard) - 0.95) < 0.001)
+	check("sensory checkboxes present", bench.critter_panel._sense_checks.size() == 5 and bench.critter_panel._sensory_sliders.size() == 16)
 
 	print("CRITTER TESTS ", "PASSED" if fails == 0 else "FAILED %d" % fails)
 	quit(1 if fails > 0 else 0)

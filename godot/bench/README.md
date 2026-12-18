@@ -47,7 +47,8 @@ Or open the `godot/` project in the editor and run `bench/bench.tscn`.
 
 Motion is runtime, so the bench performs it: plain-word sliders
 Squash / Stretch / Anticipation / Lag / Wobble / Ease / Breathing /
-Lean / Blink / Bobble / Gait tempo (×, not m/s) / Step height,
+Lean / Blink / Bobble / Gait tempo (×, not m/s) / Step height /
+Twitch (ear/nose flicks) / Startle (freeze before bolt),
 state buttons Idle/Move/Hop/Attack/Hurt/Sleep, play/pause, slow-mo,
 phase scrubber. Bobble = whole-body up-down travel; Wobble = shape
 jiggle after landing. Scope selector edits **Base / This animation /
@@ -55,9 +56,24 @@ This phase portion**; overrides store **deltas-from-base** (● marks a
 slider carrying one; Reset-to-base clears the scope), so a base
 change propagates. n/a is a value, distinct from 0 — a snail's step
 height and hop state disable with the reason, they don't read as
-"dragging feet". Save writes `user://critter_sidecars/<critter_id>.json` in the canonical `bioforge-critter-sidecar/1` schema (`../../libraries/vectors/`; the flat bench draft still reads, writes canonical);
+"dragging feet". Save writes `user://critter_sidecars/<critter_id>.json` in the canonical `bioforge-critter-sidecar/2` schema (sensory vector;
+/1 cards upgrade with defaults on read) (`../../libraries/vectors/`; the flat bench draft still reads, writes canonical);
 Copy/Paste moves a sidecar between critters; Mutate/Randomize/A-B
 compare included.
+
+**Sensory** section under the animation sliders: checkboxes
+Vision/Hearing/Ground/Smell/Light (off keeps its sliders stored but
+resolves n/a — distinct from enabled-at-0), plain-word sliders
+Regard (watches you) / Reaction delay / Attention span, vision cone
+degrees + range + facing (0 forward, ±90 prey-side), hearing range +
+wall muffle, ground disc + thickness + ring, smell strength + drift
++ wind lean, light sensitivity + preference (−1 night, +1 day).
+**Show sensory debug shapes** draws them at true scale on the
+critter: translucent vision cone, hearing sphere, ground disc/ring,
+smell plume leaning downwind, light halo (warm day / cool night).
+Sensory sliders edit base; per-state sensory deltas ride in the
+sidecar and resolve live, scope-selector editing of them is not
+built yet.
 
 Parts perform by `bf_anim` role tag (GLB extras, metadata, or
 `Part_anim-limb` name): body/head/limb/tail/eye plus lag-part kinds

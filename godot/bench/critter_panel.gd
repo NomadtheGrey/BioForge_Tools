@@ -28,6 +28,10 @@ var _scope := "base"      # base | state | phase
 var _sliders := {}        # key -> HSlider
 var _dots := {}           # key -> Label (override dot + value)
 var _state_buttons := {}
+var _sense_checks := {}
+var _sensory_sliders := {}
+var _sensory_dots := {}
+var _debug_check: CheckBox
 var _phase_slider: HSlider
 var _status: Label
 var _ab_stored: Dictionary = {}
@@ -179,6 +183,48 @@ func _build() -> void:
 		_sliders[key] = slider
 		_dots[key] = dot
 
+	var sensory_title := Label.new()
+	sensory_title.text = "Sensory (checkbox = sense exists; off keeps sliders, resolves n/a)"
+	sensory_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	slider_box.add_child(sensory_title)
+	_debug_check = CheckBox.new()
+	_debug_check.text = "Show sensory debug shapes (cone/sphere/disc/smell/light)"
+	_debug_check.button_pressed = true
+	_debug_check.toggled.connect(func(on):
+		performer.debug_shapes = on
+		performer.rebuild_debug())
+	slider_box.add_child(_debug_check)
+	for sense in Anim.SENSES:
+		var check := CheckBox.new()
+		check.text = sense.capitalize() + " sense"
+		check.button_pressed = true
+		var sense_name: String = sense
+		check.toggled.connect(func(on): _on_sense_toggle(sense_name, on))
+		slider_box.add_child(check)
+		_sense_checks[sense] = check
+	for key in Anim.SENSORY_KEYS:
+		var srow := HBoxContainer.new()
+		var slabel := Label.new()
+		slabel.text = Anim.SENSORY_LABELS[key]
+		slabel.custom_minimum_size = Vector2(150, 0)
+		slabel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		srow.add_child(slabel)
+		var sslider := HSlider.new()
+		var r: Array = Anim.SENSORY_RANGES[key]
+		sslider.min_value = float(r[0])
+		sslider.max_value = float(r[1])
+		sslider.step = 0.01
+		sslider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sk: String = key
+		sslider.value_changed.connect(func(v): _on_sensory_slider(sk, v))
+		srow.add_child(sslider)
+		var sdot := Label.new()
+		sdot.custom_minimum_size = Vector2(52, 0)
+		srow.add_child(sdot)
+		slider_box.add_child(srow)
+		_sensory_sliders[key] = sslider
+		_sensory_dots[key] = sdot
+
 	var actions := HBoxContainer.new()
 	for spec in [["Save sidecar JSON", save_sidecar],
 			["Copy", copy_sidecar], ["Paste", paste_sidecar]]:
@@ -249,6 +295,44 @@ func _on_slider(key: String, value: float) -> void:
 			deltas[key] = delta
 	performer.apply_pose(performer.phase)
 	_refresh_dots()
+
+func _on_sense_toggle(sense: String, on: bool) -> void:
+	performer.sidecar.sensory.senses_on[sense] = on
+	performer.rebuild_debug()
+	_refresh()
+
+func _on_sensory_slider(key: String, value: float) -> void:
+	# Sensory edits base (state deltas ride in sidecar; scope selector
+	# is animation-only for now, named in README misses).
+	performer.sidecar.sensory.base[key] = value
+	performer.rebuild_debug()
+	_refresh_sensory_dots()
+
+func _refresh_sensory() -> void:
+	if _sensory_sliders.is_empty():
+		return
+	var card := performer.sidecar
+	var resolved: Variant = Anim.resolve_sensory(card, performer.state)
+	for sense in Anim.SENSES:
+		(_sense_checks[sense] as CheckBox).set_pressed_no_signal(
+			bool(card.sensory.senses_on.get(sense, true)))
+	for key in Anim.SENSORY_KEYS:
+		var slider: HSlider = _sensory_sliders[key]
+		var is_na: bool = resolved == null or resolved.get(key) == null
+		slider.editable = not is_na
+		slider.set_value_no_signal(float(card.sensory.base[key])
+			if is_na else float(resolved[key]))
+	_refresh_sensory_dots()
+
+func _refresh_sensory_dots() -> void:
+	var resolved: Variant = Anim.resolve_sensory(
+		performer.sidecar, performer.state)
+	for key in Anim.SENSORY_KEYS:
+		if not _sensory_dots.has(key):
+			continue
+		var dot: Label = _sensory_dots[key]
+		dot.text = "n/a" if resolved == null or resolved.get(key) == null \
+			else "%.2f" % float(resolved[key])
 
 func reset_scope() -> void:
 	if _scope == "state":
@@ -333,6 +417,8 @@ func _refresh() -> void:
 	if _phase_slider:
 		_phase_slider.set_value_no_signal(performer.phase)
 	_refresh_dots()
+	_refresh_sensory()
+	performer.rebuild_debug()
 	_refresh_status()
 
 func _refresh_dots() -> void:
@@ -357,6 +443,9 @@ func _refresh_status() -> void:
 		float(card.get("body", {}).get("size_m", 0.0)), performer.state,
 		current_phase_name(), performer.part_count(),
 		str(performer.roles_present())]
+	var sv: Variant = Anim.resolve_sensory(card, performer.state)
+	if sv != null:
+		text += " · regard %.2f" % float(sv.regard)
 	if Anim.is_absent(card, performer.state):
 		text += " · state absent, idle vector performing"
 	_status.text = text
