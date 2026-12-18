@@ -1,4 +1,8 @@
-# BioForge Weird Critter (v0.4.0)
+# BioForge Weird Critter (v0.4.1)
+
+v0.4.1: human silhouette defaults OFF and is render-hidden
+(`bf_export=False`) even when toggled on — viewport ruler only,
+never rides into a .glb export.
 
 One bolt-on addon for every critter — not 194 bespoke ones. Pick a
 proof body plan, poke plain-word sliders, export the sidecar JSON the

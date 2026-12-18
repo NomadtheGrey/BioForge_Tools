@@ -1,4 +1,11 @@
-# BioForge Weird Homestead — Blender addon v1.5.0
+# BioForge Weird Homestead — Blender addon v1.5.3
+
+## Scale references never export (v1.5.3, 2026-12-18)
+
+The 1.7 m human and 1 m grid default OFF and stay render-hidden even
+when toggled on for a scale check (`bf_export=False`), so a glTF
+export with Visible + Renderable Objects ticked never carries the
+sample guy into the .glb.
 
 ## Export-safe materials (2026-12-18, Godot white-disc fix)
 

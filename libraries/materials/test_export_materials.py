@@ -54,10 +54,17 @@ shell_before = col_avg("GauntletShell")
 bpy.context.scene.weird_gauntlet.mat_bark_color = (0.50, 0.25, 0.12)
 shell_after = col_avg("GauntletShell")
 
+# Scale references: default OFF; even toggled ON for a scale check
+# they must not ride into the .glb (Adam GUI export, 2026-12-18).
+hp = bpy.context.scene.weird_homestead
+assert hp.show_human is False and hp.show_grid is False
+hp.show_human = True; hp.show_grid = True  # worst case: visible rulers
 out = "/tmp/bioforge_export_test.glb"
+# Adam's export dialog: Visible Objects + Renderable Objects ticked
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB',
                           export_apply=False, export_extras=True,
-                          export_vertex_color='ACTIVE')
+                          export_vertex_color='ACTIVE',
+                          use_visible=True, use_renderable=True)
 d = open(out, 'rb').read()
 g = json.loads(d[20:20 + struct.unpack('<I', d[12:16])[0]])
 mats = {m['name']: m for m in g['materials']}
@@ -118,6 +125,13 @@ for name in ("GauntletSkinVeins", "GauntletCuffBark", "Forge_Branch",
     check(name in mats, f"{name} exported")
     e = mats[name].get('emissiveFactor', [0, 0, 0])
     check(max(e) < 0.15, f"{name} emissive dim {e}")
+
+node_names = [n.get('name', '') for n in g['nodes']]
+check(not any('ScaleHuman' in n or 'ScaleGrid' in n or 'Human' in n
+              for n in node_names),
+      f"no scale-human/grid nodes in GLB {node_names}")
+check(not any(n.get('extras', {}).get('bf_component') in ('human', 'grid')
+              for n in g['nodes']), "no human/grid bf_component in GLB")
 
 print("EXPORT TEST", "ALL PASS" if not fails else f"FAILURES {fails}")
 sys.exit(1 if fails else 0)

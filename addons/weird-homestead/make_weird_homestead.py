@@ -35,7 +35,11 @@
 # clamped inside that footprint, so tiles snap edge-to-edge on a 1 m
 # grid with no overlap or gap. Build origin snaps to the 1 m grid.
 # Scale references: a 1.7 m human figure and a 1 m ground grid, each
-# with its own toggle.
+# with its own toggle. v1.5.3 (Adam GUI export 2026-12-18: sample guy
+# rode along in the .glb): references default OFF and are render-hidden
+# ALWAYS (hide_render=True even when shown for a scale check), so a
+# glTF export with Renderable Objects ticked excludes them; marked
+# bf_export=False. They are viewport rulers, never model parts.
 # Sliders in N-panel "Weird Homestead" (accordion sub-panels), debounced
 # live rebuild. Shared BioForge materials v2 from birth: the library
 # below is embedded between sync markers (edit the canonical
@@ -44,7 +48,7 @@
 bl_info = {
     "name": "BioForge Weird Homestead",
     "author": "Marlowe for Adam Bailey",
-    "version": (1, 5, 2),
+    "version": (1, 5, 3),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Homestead",
     "description": "1 m grown building tiles: root floor, chitin-glass "
@@ -1120,7 +1124,7 @@ WALL_W = 2.5                     # wall panel width (Adam ruling)
 WALL_H = 2.5                     # wall panel height
 HUMAN_H = 1.7
 RECIPES_USED = ["bark", "moss", "vine", "leaf", "carapace", "membrane",
-                "vein", "bone", "resin"]
+                "vein", "bone", "resin", "thorn"]  # thorn: briar wall (test caught missing dial)
 PIECES = ("ROOT_FLOOR", "CHITIN_GLASS", "BRIAR_WALL", "IRIS_SOCKET")
 PIECE_LABEL = {"ROOT_FLOOR": "RootFloor", "CHITIN_GLASS": "ChitinGlass",
                "BRIAR_WALL": "BriarWall", "IRIS_SOCKET": "IrisSocket"}
@@ -2531,12 +2535,14 @@ def build_human(p, location, parent):
     root = _empty("ScaleHuman_1.7m", location, "REFERENCE", parent=parent,
                   component="human")
     root["height_m"] = HUMAN_H
+    root["bf_export"] = False
     obj = _mesh_object("ScaleHuman_1.7m_Body", geo,
                        _plain_material("Homestead_ScaleHuman",
                                        (0.35, 0.45, 0.55)),
                        root, "REFERENCE", recipe="reference",
                        component="human")
     obj["height_m"] = HUMAN_H
+    obj["bf_export"] = False
     return root
 
 
@@ -2549,9 +2555,11 @@ def build_grid(p, location, parent, extent=2):
     root = _empty("ScaleGrid_1m", location, "REFERENCE", parent=parent,
                   component="grid")
     root["spacing_m"] = TILE
-    _mesh_object("ScaleGrid_1m_Lines", geo,
+    root["bf_export"] = False
+    lines = _mesh_object("ScaleGrid_1m_Lines", geo,
                  _plain_material("Homestead_ScaleGrid", (0.75, 0.72, 0.3)),
                  root, "REFERENCE", recipe="reference", component="grid")
+    lines["bf_export"] = False
     return root
 
 
@@ -2561,11 +2569,19 @@ def clear_homestead():
 
 
 def _apply_reference_visibility(p):
+    # References are viewport rulers, never model parts: hide_render
+    # stays True even when toggled on for a scale check, so glTF
+    # export (Renderable Objects) can never carry the sample guy or
+    # grid into a .glb. Defaults are OFF as the first line of defence.
     for obj in bpy.data.objects:
         if obj.name.startswith("ScaleHuman"):
-            obj.hide_viewport = obj.hide_render = not p.show_human
+            obj.hide_viewport = not p.show_human
+            obj.hide_render = True
+            obj["bf_export"] = False
         elif obj.name.startswith("ScaleGrid"):
-            obj.hide_viewport = obj.hide_render = not p.show_grid
+            obj.hide_viewport = not p.show_grid
+            obj.hide_render = True
+            obj["bf_export"] = False
 
 
 def _origin(p):
@@ -2960,10 +2976,10 @@ class WeirdHomesteadProps(bpy.types.PropertyGroup):
                                    "straight. Edge anchors never move, so "
                                    "seams keep meeting at any setting"),
         # scale references
-        "show_human": B(name="Show 1.7 m human", default=True,
-                        update=_reference_toggle),
-        "show_grid": B(name="Show 1 m grid", default=True,
-                       update=_reference_toggle),
+        "show_human": B(name="Show 1.7 m human (never exports)",
+                        default=False, update=_reference_toggle),
+        "show_grid": B(name="Show 1 m grid (never exports)",
+                       default=False, update=_reference_toggle),
         # shared BioForge material dials (all embedded recipes, so
         # folder overrides always have sliders)
         **bf_material_annotations(update=_mat_update),
@@ -3173,6 +3189,7 @@ class WEIRDHOMESTEAD_PT_scale(_Panel):
         lay.prop(p, "show_human")
         lay.prop(p, "show_grid")
         lay.label(text="Human crown = 1.70 m; grid = 1 m squares.")
+        lay.label(text="References never export to .glb.")
 
 
 class WEIRDHOMESTEAD_PT_materials(_Panel):

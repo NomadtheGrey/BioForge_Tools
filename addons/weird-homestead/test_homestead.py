@@ -17,7 +17,7 @@ import bioforge_weird_homestead as hs
 
 p = bpy.context.scene.weird_homestead
 print("VERSION", hs.bl_info["version"], "materials lib", hs.BF_MATERIALS_VERSION)
-assert hs.bl_info["version"] == (1, 5, 2)
+assert hs.bl_info["version"] == (1, 5, 3)
 assert hs.BF_OWNER == "weird_homestead"
 for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
           "member_size", "moss_amount", "vine_amount", "thorn_amount",
@@ -237,14 +237,18 @@ print("HUMAN height", round(hi.z - lo.z, 4), "lo.z", round(lo.z, 4))
 assert abs((hi.z - lo.z) - 1.7) < 0.01
 grid = bpy.data.objects["ScaleGrid_1m_Lines"]
 assert grid.parent["spacing_m"] == 1.0
-p.show_human = False
+# v1.5.3: references default OFF + render-hidden ALWAYS (never export)
+assert p.show_human is False and p.show_grid is False, "reference defaults must be OFF"
 assert human.hide_viewport and human.hide_render
+assert grid.hide_viewport and grid.hide_render
+assert human["bf_export"] is False and grid["bf_export"] is False
 p.show_human = True
-assert not human.hide_viewport
-p.show_grid = False
-assert grid.hide_viewport
+assert not human.hide_viewport and human.hide_render, "shown human must stay render-hidden"
 p.show_grid = True
-print("SCALE REFERENCE + TOGGLES OK")
+assert not grid.hide_viewport and grid.hide_render, "shown grid must stay render-hidden"
+p.show_human = False; p.show_grid = False
+assert human.hide_viewport and grid.hide_viewport
+print("SCALE REFERENCE + TOGGLES OK (default OFF, never exports)")
 
 # --- v1.1 slider variants: floor dials, fence gate/palette/shape --------
 p.piece='ROOT_FLOOR'; p.floor_root_count=34; p.floor_gap_fill='MIXED'

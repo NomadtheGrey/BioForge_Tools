@@ -27,7 +27,7 @@
 bl_info = {
     "name": "BioForge Weird Critter",
     "author": "Marlowe for Adam Bailey",
-    "version": (0, 4, 0),
+    "version": (0, 4, 1),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Critter",
     "description": "Proof critters with body/feel/animation sliders + sidecar vectors",
@@ -43,7 +43,7 @@ except ImportError:  # plain-python tests import the spec half only
     bpy = None
 
 COLL = "Weird Critter"
-ADDON_VERSION = "0.4.0"
+ADDON_VERSION = "0.4.1"
 
 # === BIOFORGE VECTORS BEGIN (synced from bioforge_vectors.py; edit there) ===
 # bioforge_vectors.py -- canonical shared BioForge critter vector library.
@@ -1318,7 +1318,7 @@ DEFAULT_PARAMS = {
     "smell": 0.3, "smell_drift_m": 8.0, "smell_wind": 0.5,
     "light_sensitivity": 0.5, "light_preference": 0.0,
     "state": "hop", "phase_t": 0.0,
-    "show_silhouette": True,
+    "show_silhouette": False,  # v0.4.1: reference defaults OFF, never exports
 }
 
 # Feel -> (recipe, base color) for first-build color. Recipes name the
@@ -1806,8 +1806,9 @@ if bpy is not None:
                             default="hop", update=_pose)
         phase_t: FloatProperty(name="Phase", default=0.0, min=0.0, max=1.0,
                                update=_pose)
-        show_silhouette: BoolProperty(name="Human silhouette (1.7 m)",
-                                      default=True, update=_rebuild)
+        show_silhouette: BoolProperty(
+            name="Human silhouette 1.7 m (never exports)",
+            default=False, update=_rebuild)
 
     def params_from_props(props):
         return {key: getattr(props, key) for key in DEFAULT_PARAMS}
@@ -1894,6 +1895,11 @@ if bpy is not None:
                     "BF Reference", (0.25, 0.25, 0.28), 0.0, 0.0))
                 obj["bf_component"] = "reference"
                 obj["bf_anim"] = "reference"
+                # Viewport ruler only: render-hidden always, so glTF
+                # export (Renderable Objects) excludes it even when
+                # toggled on for a scale check (Adam, 2026-12-18).
+                obj.hide_render = True
+                obj["bf_export"] = False
         context.scene.weird_critter_built = True
         apply_pose(context)
         return coll

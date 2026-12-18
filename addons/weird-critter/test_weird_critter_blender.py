@@ -21,7 +21,7 @@ for kind in ("spheres", "pogo", "quadruped"):
     check(kind + " all tagged", all(o.get("bf_component") and o.get("bf_feel") and o.get("bf_recipe") and o.get("bf_anim") for o in critters))
     check(kind + " colored", all(o.data.materials for o in critters))
     ref = [o for o in coll.objects if o.get("bf_anim") == "reference"]
-    check(kind + " silhouette present", len(ref) == 2)
+    check(kind + " silhouette absent by default (never exports)", len(ref) == 0)
 # live slider update: size change rebuilds bigger
 props.kind = "spheres"; props.size_m = 0.6
 bpy.ops.weird_critter.build()
@@ -39,7 +39,11 @@ check("phase scrub poses", abs(z1 - z0) > 0.001)
 props.show_silhouette = False
 check("silhouette off", not [o for o in bpy.data.collections["Weird Critter"].objects if o.get("bf_anim") == "reference"])
 props.show_silhouette = True
-check("silhouette back on", bool([o for o in bpy.data.collections["Weird Critter"].objects if o.get("bf_anim") == "reference"]))
+_ref = [o for o in bpy.data.collections["Weird Critter"].objects if o.get("bf_anim") == "reference"]
+check("silhouette back on", bool(_ref))
+check("silhouette render-hidden + bf_export False",
+      all(o.hide_render and o.get("bf_export") is False for o in _ref))
+props.show_silhouette = False
 # sidecar export
 bpy.ops.weird_critter.export_sidecar()
 out = pathlib.Path.home() / "BioForge Critters" / "proof_spheres.json"
