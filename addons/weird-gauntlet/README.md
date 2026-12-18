@@ -190,7 +190,9 @@ so it installs as one file. Credit J-Toastie wherever the gauntlet ships.
   the wrist (min rib-to-hand radial clearance 0.066 in test). Still
   clean/smooth, not gnarled/lashed.
 - Scales only on cuff, not knuckle/back plates yet.
-- Pulse is Blender-only; GLB export carries geometry + flat colours.
+- Pulse is Blender-only; GLB export carries geometry + baked final
+  vertex colours (v1.5.2 export-safe: Col COLOR_0 bark/rim/vein,
+  dim emission). Export with Custom Properties + Vertex Colors on.
 - Tested headless Blender 4.2.23 (v1.4: `test_v14.py` PASS, plus
   plain-script run); GUI install follows standard 4.2 flow. Panel/
   preferences draw itself was not exercised headless — the smart

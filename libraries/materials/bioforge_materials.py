@@ -61,7 +61,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.2.1"
+BF_MATERIALS_VERSION = "2.2.2"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -877,10 +877,17 @@ def _bf_apply(mat, recipe, props):
             if n in inp and inp[n].links:
                 inp[n].default_value = value
                 return
+    # bf_emission_dim: addons whose emission strength is graph-driven
+    # (pulse masks) set this so the constant emission colour stays
+    # dim -- glTF folds the strength graph at mask=1, so a full-
+    # strength colour exports as a uniform wash (2026-12-18 gauntlet/
+    # forge grey-base fix). Godot feel_office owns the real glow.
+    dim = float(mat.get("bf_emission_dim", 1.0))
+    emission = tuple(c * dim for c in rec["emission"])
     set_in(["Base Color"], (*color, 1.0))
     set_default_behind_link(["Base Color"], (*color, 1.0))
     set_default_behind_link(["Emission Color", "Emission"],
-                            (*rec["emission"], 1.0))
+                            (*emission, 1.0))
     set_in(["Roughness"], max(0.03, 1.0 - gloss * 0.97))
     # Clearcoat scales with gloss for recipes that have it (carapace etc).
     set_in(["Coat Weight", "Clearcoat"], rec["clearcoat"] * gloss)
@@ -888,7 +895,7 @@ def _bf_apply(mat, recipe, props):
     set_in(["Subsurface Weight", "Subsurface"], sss)
     set_in(["Transmission Weight", "Transmission"], rec["transmission"])
     if rec["emission_strength"]:
-        set_in(["Emission Color", "Emission"], (*rec["emission"], 1.0))
+        set_in(["Emission Color", "Emission"], (*emission, 1.0))
         # Don't stomp a driven/animated emission strength.
         if "Emission Strength" in inp and not inp["Emission Strength"].links \
                 and not mat.node_tree.animation_data:
@@ -899,7 +906,12 @@ def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
                      color_override=None):
     """Get-or-create a material from a recipe. Auto-scans the materials
     folder first, so builds pick up JSON edits. vertex_color=True
-    multiplies base colour by the 'Col' attribute (BioForge convention)."""
+    drives Base Color straight from the 'Col' vertex colours, which
+    must therefore carry FINAL colour (recipe colour baked in at
+    build; bf_bake_base records it so live colour-dial moves can
+    rescale Col -- see bf_refresh_materials). The old palette x
+    shade-Col multiply graph exported white base x grey shade to
+    Godot (2026-12-18 gauntlet/forge fix, same as overgrowth)."""
     bf_scan_recipes(props, owner or _BF["owner"])
     if recipe not in bf_all_recipes():
         print(f"BioForge materials: unknown recipe {recipe!r}; "
@@ -919,14 +931,14 @@ def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
     if vertex_color and not any(n.type == "VERTEX_COLOR" for n in nt.nodes):
         vc = nt.nodes.new("ShaderNodeVertexColor")
         vc.layer_name = "Col"; vc.location = (-420, 0)
-        mix = nt.nodes.new("ShaderNodeMixRGB")
-        mix.blend_type = "MULTIPLY"; mix.inputs["Fac"].default_value = 1.0
-        mix.location = (-200, 0)
         rec, gloss, color, sss = _bf_values(recipe, props)
-        mix.inputs["Color1"].default_value = (*color, 1.0)
-        nt.links.new(vc.outputs["Color"], mix.inputs["Color2"])
-        nt.links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
+        # Col is final colour; socket default is the recipe colour so
+        # anything reading the unlinked value stays sane. Exported
+        # baseColorFactor stays white, COLOR_0 carries the colour.
+        bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+        nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
         mat["bf_vertex_color"] = True
+        mat["bf_bake_base"] = [float(c) for c in color[:3]]
     _bf_apply(mat, recipe, props)
     if color_override is not None:
         mat.diffuse_color = (*color_override, 1.0)
@@ -945,12 +957,30 @@ def bf_refresh_materials(props, owner):
         if mat.get("bf_owner") == owner and mat.get("bf_recipe"):
             _bf_apply(mat, mat["bf_recipe"], props)
             mat["bf_source"] = bf_recipe_source(mat["bf_recipe"])
-            # Vertex-colour multiply tint follows the colour dial too.
+            # Baked final colour follows the colour dial too: rescale
+            # Col by new/baked per channel (no rebuild/regrow), the
+            # overgrowth _sync_material_nodes pattern.
             if mat.get("bf_vertex_color") and mat.use_nodes:
                 rec, gloss, color, sss = _bf_values(mat["bf_recipe"], props)
-                for n in mat.node_tree.nodes:
-                    if n.type == "MIX_RGB" and n.blend_type == "MULTIPLY":
-                        n.inputs["Color1"].default_value = (*color, 1.0)
+                baked = mat.get("bf_bake_base")
+                if baked is not None and any(
+                        abs(color[k] - baked[k]) > 1e-6 for k in range(3)):
+                    ratio = [color[k] / baked[k] if baked[k] > 1e-6
+                             else 1.0 for k in range(3)]
+                    for ob in bpy.data.objects:
+                        if ob.type != 'MESH' or mat.name not in [
+                                sl.material.name if sl.material else ""
+                                for sl in ob.material_slots]:
+                            continue
+                        col_attr = ob.data.attributes.get("Col")
+                        if col_attr is None:
+                            continue
+                        for d in col_attr.data:
+                            c = list(d.color)
+                            for k in range(3):
+                                c[k] = max(0.0, min(1.0, c[k] * ratio[k]))
+                            d.color = c
+                    mat["bf_bake_base"] = [float(c) for c in color[:3]]
 
 
 # --------------------------------------------------------------------------

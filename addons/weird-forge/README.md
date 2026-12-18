@@ -231,7 +231,8 @@ previous forge; other objects in the scene are untouched.
   worktop now shares the shell's glossy carapace instead of its own
   satin finish (grain still sets it apart).
 - Pulse + transmission + clearcoat are Blender-only; GLB export
-  carries geometry + flat colours (bake needed for Godot, same as
-  siblings).
+  carries geometry + baked final vertex colours (v1.5.2
+  export-safe: Col COLOR_0 recipe x shade x grain, dim pulse
+  emission). Export with Custom Properties + Vertex Colors on.
 - Tested headless Blender 4.2.23; GUI install follows the standard
   4.2 flow.

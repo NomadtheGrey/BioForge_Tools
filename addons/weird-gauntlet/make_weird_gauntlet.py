@@ -24,6 +24,10 @@
 # bf_undefined_components()): hand -> sinewy, cuff -> barky,
 # mount -> hard. shell (glossy, via the library's feel aliases) and
 # scale/rib/knob feels are defined in the library.
+# v1.5.2: export-safe materials (materials v2.2.2) -- shell/cuff Col
+# baked final colour via VertexColor direct, constant dim emission;
+# Godot no longer gets a grey shell / green wash. Export ticks:
+# Custom Properties + Vertex Colors.
 # v1.4: runtime materials v2 -- recipe .json folder picked in the addon
 # preferences (or ~/BioForge Materials) overrides the embedded recipes
 # with no zip rebuild; Reload Materials button; smart Materials
@@ -32,7 +36,7 @@
 bl_info = {
     "name": "BioForge Weird Gauntlet",
     "author": "Marlowe for Adam Bailey (hand: J-Toastie, CC-BY 3.0)",
-    "version": (1, 5, 1),
+    "version": (1, 5, 2),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Gauntlet",
     "description": "Parametric living gauntlet: hand toggle, finger cutoff, "
@@ -108,7 +112,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.2.1"
+BF_MATERIALS_VERSION = "2.2.2"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -924,10 +928,17 @@ def _bf_apply(mat, recipe, props):
             if n in inp and inp[n].links:
                 inp[n].default_value = value
                 return
+    # bf_emission_dim: addons whose emission strength is graph-driven
+    # (pulse masks) set this so the constant emission colour stays
+    # dim -- glTF folds the strength graph at mask=1, so a full-
+    # strength colour exports as a uniform wash (2026-12-18 gauntlet/
+    # forge grey-base fix). Godot feel_office owns the real glow.
+    dim = float(mat.get("bf_emission_dim", 1.0))
+    emission = tuple(c * dim for c in rec["emission"])
     set_in(["Base Color"], (*color, 1.0))
     set_default_behind_link(["Base Color"], (*color, 1.0))
     set_default_behind_link(["Emission Color", "Emission"],
-                            (*rec["emission"], 1.0))
+                            (*emission, 1.0))
     set_in(["Roughness"], max(0.03, 1.0 - gloss * 0.97))
     # Clearcoat scales with gloss for recipes that have it (carapace etc).
     set_in(["Coat Weight", "Clearcoat"], rec["clearcoat"] * gloss)
@@ -935,7 +946,7 @@ def _bf_apply(mat, recipe, props):
     set_in(["Subsurface Weight", "Subsurface"], sss)
     set_in(["Transmission Weight", "Transmission"], rec["transmission"])
     if rec["emission_strength"]:
-        set_in(["Emission Color", "Emission"], (*rec["emission"], 1.0))
+        set_in(["Emission Color", "Emission"], (*emission, 1.0))
         # Don't stomp a driven/animated emission strength.
         if "Emission Strength" in inp and not inp["Emission Strength"].links \
                 and not mat.node_tree.animation_data:
@@ -946,7 +957,12 @@ def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
                      color_override=None):
     """Get-or-create a material from a recipe. Auto-scans the materials
     folder first, so builds pick up JSON edits. vertex_color=True
-    multiplies base colour by the 'Col' attribute (BioForge convention)."""
+    drives Base Color straight from the 'Col' vertex colours, which
+    must therefore carry FINAL colour (recipe colour baked in at
+    build; bf_bake_base records it so live colour-dial moves can
+    rescale Col -- see bf_refresh_materials). The old palette x
+    shade-Col multiply graph exported white base x grey shade to
+    Godot (2026-12-18 gauntlet/forge fix, same as overgrowth)."""
     bf_scan_recipes(props, owner or _BF["owner"])
     if recipe not in bf_all_recipes():
         print(f"BioForge materials: unknown recipe {recipe!r}; "
@@ -966,14 +982,14 @@ def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
     if vertex_color and not any(n.type == "VERTEX_COLOR" for n in nt.nodes):
         vc = nt.nodes.new("ShaderNodeVertexColor")
         vc.layer_name = "Col"; vc.location = (-420, 0)
-        mix = nt.nodes.new("ShaderNodeMixRGB")
-        mix.blend_type = "MULTIPLY"; mix.inputs["Fac"].default_value = 1.0
-        mix.location = (-200, 0)
         rec, gloss, color, sss = _bf_values(recipe, props)
-        mix.inputs["Color1"].default_value = (*color, 1.0)
-        nt.links.new(vc.outputs["Color"], mix.inputs["Color2"])
-        nt.links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
+        # Col is final colour; socket default is the recipe colour so
+        # anything reading the unlinked value stays sane. Exported
+        # baseColorFactor stays white, COLOR_0 carries the colour.
+        bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+        nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
         mat["bf_vertex_color"] = True
+        mat["bf_bake_base"] = [float(c) for c in color[:3]]
     _bf_apply(mat, recipe, props)
     if color_override is not None:
         mat.diffuse_color = (*color_override, 1.0)
@@ -992,12 +1008,30 @@ def bf_refresh_materials(props, owner):
         if mat.get("bf_owner") == owner and mat.get("bf_recipe"):
             _bf_apply(mat, mat["bf_recipe"], props)
             mat["bf_source"] = bf_recipe_source(mat["bf_recipe"])
-            # Vertex-colour multiply tint follows the colour dial too.
+            # Baked final colour follows the colour dial too: rescale
+            # Col by new/baked per channel (no rebuild/regrow), the
+            # overgrowth _sync_material_nodes pattern.
             if mat.get("bf_vertex_color") and mat.use_nodes:
                 rec, gloss, color, sss = _bf_values(mat["bf_recipe"], props)
-                for n in mat.node_tree.nodes:
-                    if n.type == "MIX_RGB" and n.blend_type == "MULTIPLY":
-                        n.inputs["Color1"].default_value = (*color, 1.0)
+                baked = mat.get("bf_bake_base")
+                if baked is not None and any(
+                        abs(color[k] - baked[k]) > 1e-6 for k in range(3)):
+                    ratio = [color[k] / baked[k] if baked[k] > 1e-6
+                             else 1.0 for k in range(3)]
+                    for ob in bpy.data.objects:
+                        if ob.type != 'MESH' or mat.name not in [
+                                sl.material.name if sl.material else ""
+                                for sl in ob.material_slots]:
+                            continue
+                        col_attr = ob.data.attributes.get("Col")
+                        if col_attr is None:
+                            continue
+                        for d in col_attr.data:
+                            c = list(d.color)
+                            for k in range(3):
+                                c[k] = max(0.0, min(1.0, c[k] * ratio[k]))
+                            d.color = c
+                    mat["bf_bake_base"] = [float(c) for c in color[:3]]
 
 
 # --------------------------------------------------------------------------
@@ -1493,8 +1527,12 @@ def vertex_normals(verts, faces):
 # Component -> recipe: hand=skin, shell=vein (wet sheen; its colour
 # dial is the glow colour), cuff=bark (matte rootwood), scales=leaf,
 # bone ribs/mounts=bone (satin). Bark colour is the shell/cuff base:
-# Col is baked as a multiply pattern (white base, dark rim, vein core
-# ratios) so the bark/vein colour dials stay live without a rebuild.
+# Col is baked as FINAL colour (bark base -> dark rim -> vein core)
+# riding a VertexColor node straight to Base Color, so glTF exports
+# it as COLOR_0 (the old BarkBaseColor x Col-ratio multiply graph
+# exported white base x near-neutral shade = grey shell in Godot,
+# 2026-12-18). Bark/vein dials stay live: _mat_update recomputes
+# Col from the vein_mask attribute, no rebuild.
 # Recipes this add-on builds with. The Materials panel itself is
 # unrestricted (dials exist for every embedded recipe, so folder
 # overrides always have sliders); the smart present-in-scene filter
@@ -1505,14 +1543,30 @@ BF_OWNER = "weird_gauntlet"
 def _mat_update(self, context):
     """Materials accordion dials: live refresh, no rebuild."""
     bf_refresh_materials(self, BF_OWNER)
+    # shell/cuff Col is baked final colour: recompute from vein_mask
+    # so bark/vein colour dials stay live without a rebuild.
+    for ob in bpy.data.objects:
+        if ob.type != 'MESH' or "vein_mask" not in ob.data.attributes:
+            continue
+        if not any(sl.material and sl.material.get("bf_owner") == BF_OWNER
+                   and sl.material.get("bf_recipe") in ("vein", "bark")
+                   for sl in ob.material_slots):
+            continue
+        mask = [d.value for d in ob.data.attributes["vein_mask"].data]
+        _bake_vein_col(ob, self, mask)
     for mat in bpy.data.materials:
         if mat.get("bf_owner") != BF_OWNER or not mat.use_nodes:
             continue
-        for n in mat.node_tree.nodes:
-            if n.type == "RGB" and n.name == "BarkBaseColor":
-                n.outputs[0].default_value = (*self.mat_bark_color[:3], 1)
-            elif n.type == "RGB" and n.name == "VeinEmitColor":
-                n.outputs[0].default_value = (*self.mat_vein_color[:3], 1)
+        if mat.get("bf_recipe") in ("vein", "bark"):
+            # constant dim emission colour (strength graph folds on
+            # export; see vein_skin_mat)
+            bsdf = next((n for n in mat.node_tree.nodes
+                         if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is not None:
+                bsdf.inputs["Emission Color"].default_value = (
+                    *(c * 0.10 for c in self.mat_vein_color[:3]), 1)
+                bsdf.inputs["Base Color"].default_value = (
+                    *self.mat_bark_color[:3], 1)
         if mat.get("bf_recipe") == "vein":
             # solid-view colour = bark base, not glow green
             mat.diffuse_color = (*self.mat_bark_color[:3], 1)
@@ -1525,11 +1579,13 @@ def _mat_update(self, context):
                     (*self.mat_vein_color[:3], 1)
 
 def vein_skin_mat(p, name, recipe):
-    """Veined shell/cuff material on a shared recipe: Col multiply
-    pattern x bark base colour, vein_glow emission pulsed by
-    pulse_phase (branch depth). Recipe dials drive roughness /
-    subsurface / coat via _bf_apply (linked inputs untouched, so the
-    pulse driver and emission graph survive refreshes)."""
+    """Veined shell/cuff material on a shared recipe: Col final
+    colour (bark -> rim -> vein core, baked in apply_veins) via
+    VertexColor straight to Base Color, vein_glow emission pulsed
+    by pulse_phase (branch depth) through a constant DIM emission
+    colour -- glTF folds the strength graph at mask=1, so full
+    vein colour exported as a green wash. Recipe dials drive
+    roughness / subsurface / coat via _bf_apply."""
     m = bf_make_material(name, recipe, p, owner=BF_OWNER)
     nt = m.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -1543,14 +1599,9 @@ def vein_skin_mat(p, name, recipe):
     def N(t, x, y):
         n = nt.nodes.new(t); n.location = (x, y); return n
     def L(a, ao, b, bi): nt.links.new(a.outputs[ao], b.inputs[bi])
-    col = N("ShaderNodeAttribute", -600, 200); col.attribute_name = "Col"
-    base = N("ShaderNodeRGB", -600, 380); base.name = "BarkBaseColor"
-    base.label = "BarkBaseColor"
-    base.outputs[0].default_value = (*p.mat_bark_color[:3], 1)
-    mix = N("ShaderNodeMixRGB", -380, 260)
-    mix.blend_type = "MULTIPLY"; mix.inputs["Fac"].default_value = 1.0
-    L(base, "Color", mix, "Color1"); L(col, "Color", mix, "Color2")
-    L(mix, "Color", bsdf, "Base Color")
+    col = N("ShaderNodeVertexColor", -600, 200); col.layer_name = "Col"
+    bsdf.inputs["Base Color"].default_value = (*p.mat_bark_color[:3], 1)
+    L(col, "Color", bsdf, "Base Color")
     glow = N("ShaderNodeAttribute", -600, -60); glow.attribute_name = "vein_glow"
     phase = N("ShaderNodeAttribute", -600, -260); phase.attribute_name = "pulse_phase"
     # wave = 0.30 + 0.85 * (0.5+0.5*sin(phase*2pi - time))^2  (or flat)
@@ -1577,10 +1628,12 @@ def vein_skin_mat(p, name, recipe):
     gain = N("ShaderNodeMath", 320, -80); gain.operation = 'MULTIPLY'
     gain.inputs[1].default_value = 0.95 * p.blood_glow if p.vein_glow_on else 0.0
     L(estr, 0, gain, 0); L(gain, 0, bsdf, "Emission Strength")
-    emit = N("ShaderNodeRGB", 200, 60); emit.name = "VeinEmitColor"
-    emit.label = "VeinEmitColor"
-    emit.outputs[0].default_value = (*p.mat_vein_color[:3], 1)
-    L(emit, "Color", bsdf, "Emission Color")
+    # constant dim emission colour + strength graph: exporter-safe.
+    # bf_emission_dim keeps _bf_apply refreshes from stomping it back
+    # to full recipe emission; _mat_update re-aims it at the dial.
+    m["bf_emission_dim"] = 0.10
+    bsdf.inputs["Emission Color"].default_value = (
+        *(c * 0.10 for c in p.mat_vein_color[:3]), 1)
     # frame driver on PulseTime (pulse travels trunk -> twig)
     nt.animation_data_clear()
     drv = time.outputs[0].driver_add("default_value").driver
@@ -1589,9 +1642,12 @@ def vein_skin_mat(p, name, recipe):
     var.targets[0].id_type = 'SCENE'; var.targets[0].id = bpy.context.scene
     var.targets[0].data_path = "frame_current"
     drv.expression = f"frame * 0.09 * {p.pulse_speed:.3f}"
-    # recipe finish (roughness/subsurface/coat) from the dials;
-    # linked Base/Emission inputs are left alone by _bf_apply
+    # recipe finish (roughness/subsurface/coat) from the dials
     _bf_apply(m, recipe, p)
+    # _bf_apply writes recipe emission x dim; re-aim at the vein dial
+    bsdf.inputs["Emission Color"].default_value = (
+        *(c * 0.10 for c in p.mat_vein_color[:3]), 1)
+    bsdf.inputs["Base Color"].default_value = (*p.mat_bark_color[:3], 1)
     m.diffuse_color = (*p.mat_bark_color[:3], 1)
     return m
 
@@ -1738,6 +1794,29 @@ def vein_segments(p):
                        0.027, rng.uniform(0.2, 0.45), 1, 0.3 + 0.3 * distal)
     return segs
 
+def _bake_vein_col(ob, p, mask):
+    """Col = FINAL colour: bark base -> dark rim -> vein core, from
+    the vein mask + bark/vein colour dials. Export-safe COLOR_0;
+    called at build (apply_veins) and on dial moves (_mat_update,
+    mask read back from the vein_mask attribute)."""
+    import numpy as np
+    me = ob.data
+    mask = np.asarray(mask, dtype=np.float64)
+    n = len(mask)
+    bark = np.array(p.mat_bark_color[:3], dtype=np.float64)
+    rim = np.array((0.02, 0.05, 0.02))
+    core = np.array(p.mat_vein_color[:3], dtype=np.float64) * 0.55
+    col = np.tile(bark, (n, 1))
+    rim_m = np.clip(mask * 1.6, 0, 1)[:, None]
+    col = col * (1 - rim_m) + rim * rim_m
+    core_m = np.clip((mask - 0.55) / 0.45, 0, 1)[:, None] ** 1.5
+    col = col * (1 - core_m) + core * core_m
+    rgba = np.hstack([np.clip(col, 0, 1), np.ones((n, 1))]).astype(np.float32)
+    if "Col" in me.attributes: me.attributes.remove(me.attributes["Col"])
+    attr = me.color_attributes.new("Col", 'FLOAT_COLOR', 'POINT')
+    attr.data.foreach_set("color", rgba.reshape(-1))
+    me.update()
+
 def apply_veins(ob, p, segs):
     """Bake vein mask/glow/phase into attributes; carve channel."""
     import numpy as np
@@ -1778,23 +1857,7 @@ def apply_veins(ob, p, segs):
     carve = (mask * 0.016 * p.vein_relief)
     co2 = co - no * carve[:, None]
     me.vertices.foreach_set("co", co2.reshape(-1).astype(np.float32))
-    # Col: multiply pattern over the bark base colour (shader mixes
-    # BarkBaseColor x Col) -- white base -> dark rim -> vein core, as
-    # ratios so bark/vein colour dials stay live. At build-time dial
-    # values this reproduces the old absolute colours.
-    bark = np.maximum(np.array(p.mat_bark_color[:3]), 0.01)
-    base = np.ones(3)
-    rim = np.array((0.02, 0.05, 0.02)) / bark
-    core = np.array(p.mat_vein_color[:3]) * 0.55 / bark
-    col = np.tile(base, (n, 1))
-    rim_m = np.clip(mask * 1.6, 0, 1)[:, None]
-    col = col * (1 - rim_m) + rim * rim_m
-    core_m = np.clip((mask - 0.55) / 0.45, 0, 1)[:, None] ** 1.5
-    col = col * (1 - core_m) + core * core_m
-    rgba = np.hstack([col, np.ones((n, 1))]).astype(np.float32)
-    if "Col" in me.attributes: me.attributes.remove(me.attributes["Col"])
-    attr = me.color_attributes.new("Col", 'FLOAT_COLOR', 'POINT')
-    attr.data.foreach_set("color", rgba.reshape(-1))
+    _bake_vein_col(ob, p, mask)
     for name, vals in (("vein_glow", np.clip((mask-0.55)/0.45, 0, 1) ** 1.5),
                        ("vein_mask", mask), ("pulse_phase", phase)):
         if name in me.attributes: me.attributes.remove(me.attributes[name])

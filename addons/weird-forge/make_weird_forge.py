@@ -26,6 +26,10 @@
 # pre-registered for every embedded recipe, built parts are tagged
 # (bf_tag_object) and the Materials accordion shows only components
 # present in the scene (Show all overrides).
+# v1.5.2: export-safe materials (materials v2.2.2) -- Col baked
+# final colour (recipe x shade x grain) via VertexColor direct,
+# constant dim pulse emission; Godot no longer gets grey branches.
+# Export ticks: Custom Properties + Vertex Colors.
 # v1.5: object tagging retrofit (materials lib v2.1.0) -- every
 # generated object (chamber light included) is tagged at build with
 # bf_component / bf_feel / bf_recipe (+ bf_material legacy alias,
@@ -38,7 +42,7 @@
 bl_info = {
     "name": "BioForge Weird Forge",
     "author": "Marlowe for Adam Bailey",
-    "version": (1, 5, 1),
+    "version": (1, 5, 2),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Forge",
     "description": "Mossy-branch Bio-Forge Station: split carapace "
@@ -112,7 +116,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.2.1"
+BF_MATERIALS_VERSION = "2.2.2"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -928,10 +932,17 @@ def _bf_apply(mat, recipe, props):
             if n in inp and inp[n].links:
                 inp[n].default_value = value
                 return
+    # bf_emission_dim: addons whose emission strength is graph-driven
+    # (pulse masks) set this so the constant emission colour stays
+    # dim -- glTF folds the strength graph at mask=1, so a full-
+    # strength colour exports as a uniform wash (2026-12-18 gauntlet/
+    # forge grey-base fix). Godot feel_office owns the real glow.
+    dim = float(mat.get("bf_emission_dim", 1.0))
+    emission = tuple(c * dim for c in rec["emission"])
     set_in(["Base Color"], (*color, 1.0))
     set_default_behind_link(["Base Color"], (*color, 1.0))
     set_default_behind_link(["Emission Color", "Emission"],
-                            (*rec["emission"], 1.0))
+                            (*emission, 1.0))
     set_in(["Roughness"], max(0.03, 1.0 - gloss * 0.97))
     # Clearcoat scales with gloss for recipes that have it (carapace etc).
     set_in(["Coat Weight", "Clearcoat"], rec["clearcoat"] * gloss)
@@ -939,7 +950,7 @@ def _bf_apply(mat, recipe, props):
     set_in(["Subsurface Weight", "Subsurface"], sss)
     set_in(["Transmission Weight", "Transmission"], rec["transmission"])
     if rec["emission_strength"]:
-        set_in(["Emission Color", "Emission"], (*rec["emission"], 1.0))
+        set_in(["Emission Color", "Emission"], (*emission, 1.0))
         # Don't stomp a driven/animated emission strength.
         if "Emission Strength" in inp and not inp["Emission Strength"].links \
                 and not mat.node_tree.animation_data:
@@ -950,7 +961,12 @@ def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
                      color_override=None):
     """Get-or-create a material from a recipe. Auto-scans the materials
     folder first, so builds pick up JSON edits. vertex_color=True
-    multiplies base colour by the 'Col' attribute (BioForge convention)."""
+    drives Base Color straight from the 'Col' vertex colours, which
+    must therefore carry FINAL colour (recipe colour baked in at
+    build; bf_bake_base records it so live colour-dial moves can
+    rescale Col -- see bf_refresh_materials). The old palette x
+    shade-Col multiply graph exported white base x grey shade to
+    Godot (2026-12-18 gauntlet/forge fix, same as overgrowth)."""
     bf_scan_recipes(props, owner or _BF["owner"])
     if recipe not in bf_all_recipes():
         print(f"BioForge materials: unknown recipe {recipe!r}; "
@@ -970,14 +986,14 @@ def bf_make_material(name, recipe, props=None, owner="", vertex_color=False,
     if vertex_color and not any(n.type == "VERTEX_COLOR" for n in nt.nodes):
         vc = nt.nodes.new("ShaderNodeVertexColor")
         vc.layer_name = "Col"; vc.location = (-420, 0)
-        mix = nt.nodes.new("ShaderNodeMixRGB")
-        mix.blend_type = "MULTIPLY"; mix.inputs["Fac"].default_value = 1.0
-        mix.location = (-200, 0)
         rec, gloss, color, sss = _bf_values(recipe, props)
-        mix.inputs["Color1"].default_value = (*color, 1.0)
-        nt.links.new(vc.outputs["Color"], mix.inputs["Color2"])
-        nt.links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
+        # Col is final colour; socket default is the recipe colour so
+        # anything reading the unlinked value stays sane. Exported
+        # baseColorFactor stays white, COLOR_0 carries the colour.
+        bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+        nt.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
         mat["bf_vertex_color"] = True
+        mat["bf_bake_base"] = [float(c) for c in color[:3]]
     _bf_apply(mat, recipe, props)
     if color_override is not None:
         mat.diffuse_color = (*color_override, 1.0)
@@ -996,12 +1012,30 @@ def bf_refresh_materials(props, owner):
         if mat.get("bf_owner") == owner and mat.get("bf_recipe"):
             _bf_apply(mat, mat["bf_recipe"], props)
             mat["bf_source"] = bf_recipe_source(mat["bf_recipe"])
-            # Vertex-colour multiply tint follows the colour dial too.
+            # Baked final colour follows the colour dial too: rescale
+            # Col by new/baked per channel (no rebuild/regrow), the
+            # overgrowth _sync_material_nodes pattern.
             if mat.get("bf_vertex_color") and mat.use_nodes:
                 rec, gloss, color, sss = _bf_values(mat["bf_recipe"], props)
-                for n in mat.node_tree.nodes:
-                    if n.type == "MIX_RGB" and n.blend_type == "MULTIPLY":
-                        n.inputs["Color1"].default_value = (*color, 1.0)
+                baked = mat.get("bf_bake_base")
+                if baked is not None and any(
+                        abs(color[k] - baked[k]) > 1e-6 for k in range(3)):
+                    ratio = [color[k] / baked[k] if baked[k] > 1e-6
+                             else 1.0 for k in range(3)]
+                    for ob in bpy.data.objects:
+                        if ob.type != 'MESH' or mat.name not in [
+                                sl.material.name if sl.material else ""
+                                for sl in ob.material_slots]:
+                            continue
+                        col_attr = ob.data.attributes.get("Col")
+                        if col_attr is None:
+                            continue
+                        for d in col_attr.data:
+                            c = list(d.color)
+                            for k in range(3):
+                                c[k] = max(0.0, min(1.0, c[k] * ratio[k]))
+                            d.color = c
+                    mat["bf_bake_base"] = [float(c) for c in color[:3]]
 
 
 # --------------------------------------------------------------------------
@@ -1488,15 +1522,16 @@ class Acc:
         self.add(verts, faces, colors)
 
 # ---------------- materials ----------------
-# Shared BioForge recipes via bf_make_material: 'Col' vertex-colour
-# multiply, gloss/colour/subsurface dials in the Materials accordion,
-# live refresh under owner "weird_forge" (no regrow on dial drag).
-# Forge-only extras layered on top of the recipe material:
-# procedural bark grain, and the seam pulse (glow attribute x a
-# frame-driver wave, the gauntlet/iris PulseTime pattern). Pulse
-# emission colour is the vein recipe's glow green scaled to the
-# old seam colour's intensity (unscaled it blows out mint), except resin,
-# which keeps its own amber recipe emission.
+# Shared BioForge recipes via bf_make_material vertex_color=True:
+# 'Col' carries FINAL colour (recipe colour x shade x grain baked
+# in mesh_object) straight to Base Color, so glTF exports COLOR_0
+# colour instead of white base x grey shade (2026-12-18 Godot
+# grey-branch fix). Gloss/colour/subsurface dials in the Materials
+# accordion, live refresh under owner "weird_forge" (colour dials
+# rescale Col, no regrow). Forge-only extras: bark grain (baked
+# into Col + bump node) and the seam pulse (glow attribute x a
+# frame-driver wave) through a constant DIM emission colour --
+# glTF folds the strength graph at mask=1.
 def forge_mat(name, recipe, p, pulse=None, grain=0.0):
     existing = bpy.data.materials.get(name)
     if existing is not None and existing.use_nodes:
@@ -1511,35 +1546,19 @@ def forge_mat(name, recipe, p, pulse=None, grain=0.0):
     def N(t, x, y):
         n = nt.nodes.new(t); n.location = (x, y); return n
     def L(a, ao, b, bi): nt.links.new(a.outputs[ao], b.inputs[bi])
+    m["bf_grain"] = float(grain)
     if grain > 0:
-        # procedural bark grain over the vertex-colour ridges: object-
-        # space noise darkens furrows further and bumps the surface.
-        # (Object coords: the merged parts sit at the origin, so
-        # scale is world-true.) Inserted between the recipe's
-        # vertex-colour multiply and the Principled node; the grain
-        # mix's own colour input is linked, so live refresh (which
-        # rewrites multiply tints) leaves it alone.
+        # Bark grain: the colour darkening is baked into Col in
+        # mesh_object (noise ramp approximated per-vertex, export-
+        # safe); the shader keeps only the bump. The old noise-ramp
+        # multiply graph between Col and Base Color exported as
+        # white base x grey shade.
         tc = N("ShaderNodeTexCoord", -760, -360)
         nz = N("ShaderNodeTexNoise", -560, -360)
         nz.inputs["Scale"].default_value = 7.0
         nz.inputs["Detail"].default_value = 5.0
         nz.inputs["Roughness"].default_value = 0.75
         L(tc, "Object", nz, "Vector")
-        ramp = N("ShaderNodeValToRGB", -340, -360)
-        ramp.color_ramp.elements[0].position = 0.32
-        ramp.color_ramp.elements[0].color = (0.42, 0.38, 0.34, 1)
-        ramp.color_ramp.elements[1].position = 0.72
-        ramp.color_ramp.elements[1].color = (1.12, 1.05, 0.95, 1)
-        L(nz, "Fac", ramp, "Fac")
-        gmix = N("ShaderNodeMixRGB", -60, -140)
-        gmix.blend_type = 'MULTIPLY'
-        gmix.inputs[0].default_value = grain
-        for lk in list(nt.links):
-            if lk.to_node == bsdf and lk.to_socket.name == "Base Color":
-                nt.links.new(lk.from_socket, gmix.inputs[1])
-                nt.links.remove(lk)
-        L(ramp, "Color", gmix, 2)
-        L(gmix, "Color", bsdf, "Base Color")
         bump = N("ShaderNodeBump", -60, -460)
         bump.inputs["Strength"].default_value = 0.55 * grain
         bump.inputs["Distance"].default_value = 0.025
@@ -1547,13 +1566,20 @@ def forge_mat(name, recipe, p, pulse=None, grain=0.0):
         L(bump, "Normal", bsdf, "Normal")
     if pulse is not None:
         base_e, speed = pulse
-        if not bf_get_recipe(recipe)["emission_strength"]:
-            # recipe carries no emission of its own: seam glow green.
-            # (vein/resin recipes set their emission in bf_make, and
-            # refresh never stomps it -- strength is driver-linked.
-            # bf_get_recipe, not BF_RECIPES: folder JSON overrides win.)
+        # Constant DIM emission colour: glTF folds the strength
+        # graph at mask=1, so full colour exports as a uniform
+        # wash. bf_emission_dim keeps refreshes dim for recipes
+        # with their own emission (vein/resin).
+        m["bf_emission_dim"] = 0.10
+        if bf_get_recipe(recipe)["emission_strength"]:
             bsdf.inputs["Emission Color"].default_value = \
-                (*(c * 0.24 for c in bf_get_recipe("vein")["emission"]), 1)
+                (*(c * 0.10 for c in bf_get_recipe(recipe)["emission"]), 1)
+        else:
+            # recipe carries no emission of its own: seam glow green,
+            # vein emission scaled to the old seam intensity, dimmed.
+            # bf_get_recipe, not BF_RECIPES: folder JSON overrides win.
+            bsdf.inputs["Emission Color"].default_value = \
+                (*(c * 0.096 for c in bf_get_recipe("vein")["emission"]), 1)
         g = N("ShaderNodeAttribute", -460, -640); g.attribute_name = "glow"
         time = N("ShaderNodeValue", -460, -820); time.name = "PulseTime"
         time.label = "PulseTime"
@@ -1600,9 +1626,25 @@ def mesh_object(name, acc, mat, smooth=True):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v) for v in acc.v], [], acc.f)
     me.update()
+    # Col = FINAL colour: shade x recipe colour (bf_bake_base, set
+    # by bf_make_material vertex_color=True) x bark grain. Grain
+    # approximates the old shader noise ramp per-vertex (object
+    # coords, scale 7; ramp 0.32->dark furrow, 0.72->pale ridge).
+    bake = mat.get("bf_bake_base") if mat else None
+    grain = float(mat.get("bf_grain", 0.0)) if mat else 0.0
     attr = me.attributes.new("Col", 'FLOAT_COLOR', 'POINT')
     for i, c in enumerate(acc.c):
-        attr.data[i].color = (clamp(c[0]), clamp(c[1]), clamp(c[2]), 1.0)
+        col = [c[k] * bake[k] if bake else c[k] for k in range(3)]
+        if grain > 0:
+            from mathutils import noise as _noise
+            v = acc.v[i]
+            t = 0.5 + 0.5 * _noise.noise(Vector((v[0], v[1], v[2])) * 7.0)
+            t = clamp((t - 0.32) / 0.40)
+            ramp = (0.42 + 0.70 * t, 0.38 + 0.67 * t, 0.34 + 0.61 * t)
+            col = [col[k] * (1.0 - grain + grain * ramp[k])
+                   for k in range(3)]
+        attr.data[i].color = (clamp(col[0]), clamp(col[1]),
+                              clamp(col[2]), 1.0)
     attr = me.attributes.new("glow", 'FLOAT', 'POINT')
     for i, g in enumerate(acc.g):
         attr.data[i].value = g

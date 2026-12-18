@@ -1,12 +1,14 @@
 # Headless export test (2026-12-18 Godot white-disc regression):
 # build Iris Door (house iris + Homestead socket) + Homestead floor
-# skin + Overgrowth (glow on) in Blender, export GLB the way Adam
-# does (extras/tags, vertex colours, shape keys), and assert the
-# exported material factors are sane for Godot: no white emissive,
-# no white base on vertex-coloured pieces, COLOR_0 + morphs + bf
-# extras present. Root cause was Attribute-node graphs glTF cannot
-# carry (linked Emission Color -> emissiveFactor [1,1,1], Attribute
-# Col -> white base, palette gradient -> grey vines).
+# skin + Overgrowth (glow on) + Gauntlet + Forge in Blender, export
+# GLB the way Adam does (extras/tags, vertex colours, shape keys),
+# and assert the exported material factors are sane for Godot: no
+# white emissive, no white base on vertex-coloured pieces, COLOR_0
+# + morphs + bf extras present. Root cause was Attribute-node
+# graphs glTF cannot carry (linked Emission Color -> emissiveFactor
+# [1,1,1], Attribute Col -> white base, palette gradient -> grey
+# vines; palette x shade-Col multiply -> grey gauntlet shell /
+# forge branches, fixed same day).
 # ~/workspace/tools/blender-4.2/blender -b --factory-startup -noaudio \
 #   --python libraries/materials/test_export_materials.py
 import bpy, importlib.util, json, os, struct, sys
@@ -23,6 +25,8 @@ def load(name, rel):
 load("bioforge_weird_iris_portal", "addons/weird-iris/make_weird_iris_portal.py")
 load("bioforge_weird_homestead", "addons/weird-homestead/make_weird_homestead.py")
 load("bioforge_weird_overgrowth", "addons/weird-overgrowth/make_weird_overgrowth.py")
+load("bioforge_weird_gauntlet", "addons/weird-gauntlet/make_weird_gauntlet.py")
+load("bioforge_weird_forge", "addons/weird-forge/make_weird_forge.py")
 
 bpy.ops.weird_iris.house_preset()
 p = bpy.context.scene.weird_homestead
@@ -34,6 +38,21 @@ bpy.context.view_layer.objects.active = target
 target.select_set(True)
 bpy.context.scene.weird_overgrowth.glow_on = True
 bpy.ops.weird_overgrowth.grow()
+bpy.ops.weird_gauntlet.build()
+bpy.ops.weird_forge.build()
+
+# live colour dials rescale baked Col, no rebuild (forge bark dial
+# via bf_refresh rescale; gauntlet bark dial via vein_mask recompute)
+def col_avg(obj_name):
+    o = bpy.data.objects[obj_name]
+    cols = [tuple(d.color) for d in o.data.attributes["Col"].data]
+    return [sum(c[k] for c in cols) / len(cols) for k in range(3)]
+branch_before = col_avg("Forge_Branches")
+bpy.context.scene.weird_forge.mat_bark_color = (0.48, 0.20, 0.10)
+branch_after = col_avg("Forge_Branches")
+shell_before = col_avg("GauntletShell")
+bpy.context.scene.weird_gauntlet.mat_bark_color = (0.50, 0.25, 0.12)
+shell_after = col_avg("GauntletShell")
 
 out = "/tmp/bioforge_export_test.glb"
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB',
@@ -76,6 +95,29 @@ petal = next(o for o in bpy.data.objects if o.name.startswith("Petal"))
 cols = [tuple(d.color) for d in petal.data.attributes["Col"].data]
 avg = [sum(c[k] for c in cols) / len(cols) for k in range(3)]
 check(avg[2] > avg[1], f"petal Col purple-leaning {avg}")
+
+# gauntlet/forge: Col final colour (not grey shade), emissive dim
+check(branch_after[0] > branch_before[0] * 1.5,
+      f"forge bark dial rescales Col {branch_before} -> {branch_after}")
+check(shell_after[0] > shell_before[0] * 1.3,
+      f"gauntlet bark dial recomputes Col {shell_before} -> {shell_after}")
+avg = col_avg("Forge_Branches")
+check(avg[0] > avg[1] > avg[2] and avg[0] < 0.35,
+      f"forge branch Col baked bark brown {avg}")
+avg = col_avg("Forge_Moss")
+check(avg[1] > avg[0] and avg[1] < 0.45, f"forge moss Col baked green {avg}")
+avg = col_avg("Forge_Resin")
+check(avg[0] > avg[1] > avg[2], f"forge resin Col baked amber {avg}")
+avg = col_avg("GauntletShell")
+check(avg[0] > avg[2] and avg[0] < 0.6,
+      f"gauntlet shell Col baked bark/vein {avg}")
+for name in ("GauntletSkinVeins", "GauntletCuffBark", "Forge_Branch",
+             "Forge_Root", "Forge_Carapace", "Forge_ChamberShell",
+             "Forge_SeamGlow", "Forge_MembraneBed", "Forge_Resin",
+             "Forge_Vine", "Forge_Moss", "Forge_Leaf"):
+    check(name in mats, f"{name} exported")
+    e = mats[name].get('emissiveFactor', [0, 0, 0])
+    check(max(e) < 0.15, f"{name} emissive dim {e}")
 
 print("EXPORT TEST", "ALL PASS" if not fails else f"FAILURES {fails}")
 sys.exit(1 if fails else 0)

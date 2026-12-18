@@ -23,7 +23,10 @@ white base, palette gradients as grey. Now Col rides VertexColor
 (COLOR_0 final colour), Emission Color is constant dim vein green, and
 the vein mask x pulse drives Emission Strength. Export with Custom
 Properties + Vertex Colors on. Regression: libraries/materials/
-test_export_materials.py.
+test_export_materials.py. Gauntlet/Forge followed same day (materials
+v2.2.2): palette x shade-Col multiply graphs baked to final colour
+(recipe x shade x grain; gauntlet bark/rim/vein-core), live colour
+dials rescale/recompute Col, pulse emission dim via bf_emission_dim.
 
 ## Runtime recipe folders
 
