@@ -1,6 +1,6 @@
 # BioForge vectors library
 
-Canonical shared critter vectors (`bioforge_vectors.py`, v1.2.0).
+Canonical shared critter vectors (`bioforge_vectors.py`, v1.2.1).
 Pure Python, no bpy — Blender authoring, the Godot bench, and tests
 read the same numbers.
 
@@ -33,7 +33,7 @@ suggested tier — assigned tier still wins.
 **Mortal layer**: 8 preset cards (Greeter, Shy Prey, Grazer,
 Ambusher, Sentinel, Show-Off, Sleepy Giant, Darting Pest) + 3 macro
 dials — Weird (Earth↔card↔showpiece; spitball never a dial
-position), Friendly (regard/curiosity/social/voice up, startle
+position — final cap after Friendly/Lively too), Friendly (regard/curiosity/social/voice up, startle
 down), Lively (tempo/twitch/bobble/breathing up, reaction quicker).
 Applying writes full vectors. Checked against the 84 assigned
 sidecars: preset+3 dials (0.25 grid) reproduces 81% within 0.12 RMS

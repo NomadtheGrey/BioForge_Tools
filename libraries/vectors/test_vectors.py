@@ -221,6 +221,18 @@ check("weird dial distance rises",
       w0["weirdness_distance"] < w1["weirdness_distance"])
 check("weird dial never spitball",
       w1["suggested_weirdness_tier"] != "spitball")
+# Final cap after friendly/lively (bench 6c278e0): no card at max
+# dials may suggest spitball; show_off max is the bench case.
+for key in bv.MORTAL_PRESETS:
+    mx, mx_flags = bv.apply_mortal_preset(
+        base_sc, key, weird=1.0, friendly=1.0, lively=1.0)
+    check("max dials never spitball " + key,
+          mx["suggested_weirdness_tier"] != "spitball"
+          and bv.validate_sidecar(mx) == [])
+mx, mx_flags = bv.apply_mortal_preset(
+    base_sc, "show_off", weird=1.0, friendly=1.0, lively=1.0)
+check("show_off max dials capped flag",
+      "weird dial capped below spitball (hand-made only)" in mx_flags)
 f0, _ = bv.apply_mortal_preset(base_sc, "grazer", friendly=0.0)
 f1, _ = bv.apply_mortal_preset(base_sc, "grazer", friendly=1.0)
 check("friendly dial regard/curiosity up, startle down",

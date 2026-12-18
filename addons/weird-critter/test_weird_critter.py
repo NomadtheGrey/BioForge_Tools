@@ -34,7 +34,7 @@ canonical = (ROOT / "libraries" / "vectors"
 embedded = (HERE / "make_weird_critter.py").read_text()
 check("embedded vectors verbatim canonical",
       canonical.rstrip() in embedded)
-check("vectors version stamped", addon.BF_VECTORS_VERSION == "1.2.0")
+check("vectors version stamped", addon.BF_VECTORS_VERSION == "1.2.1")
 
 for kind in ("spheres", "pogo", "quadruped"):
     parts = addon.critter_spec({"kind": kind})
@@ -152,6 +152,13 @@ check("mortal greeter friendly params",
 mp0 = addon.apply_mortal_to_params({}, "ambusher", weird=0.0)
 mp1 = addon.apply_mortal_to_params({}, "ambusher", weird=1.0)
 check("mortal weird dial moves params", mp0["regard"] != mp1["regard"])
+mx_sc, mx_flags = addon.apply_mortal_preset(
+    addon.sidecar_for({}), "show_off", weird=1.0, friendly=1.0,
+    lively=1.0)
+check("addon max dials never spitball",
+      mx_sc["suggested_weirdness_tier"] != "spitball"
+      and "weird dial capped below spitball (hand-made only)"
+      in mx_flags)
 ap = addon.apply_archetype_to_params({}, "Sentinel")
 check("archetype sentinel params", ap["regard"] == 0.95
       and ap["voice_carry"] == 0.9)

@@ -5,6 +5,8 @@
 # animation preview, export a sidecar JSON carrying the three parallel
 # vectors (body / feel / animation / sensory) for the Godot bench and the game.
 #
+# v0.3.1: mortal Weird final cap after Friendly/Lively (bench
+# 6c278e0 reconcile; spitball hand-made only). Vectors lib v1.2.1.
 # v0.3.0: slider review + mortal layer (preset cards + Weird/Friendly/
 # Lively dials on top, accordion advanced below; Smoothness label;
 # Blink advanced/folded, n/a compound-eye; behavior vector; archetype
@@ -22,7 +24,7 @@
 bl_info = {
     "name": "BioForge Weird Critter",
     "author": "Marlowe for Adam Bailey",
-    "version": (0, 3, 0),
+    "version": (0, 3, 1),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Critter",
     "description": "Proof critters with body/feel/animation sliders + sidecar vectors",
@@ -38,7 +40,7 @@ except ImportError:  # plain-python tests import the spec half only
     bpy = None
 
 COLL = "Weird Critter"
-ADDON_VERSION = "0.3.0"
+ADDON_VERSION = "0.3.1"
 
 # === BIOFORGE VECTORS BEGIN (synced from bioforge_vectors.py; edit there) ===
 # bioforge_vectors.py -- canonical shared BioForge critter vector library.
@@ -69,6 +71,9 @@ ADDON_VERSION = "0.3.0"
 # archetype presets set whole vectors; weirdness distance from Earth
 # defaults suggests a tier. Schema stays /2, all additions additive
 # with defaults so older /2 sidecars still read.
+# v1.2.1 (2026-12-18): mortal Weird cap reconciled with bench 6c278e0
+# -- final spitball cap AFTER Friendly/Lively too, so no dial combo
+# suggests spitball (hand-made only).
 #
 # Rules pinned 2026-12-18 (critter slider design + batch-1 traps):
 #   * Overrides are DELTAS from base, per state and per phase portion.
@@ -93,7 +98,7 @@ ADDON_VERSION = "0.3.0"
 import json
 import math
 
-BF_VECTORS_VERSION = "1.2.0"
+BF_VECTORS_VERSION = "1.2.1"
 SCHEMA = "bioforge-critter-sidecar/2"
 SUPPORTED_SCHEMAS = ("bioforge-critter-sidecar/1", SCHEMA)
 
@@ -740,6 +745,28 @@ def _dial_clamp_all(out):
     return flags
 
 
+def _cap_below_spitball(out, weird, flags):
+    """Scale vectors back toward Earth until suggested tier is not
+    spitball. Spitball is hand-made only, never a dial position."""
+    capped = False
+    for _ in range(8):
+        if not (weird > 0.5 and suggest_weirdness_tier(
+                weirdness_distance(out)) == "spitball"):
+            break
+        for base, earth in ((out["animation"]["base"], EARTH_ANIM),
+                            (out["sensory"]["base"], EARTH_SENSORY),
+                            (out["behavior"]["base"], EARTH_BEHAVIOR)):
+            for field, ref in earth.items():
+                if field in base and not is_na(base[field]):
+                    base[field] = ref + (float(base[field]) - ref) * 0.8
+        flags += _dial_clamp_all(out)
+        capped = True
+    flag = "weird dial capped below spitball (hand-made only)"
+    if capped and flag not in flags:
+        flags.append(flag)
+    return flags
+
+
 def apply_mortal_preset(sidecar, preset_name, weird=0.5, friendly=0.5,
                         lively=0.5):
     """Mortal layer: preset card + 3 macro dials (each 0..1, 0.5 =
@@ -777,21 +804,7 @@ def apply_mortal_preset(sidecar, preset_name, weird=0.5, friendly=0.5,
                 base[field] = ref + (float(base[field]) - ref) * factor
     flags = _dial_clamp_all(out)
     # Spitball is hand-made only: scale extrapolation back if needed.
-    capped = False
-    for _ in range(8):
-        if not (weird > 0.5 and suggest_weirdness_tier(
-                weirdness_distance(out)) == "spitball"):
-            break
-        for base, earth in ((out["animation"]["base"], EARTH_ANIM),
-                            (out["sensory"]["base"], EARTH_SENSORY),
-                            (out["behavior"]["base"], EARTH_BEHAVIOR)):
-            for field, ref in earth.items():
-                if field in base and not is_na(base[field]):
-                    base[field] = ref + (float(base[field]) - ref) * 0.8
-        flags += _dial_clamp_all(out)
-        capped = True
-    if capped:
-        flags.append("weird dial capped below spitball (hand-made only)")
+    flags = _cap_below_spitball(out, weird, flags)
     # Friendly dial.
     d = friendly - 0.5
     if d:
@@ -813,6 +826,10 @@ def apply_mortal_preset(sidecar, preset_name, weird=0.5, friendly=0.5,
         anim["breathing"] += 0.35 * d
         out["sensory"]["base"]["reaction_s"] *= (1.0 - 0.45 * d)
     flags += _dial_clamp_all(out)
+    # Final spitball cap AFTER friendly/lively too (bench 6c278e0):
+    # those dials can push distance back over the line, and the rule
+    # is spitball is never a dial position, at any dial combo.
+    flags = _cap_below_spitball(out, weird, flags)
     out["mortal"] = {"preset": preset_name, "weird": weird,
                      "friendly": friendly, "lively": lively}
     out["weirdness_distance"] = weirdness_distance(out)
@@ -997,7 +1014,6 @@ def sidecar_from_json(text):
     if problems:
         raise ValueError("invalid sidecar: " + "; ".join(problems))
     return upgrade_sidecar(sidecar)
-
 # === BIOFORGE VECTORS END ===
 
 # --- proof critter defaults (DRAFT numbers until Adam's pin) ------------

@@ -1,4 +1,4 @@
-# BioForge Weird Critter (v0.3.0)
+# BioForge Weird Critter (v0.3.1)
 
 One bolt-on addon for every critter — not 194 bespoke ones. Pick a
 proof body plan, poke plain-word sliders, export the sidecar JSON the
