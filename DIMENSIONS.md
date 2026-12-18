@@ -78,6 +78,14 @@ orientation = panel facing (petals both faces, so no wrong-side
 door), stacking = one 2.5 m story panel in a wall run, never a
 free-standing hole.
 
+**DRAFT recipe** (Adam approved adding numbers 2026-12-17; price
+includes the socketed wall; numbers draft until his pin pass):
+4 carapace scale + 4 resin sap + 6 soft fiber + 2 dew essence
+-> 1 Iris Door unit. Dissolve refunds the whole unit. Rationale:
+priced above the rootweave wall (3 soft fiber + 1 resin sap -> 2
+panels) and near the bio-forge station tier — a living door
+carries a premium over a plain wall panel.
+
 Audit state (2026-12-17):
 
 - **Tangent top RESOLVED by centre drop** (Adam, 2026-12-17):
@@ -85,7 +93,14 @@ Audit state (2026-12-17):
   at default overlap, 35 mm wall band above hole. No caulk knot.
 - **Aperture**: inner ring 1.70 m wide, bottom 0.32 m, top 2.18 m.
   The sill is NOT flush at floor datum; the tube bottom (0.02 m)
-  is stepped over. Membrane slit width is unpinned.
+  is stepped over.
+- **Membrane closes tight, completely** (Adam pin, 2026-12-17):
+  the slit halves meet coplanar and the closed seam meets exactly
+  at centre. Verifying no gap / light leak at closed is owed.
+- **Membrane slit width measured, NOT pinned**: at full open,
+  max 1.24 m wide at centre height, and >= 0.6 m wide over
+  h 0.65-1.85 m (cat-eye profile). Recorded as a measured
+  candidate for Adam's pin pass, not a ruling.
 - **Collision is owed**: panel-minus-slit collision has not landed
   in game; the proof is not game-ready until it does.
 
@@ -130,14 +145,18 @@ silently fixed — code changes belong to their owning lanes.
   not a room wall), but its height slider now defaults to 2.5 m via
   the shared height control. Five fence widths = two wall panels.
   Whether fence should gain a 2.5 m run option is open.
+  **Parked** (Adam, 2026-12-17: not there yet).
 - **Corner posts** are a wall/socket toggle (default on, size slider),
   not a separate corner piece. Two panels meeting at 90° each bring a
   post; the caulk corner knot is expected to hide the doubling.
+  **Parked** with the fence question (Adam, 2026-12-17).
 - **Flat roof tile pinned, not built** (above); **no stair piece**
   (ladder/shroom traversal). Both land on this table when built.
 - **Aperture and collision** remain owed as listed in the
-  build-unit audit state above: membrane slit width is unpinned and
-  panel-minus-slit collision has not landed in game. (Tangent top
+  build-unit audit state above: membrane slit width is measured
+  (1.24 m max at full open) but not pinned, closed-seam
+  gap/light-leak verification is owed, and panel-minus-slit
+  collision has not landed in game. (Tangent top
   was resolved by Adam's centre-drop ruling, above.)
 - **Pedestal iris is a different scale**: the Departure-portal variant
   (ring 2.24 m across, centre 1.2 m, trunk pedestal) is a monument,
