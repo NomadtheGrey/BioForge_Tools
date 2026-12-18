@@ -1,5 +1,16 @@
 # BioForge Weird Overgrowth — Blender add-on (v1.4.0)
 
+## Export-safe materials (2026-12-18, Godot white-disc fix)
+
+glTF cannot carry Attribute-node graphs: linked Emission Color exported
+as emissiveFactor [1,1,1] (white disc in Godot), Attribute-fed Col as
+white base, palette gradients as grey. Now Col rides VertexColor
+(COLOR_0 final colour), Emission Color is constant dim vein green, and
+the vein mask x pulse drives Emission Strength. Export with Custom
+Properties + Vertex Colors on. Regression: libraries/materials/
+test_export_materials.py.
+
+
 Sibling to Weird Iris Portal + Weird Gauntlet. Select **any mesh** and
 grow vines, thorns, alien leaves and moss over its surface — a portal
 ring, a gauntlet, a rock, a statue. The target mesh is never modified;

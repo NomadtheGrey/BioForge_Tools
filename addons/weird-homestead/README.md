@@ -1,5 +1,16 @@
 # BioForge Weird Homestead — Blender addon v1.5.0
 
+## Export-safe materials (2026-12-18, Godot white-disc fix)
+
+glTF cannot carry Attribute-node graphs: linked Emission Color exported
+as emissiveFactor [1,1,1] (white disc in Godot), Attribute-fed Col as
+white base, palette gradients as grey. Now Col rides VertexColor
+(COLOR_0 final colour), Emission Color is constant dim vein green, and
+the vein mask x pulse drives Emission Strength. Export with Custom
+Properties + Vertex Colors on. Regression: libraries/materials/
+test_export_materials.py.
+
+
 Grown building tiles on Adam's 2026-12-17 dimension ruling,
 sibling to Weird Iris /
 Forge. Install `bioforge-weird-homestead-addon.zip` via

@@ -108,7 +108,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.2.0"
+BF_MATERIALS_VERSION = "2.2.1"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -913,7 +913,21 @@ def _bf_apply(mat, recipe, props):
             if n in inp and not inp[n].links:
                 inp[n].default_value = value
                 return
+    def set_default_behind_link(names, value):
+        # glTF export cannot carry Attribute/gradient graphs: for a
+        # linked socket it falls back to the socket default (white /
+        # grey Principled defaults = the 2026-12-18 Godot white-disc
+        # blowout). Writing the recipe colour into the default does
+        # not change the Blender render (the link still drives it)
+        # but makes the exported fallback sane.
+        for n in names:
+            if n in inp and inp[n].links:
+                inp[n].default_value = value
+                return
     set_in(["Base Color"], (*color, 1.0))
+    set_default_behind_link(["Base Color"], (*color, 1.0))
+    set_default_behind_link(["Emission Color", "Emission"],
+                            (*rec["emission"], 1.0))
     set_in(["Roughness"], max(0.03, 1.0 - gloss * 0.97))
     # Clearcoat scales with gloss for recipes that have it (carapace etc).
     set_in(["Coat Weight", "Clearcoat"], rec["clearcoat"] * gloss)

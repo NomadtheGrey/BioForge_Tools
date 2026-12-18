@@ -1,4 +1,4 @@
-# BioForge Materials — shared snap-on library (runtime, v2.2)
+# BioForge Materials — shared snap-on library (runtime, v2.2.1)
 
 Canonical: `bioforge_materials.py`. Recipes defined once: carapace (glossy
 clearcoat), bark, moss, leaf, vine, membrane (wet), resin (translucent),
@@ -14,6 +14,16 @@ between BIOFORGE MATERIALS markers, so each addon zip remains one
 installable file — no dependency, no install order. Edit the canonical
 file, run sync, rebuild zips. Never edit the embedded copy.
 (`sync_materials.py --check` reports drift without writing.)
+
+## Export-safe materials (2026-12-18, Godot white-disc fix)
+
+glTF cannot carry Attribute-node graphs: linked Emission Color exported
+as emissiveFactor [1,1,1] (white disc in Godot), Attribute-fed Col as
+white base, palette gradients as grey. Now Col rides VertexColor
+(COLOR_0 final colour), Emission Color is constant dim vein green, and
+the vein mask x pulse drives Emission Strength. Export with Custom
+Properties + Vertex Colors on. Regression: libraries/materials/
+test_export_materials.py.
 
 ## Runtime recipe folders
 

@@ -32,7 +32,7 @@
 bl_info = {
     "name": "BioForge Weird Overgrowth",
     "author": "Marlowe for Adam Bailey",
-    "version": (1, 4, 1),
+    "version": (1, 4, 2),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Overgrowth",
     "description": "Grow alien vines, thorns, leaves and moss over any selected mesh",
@@ -109,7 +109,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.2.0"
+BF_MATERIALS_VERSION = "2.2.1"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -914,7 +914,21 @@ def _bf_apply(mat, recipe, props):
             if n in inp and not inp[n].links:
                 inp[n].default_value = value
                 return
+    def set_default_behind_link(names, value):
+        # glTF export cannot carry Attribute/gradient graphs: for a
+        # linked socket it falls back to the socket default (white /
+        # grey Principled defaults = the 2026-12-18 Godot white-disc
+        # blowout). Writing the recipe colour into the default does
+        # not change the Blender render (the link still drives it)
+        # but makes the exported fallback sane.
+        for n in names:
+            if n in inp and inp[n].links:
+                inp[n].default_value = value
+                return
     set_in(["Base Color"], (*color, 1.0))
+    set_default_behind_link(["Base Color"], (*color, 1.0))
+    set_default_behind_link(["Emission Color", "Emission"],
+                            (*rec["emission"], 1.0))
     set_in(["Roughness"], max(0.03, 1.0 - gloss * 0.97))
     # Clearcoat scales with gloss for recipes that have it (carapace etc).
     set_in(["Coat Weight", "Clearcoat"], rec["clearcoat"] * gloss)
@@ -1109,7 +1123,7 @@ def _apply_vein(mat, p):
     if gain is not None:  # glow stripe exists: emission colour is safe to set
         gain.inputs[1].default_value = p.mat_vein_gloss / 0.55
         bsdf.inputs["Emission Color"].default_value = (
-            *tuple(p.mat_vein_color), 1.0)
+            *(c * 0.06 for c in tuple(p.mat_vein_color)[:3]), 1.0)
 
 def _sync_material_nodes(p):
     """Material colour dials -> gradient base nodes (Base Color itself is
@@ -1124,6 +1138,33 @@ def _sync_material_nodes(p):
             if n.name == "BFBase":
                 n.outputs[0].default_value = (*dial, 1.0)
         mat.diffuse_color = (*dial, 1.0)
+        # Palette gradient is baked into Col (export-safe, see
+        # section_mat): a live colour-dial move rescales Col by
+        # new-gradient / baked-gradient per vertex (mixf = gradient
+        # position), so no regrow is needed to see the new colour.
+        baked = mat.get("bf_bake_base")
+        if baked is not None and any(
+                abs(dial[k] - baked[k]) > 1e-6 for k in range(3)):
+            tip = tuple(mat.get("bf_bake_tip") or baked)
+            for ob in bpy.data.objects:
+                if ob.type != 'MESH' or mat.name not in [
+                        sl.material.name if sl.material else ""
+                        for sl in ob.material_slots]:
+                    continue
+                col_attr = ob.data.attributes.get("Col")
+                if col_attr is None:
+                    continue
+                mix_attr = ob.data.attributes.get("mixf")
+                for i, d in enumerate(col_attr.data):
+                    t = mix_attr.data[i].value if mix_attr else 0.0
+                    c = list(d.color)
+                    for k in range(3):
+                        old_g = baked[k] + (tip[k] - baked[k]) * t
+                        new_g = dial[k] + (tip[k] - dial[k]) * t
+                        if old_g > 1e-6:
+                            c[k] = clamp(c[k] * new_g / old_g)
+                    d.color = c
+            mat["bf_bake_base"] = [float(c) for c in dial[:3]]
         if recipe == "vine":
             _apply_vein(mat, p)
 
@@ -1292,30 +1333,28 @@ def section_mat(name, recipe, p, color, tip_color=None, glow_color=None):
     out = N("ShaderNodeOutputMaterial", 420, 0)
     bsdf = N("ShaderNodeBsdfPrincipled", 180, 0)
     L(bsdf, "BSDF", out, "Surface")
-    base = N("ShaderNodeRGB", -640, 160); base.name = "BFBase"
-    base.outputs[0].default_value = (*color[:3], 1)
-    grad = base
-    if tip_color is not None:
-        tip = N("ShaderNodeRGB", -640, 20); tip.name = "BFTip"
-        tip.outputs[0].default_value = (*tip_color[:3], 1)
-        mixf = N("ShaderNodeAttribute", -640, -120)
-        mixf.attribute_name = "mixf"
-        gmix = N("ShaderNodeMixRGB", -420, 90)
-        L(mixf, "Fac", gmix, 0)
-        L(base, "Color", gmix, 1); L(tip, "Color", gmix, 2)
-        grad = gmix
-    col = N("ShaderNodeAttribute", -420, -80); col.attribute_name = "Col"
-    mix = N("ShaderNodeMixRGB", -140, 60); mix.blend_type = 'MULTIPLY'
-    mix.inputs[0].default_value = 1.0
-    L(grad, "Color", mix, 1); L(col, "Color", mix, 2)
-    L(mix, "Color", bsdf, "Base Color")
+    # Export-safe base (2026-12-18 Godot grey-vine fix): glTF cannot
+    # carry the old palette-gradient x Col-shade graph -- it exported
+    # baseColorFactor white x grey shade = grey vines. The palette
+    # gradient is now baked into Col at grow time (mesh_object bake=)
+    # and Col rides a VertexColor node straight to Base Color, which
+    # exports as COLOR_0 final colour. Live colour-dial moves rescale
+    # Col in _sync_material_nodes (bf_bake_base records what's baked).
+    mat["bf_bake_base"] = [float(c) for c in color[:3]]
+    mat["bf_bake_tip"] = [float(c) for c in (tip_color or color)[:3]]
+    bsdf.inputs["Base Color"].default_value = (*color[:3], 1)
+    col = N("ShaderNodeVertexColor", -420, -80); col.layer_name = "Col"
+    L(col, "Color", bsdf, "Base Color")
     if glow_color is not None:
         g = N("ShaderNodeAttribute", -420, -260); g.attribute_name = "glow"
         gain = N("ShaderNodeMath", -200, -260)
         gain.name = "BFVeinGain"; gain.operation = 'MULTIPLY'
+        gain.inputs[1].default_value = 1.0
         L(g, "Fac", gain, 0)
         L(gain, "Value", bsdf, "Emission Strength")
-        bsdf.inputs["Emission Color"].default_value = (*glow_color[:3], 1)
+        # constant emission colour + strength graph: exporter-safe
+        bsdf.inputs["Emission Color"].default_value = (*(c * 0.06 for c in glow_color[:3]), 1)  # dim: exporter folds strength
+        bsdf.inputs["Emission Strength"].default_value = 0.12
     # gloss / subsurface / coat from the recipe + dials (plants matte
     # by recipe default); linked Base Color + Emission Strength survive
     _bf_apply(mat, recipe, p)
@@ -1336,11 +1375,23 @@ def force_material_preview():
 
 # ---------------- mesh building ----------------
 def mesh_object(name, verts, faces, mat, colors=None, glow=None, smooth=True,
-                mixf=None):
+                mixf=None, bake=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v) for v in verts], [], faces)
     me.update()
     if colors:
+        if bake is not None:
+            # bake palette gradient (base->tip by mixf) into the shade
+            # colours so Col is FINAL colour (glTF COLOR_0); see
+            # section_mat. Shade may exceed 1 (tip tint) -- clamp after.
+            base_c, tip_c = bake
+            baked = []
+            for i, c in enumerate(colors):
+                t = mixf[i] if mixf else 0.0
+                baked.append(tuple(
+                    c[k] * (base_c[k] + (tip_c[k] - base_c[k]) * t)
+                    for k in range(3)))
+            colors = baked
         attr = me.attributes.new("Col", 'FLOAT_COLOR', 'POINT')
         flat = []
         for c in colors:
@@ -1995,7 +2046,9 @@ def build(p, target=None):
                         glow_color=(tuple(p.mat_vein_color)
                                     if p.glow_on else None),
                         tip_color=p.vine_tip_color),
-            colors=c, glow=g, mixf=mf), "vein", "vine",
+            colors=c, glow=g, mixf=mf,
+            bake=(tuple(p.mat_vine_color), tuple(p.vine_tip_color))),
+            "vein", "vine",
             feel="sinewy"))
     v, f, c, mf = build_leaves(paths, surf, p, rng)
     if f:
@@ -2004,7 +2057,9 @@ def build(p, target=None):
             section_mat("Overgrowth_Leaf", "leaf", p,
                         tuple(p.mat_leaf_color),
                         tip_color=p.leaf_tip_color),
-            colors=c, mixf=mf), "leaf", "leaf"))
+            colors=c, mixf=mf,
+            bake=(tuple(p.mat_leaf_color), tuple(p.leaf_tip_color))),
+            "leaf", "leaf"))
     v, f, c, mf = build_thorns(paths, surf, p, rng)
     if f:
         parts.append(_tag_part(mesh_object(
@@ -2012,7 +2067,9 @@ def build(p, target=None):
             section_mat("Overgrowth_Thorn", "bone", p,
                         tuple(p.mat_bone_color),
                         tip_color=p.thorn_tip_color),
-            colors=c, mixf=mf), "bone", "thorn"))
+            colors=c, mixf=mf,
+            bake=(tuple(p.mat_bone_color), tuple(p.thorn_tip_color))),
+            "bone", "thorn"))
     v, f, c, mf = build_moss(surf, p, rng)
     if f:
         parts.append(_tag_part(mesh_object(
@@ -2020,7 +2077,9 @@ def build(p, target=None):
             section_mat("Overgrowth_Moss", "moss", p,
                         tuple(p.mat_moss_color),
                         tip_color=p.moss_tip_color),
-            colors=c, mixf=mf), "moss", "moss"))
+            colors=c, mixf=mf,
+            bake=(tuple(p.mat_moss_color), tuple(p.moss_tip_color))),
+            "moss", "moss"))
     for ob in parts:
         coll.objects.link(ob)
     # Safety net: tag anything in the generated collection a builder

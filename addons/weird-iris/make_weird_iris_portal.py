@@ -143,7 +143,7 @@
 bl_info = {
     "name": "BioForge Weird Iris Portal",
     "author": "Adam Bailey / Marlowe",
-    "version": (1, 13, 1),
+    "version": (1, 13, 2),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Iris; Add > Mesh",
     "description": "Parametric iris portal grown as one fused organic unit, with sliders",
@@ -217,7 +217,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.2.0"
+BF_MATERIALS_VERSION = "2.2.1"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -1022,7 +1022,21 @@ def _bf_apply(mat, recipe, props):
             if n in inp and not inp[n].links:
                 inp[n].default_value = value
                 return
+    def set_default_behind_link(names, value):
+        # glTF export cannot carry Attribute/gradient graphs: for a
+        # linked socket it falls back to the socket default (white /
+        # grey Principled defaults = the 2026-12-18 Godot white-disc
+        # blowout). Writing the recipe colour into the default does
+        # not change the Blender render (the link still drives it)
+        # but makes the exported fallback sane.
+        for n in names:
+            if n in inp and inp[n].links:
+                inp[n].default_value = value
+                return
     set_in(["Base Color"], (*color, 1.0))
+    set_default_behind_link(["Base Color"], (*color, 1.0))
+    set_default_behind_link(["Emission Color", "Emission"],
+                            (*rec["emission"], 1.0))
     set_in(["Roughness"], max(0.03, 1.0 - gloss * 0.97))
     # Clearcoat scales with gloss for recipes that have it (carapace etc).
     set_in(["Coat Weight", "Clearcoat"], rec["clearcoat"] * gloss)
@@ -1411,12 +1425,25 @@ def vein_attr_mat(name, base, recipe, p, estr=1.0, alpha=1.0,
     out = nt.nodes.new("ShaderNodeOutputMaterial"); out.location = (640, 0)
     b = nt.nodes.new("ShaderNodeBsdfPrincipled"); b.location = (360, 0)
     b.inputs["Alpha"].default_value = alpha
-    b.inputs["Emission Strength"].default_value = estr
+    # Export-safe emission (2026-12-18 Godot white-disc fix): glTF
+    # cannot carry Attribute graphs -- a linked Emission Color
+    # exports as emissiveFactor [1,1,1] (white blowout) and an
+    # Attribute-fed Base Color exports white, whatever the socket
+    # defaults say. So: Col rides a VertexColor node (exports as
+    # COLOR_0, final baked colour), Emission Color is the constant
+    # vein green, and the per-vertex vein mask x pulse drives
+    # Emission Strength instead (exporter falls back to the socket
+    # default below: a dim sane glow, feel_office does the rest).
+    b.inputs["Emission Color"].default_value = (0.0045, 0.0255, 0.0075, 1.0)  # vein x0.03: exporter folds strength at mask=1, uniform wash must stay under dark petal base; Godot feel_office owns real glow
+    b.inputs["Emission Strength"].default_value = estr * 0.18
+    b.inputs["Base Color"].default_value = (*base, 1.0)
     b.inputs["Subsurface Radius"].default_value = (0.12, 0.4, 0.1)
-    col = nt.nodes.new("ShaderNodeAttribute"); col.attribute_name = "Col"
+    col = nt.nodes.new("ShaderNodeVertexColor"); col.layer_name = "Col"
     col.location = (-260, 140)
-    glow = nt.nodes.new("ShaderNodeAttribute"); glow.attribute_name = "vein_glow"
+    glow = nt.nodes.new("ShaderNodeVertexColor")
+    glow.layer_name = "vein_glow"
     glow.location = (-260, -80)
+    sep = nt.nodes.new("ShaderNodeSeparateColor"); sep.location = (-80, -80)
     ph = nt.nodes.new("ShaderNodeAttribute"); ph.attribute_name = "pulse_phase"
     ph.location = (-260, -280)
     time = nt.nodes.new("ShaderNodeValue"); time.name = "PulseTime"
@@ -1430,17 +1457,24 @@ def vein_attr_mat(name, base, recipe, p, estr=1.0, alpha=1.0,
     scale = nt.nodes.new("ShaderNodeMath"); scale.operation = 'MULTIPLY_ADD'
     scale.inputs[1].default_value = 0.75; scale.inputs[2].default_value = 0.85
     scale.location = (380, -340)
-    mix = nt.nodes.new("ShaderNodeMixRGB"); mix.blend_type = 'MULTIPLY'
-    mix.inputs[0].default_value = 1.0; mix.location = (40, -80)
+    # strength = vein_glow green x pulse x estr (was: emission
+    # colour = vein_glow rgb x pulse at constant estr -- same look)
+    gmul = nt.nodes.new("ShaderNodeMath"); gmul.operation = 'MULTIPLY'
+    gmul.location = (40, -80)
+    gain = nt.nodes.new("ShaderNodeMath"); gain.operation = 'MULTIPLY'
+    gain.name = "BFVeinGain"; gain.inputs[1].default_value = estr
+    gain.location = (200, -80)
     nt.links.new(col.outputs["Color"], b.inputs["Base Color"])
     nt.links.new(ph.outputs["Fac"], mul.inputs[0])
     nt.links.new(mul.outputs[0], add.inputs[0])
     nt.links.new(time.outputs[0], add.inputs[1])
     nt.links.new(add.outputs[0], sine.inputs[0])
     nt.links.new(sine.outputs[0], scale.inputs[0])
-    nt.links.new(glow.outputs["Color"], mix.inputs[1])
-    nt.links.new(scale.outputs[0], mix.inputs[2])
-    nt.links.new(mix.outputs[0], b.inputs["Emission Color"])
+    nt.links.new(glow.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], gmul.inputs[0])
+    nt.links.new(scale.outputs[0], gmul.inputs[1])
+    nt.links.new(gmul.outputs[0], gain.inputs[0])
+    nt.links.new(gain.outputs[0], b.inputs["Emission Strength"])
     nt.links.new(b.outputs[0], out.inputs[0])
     if alpha < 1:
         m.surface_render_method = 'DITHERED'
@@ -2486,7 +2520,12 @@ def on_glow(self, context):
             continue
         for nd in m.node_tree.nodes:
             if nd.type == 'BSDF_PRINCIPLED':
-                nd.inputs["Emission Strength"].default_value = k * self.bloodGlow
+                # socket default = glTF export fallback (dim); the
+                # BFVeinGain node carries the live Blender strength
+                nd.inputs["Emission Strength"].default_value = \
+                    k * self.bloodGlow * 0.18
+            if nd.name == "BFVeinGain":
+                nd.inputs[1].default_value = k * self.bloodGlow
         # drivers live on the node TREE in 4.2
         if m.node_tree.animation_data:
             for d in m.node_tree.animation_data.drivers:

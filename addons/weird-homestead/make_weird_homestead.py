@@ -44,7 +44,7 @@
 bl_info = {
     "name": "BioForge Weird Homestead",
     "author": "Marlowe for Adam Bailey",
-    "version": (1, 5, 1),
+    "version": (1, 5, 2),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Homestead",
     "description": "1 m grown building tiles: root floor, chitin-glass "
@@ -118,7 +118,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.2.0"
+BF_MATERIALS_VERSION = "2.2.1"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -923,7 +923,21 @@ def _bf_apply(mat, recipe, props):
             if n in inp and not inp[n].links:
                 inp[n].default_value = value
                 return
+    def set_default_behind_link(names, value):
+        # glTF export cannot carry Attribute/gradient graphs: for a
+        # linked socket it falls back to the socket default (white /
+        # grey Principled defaults = the 2026-12-18 Godot white-disc
+        # blowout). Writing the recipe colour into the default does
+        # not change the Blender render (the link still drives it)
+        # but makes the exported fallback sane.
+        for n in names:
+            if n in inp and inp[n].links:
+                inp[n].default_value = value
+                return
     set_in(["Base Color"], (*color, 1.0))
+    set_default_behind_link(["Base Color"], (*color, 1.0))
+    set_default_behind_link(["Emission Color", "Emission"],
+                            (*rec["emission"], 1.0))
     set_in(["Roughness"], max(0.03, 1.0 - gloss * 0.97))
     # Clearcoat scales with gloss for recipes that have it (carapace etc).
     set_in(["Coat Weight", "Clearcoat"], rec["clearcoat"] * gloss)
@@ -2368,13 +2382,26 @@ def _skin_material(name, recipe, p):
         return n
     col = attr_node("Col", 220)
     nt.links.new(col.outputs["Color"], bsdf.inputs["Base Color"])
+    # Export-safe emission (2026-12-18 Godot white-disc fix): a
+    # linked Emission Color exports as emissiveFactor [1,1,1].
+    # Constant vein green + vein_glow green channel driving
+    # Emission Strength keeps the Blender look and exports dim.
     glow = attr_node("vein_glow", 20)
+    sep = nt.nodes.new('ShaderNodeSeparateColor')
+    sep.name = "BF_SKIN_vein_sep"; sep.location = (-240, 20)
+    gain = nt.nodes.new('ShaderNodeMath'); gain.operation = 'MULTIPLY'
+    gain.name = "BF_SKIN_vein_gain"; gain.location = (-60, 20)
+    gain.inputs[1].default_value = 1.3
+    nt.links.new(glow.outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], gain.inputs[0])
     for key in ("Emission Color", "Emission"):
         if key in bsdf.inputs:
-            nt.links.new(glow.outputs["Color"], bsdf.inputs[key])
+            bsdf.inputs[key].default_value = (0.0035, 0.03, 0.008, 1.0)  # vein x0.035: exporter folds strength, uniform wash dim
             break
     if "Emission Strength" in bsdf.inputs:
-        bsdf.inputs["Emission Strength"].default_value = 1.1
+        # socket default = glTF export fallback (dim sane glow)
+        bsdf.inputs["Emission Strength"].default_value = 0.15
+        nt.links.new(gain.outputs[0], bsdf.inputs["Emission Strength"])
     rough = nt.nodes.new('ShaderNodeAttribute')
     rough.name = "BF_SKIN_floor_rough"
     rough.attribute_name = "floor_rough"

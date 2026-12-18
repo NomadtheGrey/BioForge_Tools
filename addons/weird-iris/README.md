@@ -1,5 +1,15 @@
 # BioForge Weird Iris Portal — Blender add-on (v1.13.0)
 
+## Export-safe materials (2026-12-18, Godot white-disc fix)
+
+glTF cannot carry Attribute-node graphs: linked Emission Color exported
+as emissiveFactor [1,1,1] (white disc in Godot), Attribute-fed Col as
+white base, palette gradients as grey. Now Col rides VertexColor
+(COLOR_0 final colour), Emission Color is constant dim vein green, and
+the vein mask x pulse drives Emission Strength. Export with Custom
+Properties + Vertex Colors on. Regression: libraries/materials/
+test_export_materials.py.
+
 ## v1.13: centre drop tangent fix (2026-12-17)
 
 Adam chose centre drop over caulk knot: house centre 1.27 ->
