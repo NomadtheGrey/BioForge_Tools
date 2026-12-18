@@ -214,8 +214,8 @@ def main():
     A.bf_attach_material(shell, "carapace", props, owner=A.BF_OWNER)
     check(shell.get("bf_material") == "carapace", "bf_attach_material tags object")
     bpy.ops.mesh.primitive_uv_sphere_add()
-    cap = bpy.context.object; cap.name = "Cap"
-    cap.data.materials.append(bpy.data.materials.new("Cap [moss]"))
+    cap = bpy.context.object; cap.name = "Cap [moss]"
+    cap.data.materials.append(bpy.data.materials.new("CapMat"))
     bpy.ops.mesh.primitive_cube_add()
     other = bpy.context.object; other.name = "OtherAddonThing"
     bone = A.bf_make_material("OtherBone", "bone", props, owner="other_addon")
@@ -257,7 +257,7 @@ def main():
           "removing folder reverts to embedded fallback")
 
     # -- shipped sample folder loads --------------------------------------
-    prefs.materials_folder = str(HERE / "sample-materials")
+    prefs.materials_folder = str(HERE.parent.parent / "samples" / "materials")
     A.bf_scan_recipes(props, A.BF_OWNER, force=True)
     check(A.bf_get_recipe("carapace")["gloss"] == 0.92
           and "glowcap" in A.bf_recipe_names()

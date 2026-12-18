@@ -43,9 +43,9 @@ feel-coverage lane same day closed the Blender-side gap:
   `soft` typical component); retagging pieces is deliberate, per
   piece, not a side effect of coverage.
 - Embedded copies of the materials library inside the Weird addons
-  refresh via `sync_materials.py`; until a sync lands, an addon zip
-  may still carry the seven-feel embedded copy. The canonical
-  library + Genre Reroll are the coverage surfaces.
+  refresh via `sync_materials.py`; synced to materials v2.2.0
+  (13 feels) in all five Weird addons. Re-run the sync after any
+  canonical library edit, then rebuild addon zips.
 
 ## Aliases
 

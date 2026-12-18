@@ -361,7 +361,7 @@ check(th["feels"]["glow"]["emission_strength"] > tp["feels"]["glow"]["emission_s
 
 # --- v0.3 tagged-object counting: unused / name-only / material-only /
 # reference excluded, undefined components heuristic + listed ----------
-check(GR.bl_info["version"] == (0, 3, 0), "genre version 0.3.0")
+check(GR.bl_info["version"] == (0, 4, 0), "genre version 0.4.0")
 tagged_before = [o for o in scene.objects
                  if o.get("bf_component") or o.get("bf_feel")
                  or o.get("bf_recipe")]
@@ -469,12 +469,12 @@ check(horror["soft"]["val"][1] <= 0.20 and horror["hard"]["val"][1] <= 0.32
       and horror["glow"]["val"] == (0.70, 1.00)
       and horror["glow"]["attr_val"] == 1.30,
       "Horror value floor lowered (soft/hard), glow stays hot")
-with open(os.path.join(HERE, "genres", "genre-horror.json")) as fh:
+with open(os.path.join(HERE, "..", "..", "samples", "genres", "genre-horror.json")) as fh:
     shipped = _json.load(fh)
 check(all(list(horror[f]["val"]) == shipped["feels"][f]["val"]
           and horror[f]["attr_val"] == shipped["feels"][f]["attr_val"]
           for f in GR.FEEL_ORDER),
-      "embedded Horror == genres/genre-horror.json (val/attr_val)")
+      "embedded Horror == samples/genres/genre-horror.json (val/attr_val)")
 bpy.ops.genre_reroll.restore()
 for o in (name_only, untagged_obj, frame_obj, blob_obj, root_empty):
     bpy.data.objects.remove(o, do_unlink=True)

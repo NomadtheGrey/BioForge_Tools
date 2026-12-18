@@ -32,7 +32,7 @@
 bl_info = {
     "name": "BioForge Weird Gauntlet",
     "author": "Marlowe for Adam Bailey (hand: J-Toastie, CC-BY 3.0)",
-    "version": (1, 5, 0),
+    "version": (1, 5, 1),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Gauntlet",
     "description": "Parametric living gauntlet: hand toggle, finger cutoff, "
@@ -108,7 +108,7 @@ import json
 import os
 import re
 
-BF_MATERIALS_VERSION = "2.1.0"
+BF_MATERIALS_VERSION = "2.2.0"
 BF_HOME_FOLDER_NAME = "BioForge Materials"   # ~/BioForge Materials
 
 # Embedded fallback recipes. One per component kind.
@@ -150,6 +150,32 @@ BF_RECIPES = {
     "skin":     dict(label="Skin / shell flesh", color=(0.35, 0.28, 0.18),
                      gloss=0.30, subsurface=0.35, clearcoat=0.1,
                      transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    # Feel-coverage recipes (2026-12-17): one plain-word recipe per
+    # feel that used to live only in Godot feel_office. Effect-family
+    # feels (stinky/drippy) get a colour/material cue here only --
+    # Blender tags, Godot performs the particles. Reroll before bake:
+    # baked textures carry final colour.
+    "slick_skin": dict(label="Slick skin (slippery)", color=(0.18, 0.38, 0.34),
+                     gloss=0.92, subsurface=0.45, clearcoat=0.6,
+                     transmission=0.05, emission=(0, 0, 0), emission_strength=0.0),
+    "sap":      dict(label="Sap (sticky)", color=(0.72, 0.42, 0.10),
+                     gloss=0.78, subsurface=0.25, clearcoat=0.5,
+                     transmission=0.35, emission=(0.30, 0.14, 0.0),
+                     emission_strength=0.08),
+    "husk":     dict(label="Husk (crunchy)", color=(0.55, 0.42, 0.24),
+                     gloss=0.12, subsurface=0.05, clearcoat=0.0,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    "thorn":    dict(label="Thorn (pokey)", color=(0.48, 0.22, 0.14),
+                     gloss=0.45, subsurface=0.10, clearcoat=0.2,
+                     transmission=0.0, emission=(0, 0, 0), emission_strength=0.0),
+    "rot":      dict(label="Rot (stinky cue)", color=(0.30, 0.34, 0.12),
+                     gloss=0.35, subsurface=0.30, clearcoat=0.1,
+                     transmission=0.0, emission=(0.18, 0.30, 0.05),
+                     emission_strength=0.10),
+    "nectar":   dict(label="Nectar (drippy cue)", color=(0.80, 0.55, 0.16),
+                     gloss=0.90, subsurface=0.35, clearcoat=0.6,
+                     transmission=0.50, emission=(0.35, 0.20, 0.03),
+                     emission_strength=0.10),
 }
 BF_EMBEDDED_RECIPES = BF_RECIPES
 
@@ -653,18 +679,28 @@ def bf_make_reload_operator(owner, scene_attr=""):
 # Smart attach: tagging + present-component scan
 # --------------------------------------------------------------------------
 
-# Feels: the basic categories genres/materials think in (Adam,
-# 2026-12-17 -- glorpy/sinewy/barky/glossy-hard/soft/glow/hard).
-# Every recipe and every known component maps to exactly one feel.
-BF_FEELS = ("glorpy", "sinewy", "barky", "glossy", "soft", "glow", "hard")
+# Feels: the 13 canonical categories genres/materials think in
+# (FEELS.md is the home; Adam, 2026-12-17). Tag value is `glossy`;
+# "glossy-hard" is a label/alias only. Every recipe and every known
+# component maps to exactly one feel. Object-level bf_feel is truth:
+# a recipe existing here never means a feel is present in a scene.
+BF_FEELS = ("glorpy", "slippery", "sticky", "sinewy", "crunchy",
+            "barky", "glossy", "soft", "glow", "hard", "pokey",
+            "stinky", "drippy")
 BF_FEEL_ALIASES = {
     "liquid": "glorpy", "wet": "glorpy", "glorp": "glorpy",
+    "slick": "slippery", "sleek": "slippery",
+    "tacky": "sticky", "sappy": "sticky",
     "chewy": "sinewy", "tough": "sinewy", "fibrous": "sinewy",
+    "brittle": "crunchy", "crisp": "crunchy",
     "crusty": "barky", "rough": "barky",
-    "glossy-hard": "glossy", "shell": "glossy",
+    "glossy-hard": "glossy", "glossy_hard": "glossy", "shell": "glossy",
     "fuzzy": "soft", "matte": "soft",
     "glowing": "glow", "lifeblood": "glow",
     "bony": "hard",
+    "ouchy": "pokey", "spiky": "pokey", "sharp": "pokey",
+    "smelly": "stinky", "rotten": "stinky",
+    "weepy": "drippy", "dripping": "drippy",
 }
 BF_FEEL_BY_RECIPE = {
     "resin": "glorpy", "membrane": "glorpy",
@@ -673,7 +709,9 @@ BF_FEEL_BY_RECIPE = {
     "carapace": "glossy",
     "moss": "soft", "leaf": "soft", "petal": "soft",
     "vein": "glow",
-    "bone": "hard", "thorn": "hard",
+    "bone": "hard",
+    "slick_skin": "slippery", "sap": "sticky", "husk": "crunchy",
+    "thorn": "pokey", "rot": "stinky", "nectar": "drippy",
 }
 # Components whose feel differs from (or is more specific than) their
 # recipe's feel. Anything not here and not a recipe falls through to
@@ -688,8 +726,24 @@ BF_FEEL_BY_COMPONENT = {
     "rib": "hard", "peg": "hard", "knob": "hard", "tooth": "hard",
     "reference": "hard", "human": "hard", "grid": "hard",
     "light": "glow", "empty": "hard", "root_empty": "hard",
+    "snail": "slippery", "slug": "slippery", "snail_body": "slippery",
+    "sap_seam": "sticky", "honey_trap": "sticky", "resin_drip": "sticky",
+    "chitin_plate": "crunchy", "thorn_husk": "crunchy",
+    "brittle_leaf": "crunchy",
+    "spike": "pokey", "briar": "pokey",
+    "rot_sac": "stinky", "spore_vent": "stinky",
+    "carrion_bloom": "stinky",
+    "drip": "drippy", "sap_drip": "drippy", "nectar_drip": "drippy",
 }
 _BF_FEEL_KEYWORDS = (
+    # Specific feels before the broad wet/dry families they resemble:
+    # a sap_drip is drippy, not glorpy; a thorn is pokey, not hard.
+    ("pokey", ("thorn", "spike", "briar", "ouchy", "spiky")),
+    ("stinky", ("stink", "rot", "carrion", "spore_vent", "smelly")),
+    ("drippy", ("drip", "weep", "nectar")),
+    ("sticky", ("sticky", "sap", "honey", "tacky")),
+    ("slippery", ("slippery", "slick", "snail", "slug", "sleek")),
+    ("crunchy", ("crunch", "husk", "brittle", "crisp")),
     ("glow", ("glow", "vein", "lifeblood", "ember", "seam")),
     ("glorpy", ("resin", "membrane", "sac", "blob", "berry", "pane",
                 "liquid", "glorp", "wet", "jelly", "ooze")),
@@ -700,8 +754,7 @@ _BF_FEEL_KEYWORDS = (
                 "string", "cord", "fibre", "fiber", "muscle")),
     ("barky", ("bark", "root", "branch", "trunk", "wood", "post",
                "stump", "twig")),
-    ("hard", ("bone", "thorn", "rib", "peg", "knob", "tooth", "claw",
-              "spike", "horn")),
+    ("hard", ("bone", "rib", "peg", "knob", "tooth", "claw", "horn")),
 )
 _BF_UNDEFINED = {}   # component -> feel assigned heuristically
 

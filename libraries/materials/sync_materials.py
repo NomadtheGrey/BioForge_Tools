@@ -9,11 +9,11 @@ import pathlib, re, sys
 HERE = pathlib.Path(__file__).parent
 LIB = (HERE / "bioforge_materials.py").read_text()
 ADDONS = [
-    HERE.parent / "iris-door/slider-script/make_weird_iris_portal.py",
-    HERE.parent / "gauntlet-hand/slider-script/make_weird_gauntlet.py",
-    HERE.parent / "overgrowth/make_weird_overgrowth.py",
-    HERE.parent / "forge-station/slider-script/make_weird_forge.py",
-    HERE.parent / "homestead/slider-script/make_weird_homestead.py",
+    HERE.parent.parent / "addons/weird-iris/make_weird_iris_portal.py",
+    HERE.parent.parent / "addons/weird-gauntlet/make_weird_gauntlet.py",
+    HERE.parent.parent / "addons/weird-overgrowth/make_weird_overgrowth.py",
+    HERE.parent.parent / "addons/weird-forge/make_weird_forge.py",
+    HERE.parent.parent / "addons/weird-homestead/make_weird_homestead.py",
 ]
 BEGIN = "# === BIOFORGE MATERIALS BEGIN (synced from bioforge_materials.py; edit there) ==="
 END = "# === BIOFORGE MATERIALS END ==="

@@ -17,7 +17,7 @@ import bioforge_weird_homestead as hs
 
 p = bpy.context.scene.weird_homestead
 print("VERSION", hs.bl_info["version"], "materials lib", hs.BF_MATERIALS_VERSION)
-assert hs.bl_info["version"] == (1, 5, 0)
+assert hs.bl_info["version"] == (1, 5, 1)
 assert hs.BF_OWNER == "weird_homestead"
 for k in ("piece", "wall_height", "floor_thickness", "wall_thickness",
           "member_size", "moss_amount", "vine_amount", "thorn_amount",

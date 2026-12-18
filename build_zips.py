@@ -9,13 +9,28 @@ import pathlib
 import sys
 import zipfile
 
+# zip name -> (source script, arcname inside zip). Arcnames are the
+# installed module names docs/tests expect (bioforge_weird_*.py),
+# not the make_*.py source names.
 ADDONS = {
-    "bioforge-weird-iris-portal-addon.zip": "addons/weird-iris/make_weird_iris_portal.py",
-    "bioforge-weird-gauntlet-addon.zip": "addons/weird-gauntlet/make_weird_gauntlet.py",
-    "bioforge-weird-overgrowth-addon.zip": "addons/weird-overgrowth/make_weird_overgrowth.py",
-    "bioforge-weird-forge-addon.zip": "addons/weird-forge/make_weird_forge.py",
-    "bioforge-weird-homestead-addon.zip": "addons/weird-homestead/make_weird_homestead.py",
-    "bioforge-genre-reroll-addon.zip": "addons/genre-reroll/make_genre_reroll.py",
+    "bioforge-weird-iris-portal-addon.zip": (
+        "addons/weird-iris/make_weird_iris_portal.py",
+        "bioforge_weird_iris_portal.py"),
+    "bioforge-weird-gauntlet-addon.zip": (
+        "addons/weird-gauntlet/make_weird_gauntlet.py",
+        "bioforge_weird_gauntlet.py"),
+    "bioforge-weird-overgrowth-addon.zip": (
+        "addons/weird-overgrowth/make_weird_overgrowth.py",
+        "bioforge_weird_overgrowth.py"),
+    "bioforge-weird-forge-addon.zip": (
+        "addons/weird-forge/make_weird_forge.py",
+        "bioforge_weird_forge.py"),
+    "bioforge-weird-homestead-addon.zip": (
+        "addons/weird-homestead/make_weird_homestead.py",
+        "bioforge_weird_homestead.py"),
+    "bioforge-genre-reroll-addon.zip": (
+        "addons/genre-reroll/make_genre_reroll.py",
+        "bioforge_genre_reroll.py"),
 }
 
 
@@ -23,7 +38,7 @@ def main() -> int:
     root = pathlib.Path(__file__).resolve().parent
     out = root / (sys.argv[1] if len(sys.argv) > 1 else "dist")
     out.mkdir(parents=True, exist_ok=True)
-    for zip_name, script in ADDONS.items():
+    for zip_name, (script, arcname) in ADDONS.items():
         src = root / script
         if not src.is_file():
             print(f"MISSING {script}")
@@ -32,7 +47,7 @@ def main() -> int:
         if target.exists():
             target.unlink()  # never append to a stale archive
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.write(src, arcname=src.name)
+            zf.write(src, arcname=arcname)
         print(f"{zip_name}  {target.stat().st_size} bytes  <- {script}")
     return 0
 
