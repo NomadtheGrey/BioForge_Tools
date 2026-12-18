@@ -33,18 +33,47 @@ Or open the `godot/` project in the editor and run `bench/bench.tscn`.
    instead (`res://` is read-only there).
 3. Poke: drag to orbit, wheel to zoom, **T** day/torch, **R** reload,
    **Space** play/pause animation (scrub slider under the status
-   line; `door_open` is picked first when present), **F9** feel
-   sliders — tune How many / How fast / How big / Glow live, Save
-   writes `user://feel_recipes.json`, which then wins over the
-   shipped recipes everywhere feel_office runs.
+   line; `door_open` is picked first when present), **F9** sliders —
+   **Feels** tab tunes How many / How fast / How big / Glow live
+   (Save writes `user://feel_recipes.json`, which then wins over the
+   shipped recipes everywhere feel_office runs); **Critter** tab
+   performs the animation vector live (below).
 4. Read the status line: file, tagged nodes wired, feels present,
-   size in metres, animation name. Zero wired means tags didn't ride
-   the export — check Custom Properties before blaming the model.
+   `bf_anim` parts, size in metres, animation name. Zero wired means
+   tags didn't ride the export — check Custom Properties before
+   blaming the model.
 
-Headless proof (builds a tagged GLB, scans, loads, wires, frames):
+## Critter tab (animation vector, DRAFT numbers)
+
+Motion is runtime, so the bench performs it: plain-word sliders
+Squash / Stretch / Anticipation / Lag / Wobble / Ease / Breathing /
+Lean / Blink / Bobble / Gait tempo (×, not m/s) / Step height,
+state buttons Idle/Move/Hop/Attack/Hurt/Sleep, play/pause, slow-mo,
+phase scrubber. Bobble = whole-body up-down travel; Wobble = shape
+jiggle after landing. Scope selector edits **Base / This animation /
+This phase portion**; overrides store **deltas-from-base** (● marks a
+slider carrying one; Reset-to-base clears the scope), so a base
+change propagates. n/a is a value, distinct from 0 — a snail's step
+height and hop state disable with the reason, they don't read as
+"dragging feet". Save writes `user://critter_sidecars/<critter_id>.json` in the canonical `bioforge-critter-sidecar/1` schema (`../../libraries/vectors/`; the flat bench draft still reads, writes canonical);
+Copy/Paste moves a sidecar between critters; Mutate/Randomize/A-B
+compare included.
+
+Parts perform by `bf_anim` role tag (GLB extras, metadata, or
+`Part_anim-limb` name): body/head/limb/tail/eye plus lag-part kinds
+`lag_part` (ears/antennae/whiskers), wing, eyestalk, hose, garden;
+`bf_pivot` rides along. A sidecar JSON beside a dropped GLB
+(`<name>.json` or `critter.json`) loads with it. Proof rigs in the
+picker, draft proof order: two unconnected spheres → pogo spring
+chain → template quadruped; sample sidecars in `critters/` (incl.
+Soft-Puff and Amber Snail batch-1 DRAFT vectors).
+
+Headless proofs (tagged GLB scan/load/wire/frame; critter sidecar
+deltas, tag routes, proof rigs, pose math, panel scope editing):
 
 ```
 godot --headless --path . --script res://bench/test_bench.gd
+godot --headless --path . --script res://bench/test_critter.gd
 ```
 
 ## The five-stop map

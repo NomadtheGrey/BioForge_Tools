@@ -1,0 +1,555 @@
+# critter_anim.gd — animation-vector performer for the bench Critter tab.
+#
+# Design: critter-slider-design-DRAFT.md (2026-12-18). Motion is runtime,
+# so the bench performs it live: a sidecar JSON carries the animation
+# vector (base + per-state / per-phase DELTAS, never resolved copies),
+# GLB extras carry bf_anim part roles. The game reads the same files.
+#
+# Vector, fixed order: squash, stretch, anticipation, lag, wobble, ease,
+# breathing, lean, blink, bobble, gait_speed (tempo multiplier, not m/s),
+# step_height. 0 absent, ~0.5 noticeable, 1 cartoon max. DRAFT numbers
+# until Adam pins them. n/a is a value (null), distinct from 0: a snail's
+# step_height is n/a, not "dragging feet".
+#
+# Bobble vs Wobble (plain-word split): Bobble = whole-body up-down
+# travel; Wobble = shape jiggle after landing/stop.
+class_name CritterAnim
+extends Node
+
+const KEYS := ["squash", "stretch", "anticipation", "lag", "wobble",
+	"ease", "breathing", "lean", "blink", "bobble", "gait_tempo",
+	"step_height"]
+const LABELS := {
+	"squash": "Squash", "stretch": "Stretch",
+	"anticipation": "Anticipation (crouch first)", "lag": "Lag (parts trail)",
+	"wobble": "Wobble (jiggle after landing)", "ease": "Ease (smooth in/out)",
+	"breathing": "Breathing", "lean": "Lean", "blink": "Blink",
+	"bobble": "Bobble (body up-down travel)",
+	"gait_tempo": "Gait tempo (x, not m/s)",
+	"step_height": "Step height",
+}
+const STATES := ["idle", "move", "hop", "attack", "hurt", "sleep"]
+const PHASES := ["anticipation", "airborne", "landing", "settle"]
+# bf_anim roles: the coarse five plus lag-part kinds batch 1 needed
+# (ears/antennae/whiskers, wings, eyestalks, hoses, garden).
+const ROLES := ["body", "head", "limb", "tail", "eye", "lag_part",
+	"wing", "eyestalk", "hose", "garden", "spring"]
+const LAG_ROLES := ["tail", "lag_part", "wing", "eyestalk", "hose", "garden", "spring"]
+const DEFAULT_PHASE_PORTIONS := {"anticipation": 0.25, "airborne": 0.35,
+	"landing": 0.15, "settle": 0.25}
+
+var sidecar: Dictionary = {}
+var state := "idle"
+var phase := 0.0          # 0..1 cycle position
+var playing := true
+var slowmo := 1.0         # 0.05..1 time scale from the panel
+var target: Node3D
+var _parts: Array = []    # {node, role, index, rest_pos, rest_rot, rest_scale}
+
+func _init() -> void:
+	sidecar = default_sidecar("proof_spheres")
+
+# --- sidecar ---------------------------------------------------------------
+
+static func default_vector() -> Dictionary:
+	return {"squash": 0.4, "stretch": 0.4, "anticipation": 0.5,
+		"lag": 0.5, "wobble": 0.5, "ease": 0.7, "breathing": 0.5,
+		"lean": 0.4, "blink": 0.5, "bobble": 0.5, "gait_tempo": 1.0,
+		"step_height": 0.4}
+
+static func default_sidecar(critter_id: String) -> Dictionary:
+	# Canonical schema bioforge-critter-sidecar/1 (libraries/vectors).
+	return {
+		"schema": "bioforge-critter-sidecar/1", "vectors_version": "1.0.0",
+		"critter_id": critter_id, "body_class": "part_built",
+		"gait": "bobble-drift", "body": {"size_m": 0.8}, "feel": {},
+		"animation": {"base": default_vector(), "overrides": {
+			"states": {}, "phases": {}, "phase_fractions": {}}},
+		"parts": [], "flags": [],
+	}
+
+static func base_of(card: Dictionary) -> Dictionary:
+	return card.get("animation", {}).get("base", {})
+
+static func overrides_of(card: Dictionary) -> Dictionary:
+	return card.get("animation", {}).get("overrides", {})
+
+static func is_absent(card: Dictionary, for_state: String) -> bool:
+	var states: Dictionary = overrides_of(card).get("states", {})
+	return states.has(for_state) and states[for_state] == null
+
+static func is_na(card: Dictionary, key: String) -> bool:
+	return base_of(card).get(key) == null
+
+# Fill missing fields, clamp values, keep nulls (n/a) null. Returns a
+# clean copy; unknown keys are dropped so copy/paste across body classes
+# can't smuggle nonsense in.
+# Fill missing fields, clamp values, keep nulls (n/a) null. Accepts the
+# canonical bioforge-critter-sidecar/1 schema and the bench's earlier
+# flat draft (species/base/overrides/gait_speed/absent_states/na) on
+# read; always writes canonical. Unknown keys drop, so copy/paste
+# across body classes can't smuggle nonsense in.
+static func normalize(raw: Dictionary) -> Dictionary:
+	var critter_id := str(raw.get("critter_id", raw.get("species", "unnamed")))
+	var out := default_sidecar(critter_id)
+	var class_map := {"T": "template", "P": "part_built", "S": "soft",
+		"G": "generated", "S+P": "soft"}
+	var body_class := str(raw.get("body_class", "part_built"))
+	out.body_class = class_map.get(body_class, body_class)
+	if not ["template", "part_built", "soft", "generated"].has(out.body_class):
+		out.body_class = "part_built"
+	out.gait = str(raw.get("gait", out.gait))
+	if raw.get("body") is Dictionary:
+		out.body = (raw.body as Dictionary).duplicate()
+	if raw.has("size_m"):
+		out.body.size_m = float(raw.size_m)
+	if raw.get("feel") is Dictionary:
+		out.feel = (raw.feel as Dictionary).duplicate()
+	if raw.get("parts") is Array:
+		out.parts = (raw.parts as Array).duplicate()
+	var anim: Dictionary = raw.get("animation", {})
+	var base: Dictionary = anim.get("base", raw.get("base", {})).duplicate()
+	if base.has("gait_speed") and not base.has("gait_tempo"):
+		base.gait_tempo = base.gait_speed
+	for key in KEYS:
+		if base.has(key):
+			out.animation.base[key] = null if base[key] == null or str(base[key]) == "n/a" else \
+				clampf(float(base[key]), 0.2 if key == "gait_tempo" else 0.0,
+					2.5 if key == "gait_tempo" else 1.0)
+	for key in raw.get("na", []):
+		if KEYS.has(str(key)):
+			out.animation.base[str(key)] = null
+	# Soft critters have no step height (class band in vectors library).
+	if out.body_class == "soft":
+		out.animation.base.step_height = null
+	var ov: Dictionary = anim.get("overrides", {})
+	var states_raw: Variant = ov.get("states", raw.get("overrides", {}))
+	var states := {}
+	if states_raw is Dictionary:
+		for s in states_raw:
+			if STATES.has(str(s)):
+				states[str(s)] = null if states_raw[s] == null \
+					else _clean_delta_map(states_raw[s])
+	for s in raw.get("absent_states", []):
+		if STATES.has(str(s)):
+			states[str(s)] = null
+	out.animation.overrides.states = states
+	var phases_raw: Variant = ov.get("phases", raw.get("phase_overrides", {}))
+	var phases := {}
+	if phases_raw is Dictionary:
+		for s in phases_raw:
+			if STATES.has(str(s)) and phases_raw[s] is Dictionary:
+				phases[str(s)] = {}
+				for ph in phases_raw[s]:
+					if PHASES.has(str(ph)):
+						phases[str(s)][str(ph)] = \
+							_clean_delta_map(phases_raw[s][ph])
+	out.animation.overrides.phases = phases
+	var frac_raw: Variant = ov.get("phase_fractions",
+		raw.get("phase_portions", {}))
+	var fractions := {}
+	if frac_raw is Dictionary:
+		for s in frac_raw:
+			if STATES.has(str(s)) and frac_raw[s] is Dictionary:
+				var portions := {}
+				var total := 0.0
+				for ph in PHASES:
+					portions[ph] = clampf(float(frac_raw[s].get(ph,
+						DEFAULT_PHASE_PORTIONS[ph])), 0.01, 0.97)
+					total += portions[ph]
+				for ph in PHASES:
+					portions[ph] = portions[ph] / total
+				fractions[str(s)] = portions
+	out.animation.overrides.phase_fractions = fractions
+	return out
+
+static func _clean_delta_map(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is Dictionary:
+		for key in raw:
+			var k := "gait_tempo" if str(key) == "gait_speed" else str(key)
+			if KEYS.has(k) and raw[key] != null and str(raw[key]) != "n/a":
+				out[k] = clampf(float(raw[key]), -1.0, 1.0)
+	return out
+
+static func load_sidecar(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: Variant = JSON.parse_string(
+		FileAccess.get_file_as_string(path))
+	return normalize(parsed) if parsed is Dictionary else {}
+
+static func save_sidecar(card: Dictionary, path: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(
+		ProjectSettings.globalize_path(path.get_base_dir()))
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(normalize(card), "\t"))
+	return true
+
+static func phase_fractions(card: Dictionary, for_state: String) -> Dictionary:
+	return overrides_of(card).get("phase_fractions", {}).get(
+		for_state, DEFAULT_PHASE_PORTIONS)
+
+# Which phase portion a cycle position falls in, per stored fractions.
+static func phase_name_at(card: Dictionary, for_state: String,
+		cycle: float) -> String:
+	var portions := phase_fractions(card, for_state)
+	var acc := 0.0
+	for ph in PHASES:
+		acc += float(portions.get(ph, DEFAULT_PHASE_PORTIONS[ph]))
+		if cycle < acc:
+			return ph
+	return "settle"
+
+# Smooth phase weight (raised-cosine feather, vectors library rule:
+# phase overrides blend, never snap).
+static func phase_window(card: Dictionary, for_state: String,
+		phase_name: String, cycle: float) -> float:
+	var portions := phase_fractions(card, for_state)
+	var start := 0.0
+	for ph in PHASES:
+		if ph == phase_name:
+			break
+		start += float(portions.get(ph, DEFAULT_PHASE_PORTIONS[ph]))
+	var width := float(portions.get(phase_name,
+		DEFAULT_PHASE_PORTIONS[phase_name]))
+	var d := fposmod(cycle - start, 1.0)
+	if d >= width or width <= 0.0:
+		return 0.0
+	var feather := minf(width * 0.5, 0.15)
+	var smooth := func(x: float) -> float:
+		var c := clampf(x, 0.0, 1.0)
+		return c * c * (3.0 - 2.0 * c)
+	return smooth.call(d / feather) * smooth.call((width - d) / feather)
+
+# Resolved vector: base + state delta + phase deltas. With cycle >= 0
+# phase deltas blend by smooth window (performer); with a phase name
+# and no cycle that phase applies at full weight (panel display).
+# n/a stays null; absent state falls back to idle's vector (panel
+# says so out loud rather than inventing a behavior).
+static func resolve(card: Dictionary, for_state: String,
+		phase_name := "", cycle := -1.0) -> Dictionary:
+	var use_state := for_state
+	if is_absent(card, for_state):
+		use_state = "idle"
+	var out: Dictionary = base_of(card).duplicate()
+	var deltas: Dictionary = overrides_of(card).get("states", {}).get(
+		use_state, {})
+	if deltas == null:
+		deltas = {}
+	for key in deltas:
+		if out.get(key) != null:
+			out[key] = float(out[key]) + float(deltas[key])
+	var phase_deltas: Dictionary = overrides_of(card).get("phases", {}) \
+		.get(use_state, {})
+	for ph in PHASES:
+		var pd: Dictionary = phase_deltas.get(ph, {})
+		if pd.is_empty():
+			continue
+		var weight := phase_window(card, use_state, ph, cycle) \
+			if cycle >= 0.0 else (1.0 if ph == phase_name else 0.0)
+		if weight <= 0.0:
+			continue
+		for key in pd:
+			if out.get(key) != null:
+				out[key] = float(out[key]) + float(pd[key]) * weight
+	for key in KEYS:
+		if out.get(key) != null:
+			out[key] = clampf(float(out[key]),
+				0.2 if key == "gait_tempo" else 0.0,
+				2.5 if key == "gait_tempo" else 1.0)
+	return out
+
+# --- bf_anim tags ------------------------------------------------------------
+
+# Read bf_anim / bf_pivot from metadata or GLB extras, same routes as
+# feel_tags.gd. Name fallback: Part_anim-limb.
+static func read_anim(node: Node) -> Dictionary:
+	var out := {"role": "", "pivot": ""}
+	if node.has_meta("bf_anim"):
+		out.role = str(node.get_meta("bf_anim"))
+	if node.has_meta("bf_pivot"):
+		out.pivot = str(node.get_meta("bf_pivot"))
+	if out.role == "":
+		for meta_key in ["extras", "gltf_extras"]:
+			if node.has_meta(meta_key) and node.get_meta(meta_key) is Dictionary:
+				var ex: Dictionary = node.get_meta(meta_key)
+				if ex.has("bf_anim"):
+					out.role = str(ex["bf_anim"])
+				if ex.has("bf_pivot"):
+					out.pivot = str(ex["bf_pivot"])
+	if out.role == "":
+		var i := node.name.find("_anim-")
+		if i >= 0:
+			# Longest role match: lag_part itself contains an underscore.
+			var rest := node.name.substr(i + 6).to_lower()
+			for role in ROLES:
+				if rest == role or rest.begins_with(role + "_"):
+					if role.length() > out.role.length():
+						out.role = role
+	out.role = out.role.strip_edges().to_lower()
+	if not ROLES.has(out.role):
+		out.role = ""
+	return out
+
+static func scan(root: Node) -> Array:
+	var found: Array = []
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		var t := read_anim(node)
+		if t.role != "":
+			found.append({"node": node, "role": t.role, "pivot": t.pivot})
+		for child in node.get_children():
+			stack.append(child)
+	return found
+
+static func tag(node: Node, role: String, pivot := "") -> void:
+	node.set_meta("bf_anim", role)
+	if pivot != "":
+		node.set_meta("bf_pivot", pivot)
+
+# --- proof rigs --------------------------------------------------------------
+# Proof order from the draft: two unconnected spheres, pogo spring
+# chain, one template quadruped. Primitives only — these prove the
+# performer + sliders, not a species.
+
+static func _ball(name: String, role: String, pos: Vector3, radius: float,
+		color: Color, squash_y := 1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = name
+	var sphere := SphereMesh.new()
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	mi.mesh = sphere
+	mi.position = pos
+	mi.scale = Vector3(1.0, squash_y, 1.0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.55
+	mi.material_override = mat
+	tag(mi, role, "centre")
+	mi.set_meta("bf_feel", "soft")
+	mi.set_meta("bf_component", name.to_lower())
+	return mi
+
+static func build_proof(kind: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = "CritterProof_" + kind
+	match kind:
+		"pogo":
+			# One spring chain: foot, coil segments (lag), body, head, eyes.
+			root.add_child(_ball("Foot", "limb", Vector3(0, 0.08, 0),
+				0.16, Color(0.45, 0.35, 0.25), 0.5))
+			for i in 4:
+				root.add_child(_ball("Coil%d" % i, "lag_part",
+					Vector3(0, 0.28 + 0.16 * i, 0), 0.11 - 0.01 * i,
+					Color(0.55, 0.48, 0.38)))
+			root.add_child(_ball("Body", "body", Vector3(0, 1.12, 0),
+				0.34, Color(0.45, 0.72, 0.42)))
+			root.add_child(_ball("Head", "head", Vector3(0, 1.52, 0.05),
+				0.22, Color(0.55, 0.80, 0.48)))
+			for side in [-1.0, 1.0]:
+				root.add_child(_ball("Eye", "eye",
+					Vector3(0.09 * side, 1.58, 0.24), 0.045,
+					Color(0.08, 0.08, 0.10)))
+			root.add_child(_ball("Tail", "tail", Vector3(0, 1.05, -0.38),
+				0.10, Color(0.40, 0.62, 0.38)))
+		"quadruped":
+			# Template quadruped: body, head, 4 limb pivots, tail, ears
+			# (lag_part), eyes. Legs swing from their rest pose.
+			root.add_child(_ball("Body", "body", Vector3(0, 0.78, 0),
+				0.42, Color(0.62, 0.55, 0.42), 0.82))
+			root.add_child(_ball("Head", "head", Vector3(0, 1.02, 0.52),
+				0.24, Color(0.70, 0.62, 0.48)))
+			for side in [-1.0, 1.0]:
+				root.add_child(_ball("Ear", "lag_part",
+					Vector3(0.14 * side, 1.28, 0.46), 0.09,
+					Color(0.58, 0.50, 0.38), 1.5))
+				root.add_child(_ball("Eye", "eye",
+					Vector3(0.10 * side, 1.08, 0.72), 0.04,
+					Color(0.08, 0.08, 0.10)))
+			var leg_i := 0
+			for x in [-0.26, 0.26]:
+				for z in [-0.30, 0.32]:
+					var leg := _ball("Leg%d" % leg_i, "limb",
+						Vector3(x, 0.34, z), 0.11,
+						Color(0.55, 0.48, 0.38), 2.6)
+					root.add_child(leg)
+					leg_i += 1
+			root.add_child(_ball("Tail", "tail", Vector3(0, 0.92, -0.48),
+				0.10, Color(0.58, 0.50, 0.38), 1.8))
+		_: # proof_spheres: two unconnected bobbling spheres, keeper shape.
+			root.add_child(_ball("SphereA", "body", Vector3(-0.34, 0.62, 0),
+				0.34, Color(0.50, 0.78, 0.55)))
+			root.add_child(_ball("SphereB", "body", Vector3(0.36, 0.92, 0),
+				0.26, Color(0.62, 0.55, 0.85)))
+			for side in [-1.0, 1.0]:
+				root.add_child(_ball("EyeA", "eye",
+					Vector3(-0.34 + 0.12 * side, 0.72, 0.30), 0.05,
+					Color(0.08, 0.08, 0.10)))
+				root.add_child(_ball("EyeB", "eye",
+					Vector3(0.36 + 0.09 * side, 1.00, 0.22), 0.04,
+					Color(0.08, 0.08, 0.10)))
+	return root
+
+# Null-safe numeric read: GDScript `x or 0.0` is boolean, not Python.
+static func num(dict: Dictionary, key: String, fallback := 0.0) -> float:
+	var value: Variant = dict.get(key)
+	return fallback if value == null else float(value)
+
+# --- performer ---------------------------------------------------------------
+
+func set_target(root: Node3D) -> int:
+	target = root
+	_parts = []
+	if root == null:
+		return 0
+	var found := scan(root)
+	for i in found.size():
+		var node: Node3D = found[i].node
+		_parts.append({"node": node, "role": found[i].role, "index": i,
+			"rest_pos": node.position, "rest_rot": node.rotation,
+			"rest_scale": node.scale})
+	apply_pose(phase)
+	return _parts.size()
+
+func part_count() -> int:
+	return _parts.size()
+
+func roles_present() -> Array:
+	var roles: Array = []
+	for p in _parts:
+		if not roles.has(p.role):
+			roles.append(p.role)
+	return roles
+
+func _process(delta: float) -> void:
+	if not playing or _parts.is_empty():
+		return
+	var v := resolve(sidecar, state)
+	var tempo := num(v, "gait_tempo", 1.0)
+	# One cycle per second at tempo 1; sleep/hurt run slower by design.
+	var rate := tempo * slowmo
+	if state == "sleep":
+		rate *= 0.35
+	elif state == "hurt":
+		rate *= 0.6
+	phase = fposmod(phase + delta * rate, 1.0)
+	apply_pose(phase)
+
+# Deterministic pose for a cycle position. Pure function of
+# (sidecar, state, phase) so headless tests can assert on it.
+func apply_pose(cycle: float) -> void:
+	if _parts.is_empty():
+		return
+	var phase_name := phase_name_at(sidecar, state, cycle)
+	var v := resolve(sidecar, state, "", cycle)
+	var squash := num(v, "squash")
+	var stretch := num(v, "stretch")
+	var anticipation := num(v, "anticipation")
+	var lag := num(v, "lag")
+	var wobble := num(v, "wobble")
+	var ease_amt := num(v, "ease")
+	var breathing := num(v, "breathing")
+	var lean := num(v, "lean")
+	var blink := num(v, "blink")
+	var bobble := num(v, "bobble")
+	var step: Variant = v.get("step_height")
+	var step_h := 0.0 if step == null else float(step)
+
+	# Eased cycle: ease blends raw phase toward smoothstepped phase.
+	var eased := lerpf(cycle, cycle * cycle * (3.0 - 2.0 * cycle),
+		ease_amt * 0.6)
+	var wave := sin(eased * TAU)
+	var portions := phase_fractions(sidecar, state)
+	var antic_end := float(portions.get("anticipation", 0.25))
+	var land_start := antic_end + float(portions.get("airborne", 0.35))
+
+	# Vertical travel: hop/move bobble arc; idle/sleep just breathe.
+	var travel := 0.0
+	match state:
+		"hop":
+			if cycle > antic_end and cycle < land_start:
+				var t := (cycle - antic_end) / maxf(land_start - antic_end, 0.01)
+				travel = sin(t * PI) * (0.25 + 0.55 * bobble)
+		"move", "attack":
+			travel = absf(wave) * 0.22 * bobble
+		"hurt":
+			travel = sin(minf(cycle * 2.0, 1.0) * PI) * 0.12 * bobble
+	# Anticipation crouch before the airborne portion.
+	var crouch := 0.0
+	if cycle < antic_end and state in ["hop", "attack", "move"]:
+		crouch = sin(cycle / maxf(antic_end, 0.01) * PI * 0.5) \
+			* 0.30 * anticipation
+	# Landing squash + wobble jiggle decaying through settle.
+	var land := 0.0
+	var jiggle := 0.0
+	if cycle >= land_start and state in ["hop", "move", "attack", "hurt"]:
+		var t := (cycle - land_start) / maxf(1.0 - land_start, 0.01)
+		land = exp(-t * 5.0) * squash
+		jiggle = sin(t * PI * 4.0) * exp(-t * 3.5) * wobble
+	var breath := sin(cycle * TAU * (0.5 if state == "sleep" else 1.0)) \
+		* 0.06 * breathing
+	var air_stretch := stretch * clampf(travel * 1.6, 0.0, 1.0)
+	# Blink: brief closure, rate/prominence ride the blink value.
+	var blink_t := fposmod(cycle * (1.0 + 2.0 * blink), 1.0)
+	var eye_open := 1.0
+	if blink > 0.01 and blink_t > 0.92:
+		eye_open = lerpf(1.0, 0.08, blink * sin((blink_t - 0.92) / 0.08 * PI))
+
+	for p in _parts:
+		var node: Node3D = p.node
+		if not is_instance_valid(node):
+			continue
+		var role: String = p.role
+		var idx: int = p.index
+		var pos: Vector3 = p.rest_pos
+		var rot: Vector3 = p.rest_rot
+		var scl: Vector3 = p.rest_scale
+		# Lag parts read the cycle a beat behind the body.
+		var lag_wave := sin((eased - 0.14 * lag) * TAU + float(idx) * 0.7)
+		match role:
+			"body":
+				pos.y += travel - crouch * 0.35
+				var sy := 1.0 - 0.38 * land - 0.30 * crouch \
+					+ 0.30 * air_stretch + breath + 0.10 * jiggle
+				var sxz := 1.0 + 0.22 * land + 0.16 * crouch \
+					- 0.14 * air_stretch + breath * 0.6 - 0.06 * jiggle
+				scl = Vector3(scl.x * sxz, scl.y * sy, scl.z * sxz)
+				rot.z += lean * 0.28 * wave * (1.0 if state == "move" else 0.35)
+				rot.x += lean * 0.18 * (1.0 if state in ["move", "attack"] else 0.2)
+				if state == "hurt":
+					rot.z += lean * 0.35 * sin(cycle * PI)
+				if state == "sleep":
+					pos.y -= 0.06 * squash
+			"head":
+				pos.y += travel * 0.92 - crouch * 0.25 \
+					+ lag_wave * 0.05 * lag
+				rot.x += lag_wave * 0.22 * lag + lean * 0.12 * wave
+				rot.z += lean * 0.15 * wave
+				scl *= 1.0 + breath * 0.5
+			"limb":
+				var swing_phase := eased * TAU + (PI if idx % 2 else 0.0)
+				if state in ["move", "hop", "attack"]:
+					rot.x += sin(swing_phase) * (0.25 + 0.55 * step_h)
+					pos.y += maxf(sin(swing_phase + PI * 0.5), 0.0) \
+						* 0.30 * step_h + travel * 0.55
+				else:
+					pos.y += travel * 0.55 - crouch * 0.15
+					rot.x += lag_wave * 0.06 * lag
+			"eye":
+				pos.y += travel * 0.95 - crouch * 0.28
+				scl.y *= eye_open
+			_:
+				if LAG_ROLES.has(role):
+					pos.y += travel * 0.85 + lag_wave * 0.09 * lag
+					rot.z += lag_wave * 0.45 * lag
+					rot.x += cos((eased - 0.14 * lag) * TAU
+						+ float(idx) * 0.7) * 0.25 * lag
+					scl *= 1.0 + 0.08 * jiggle * lag
+		node.position = pos
+		node.rotation = rot
+		node.scale = scl

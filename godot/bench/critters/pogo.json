@@ -1,0 +1,49 @@
+{
+  "animation": {
+    "base": {
+      "anticipation": 0.85,
+      "blink": 0.5,
+      "bobble": 0.9,
+      "breathing": 0.4,
+      "ease": 0.65,
+      "gait_tempo": 1.0,
+      "lag": 0.65,
+      "lean": 0.55,
+      "squash": 0.7,
+      "step_height": 0.8,
+      "stretch": 0.75,
+      "wobble": 0.55
+    },
+    "overrides": {
+      "phase_fractions": {
+        "hop": {
+          "airborne": 0.3,
+          "anticipation": 0.35,
+          "landing": 0.15,
+          "settle": 0.2
+        }
+      },
+      "phases": {},
+      "states": {
+        "idle": {
+          "anticipation": -0.4,
+          "bobble": -0.55
+        },
+        "move": {
+          "lean": 0.25
+        }
+      }
+    }
+  },
+  "body": {
+    "size_m": 1.7
+  },
+  "body_class": "part_built",
+  "critter_id": "pogo_proof",
+  "feel": {},
+  "flags": [],
+  "gait": "pogo (one spring chain)",
+  "parts": [],
+  "schema": "bioforge-critter-sidecar/1",
+  "vectors_version": "1.0.0"
+}

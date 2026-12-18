@@ -13,6 +13,8 @@ var office: FeelOffice
 var _feel := "glorpy"
 var _sliders := {}   # key -> HSlider
 var _root: PanelContainer
+var _tabs: TabContainer
+var _extra_tabs: Array = []  # [title, Control] bolt-ons (bench Critter tab)
 
 const DIALS := [
 	["amount", "How many", 0.0, 120.0, 1.0],
@@ -35,14 +37,35 @@ func _unhandled_input(event: InputEvent) -> void:
 	if toggle:
 		_root.visible = not _root.visible
 
+# Bolt-on tab (bench adds Critter): Feels stays tab 0, no new hotkey.
+func add_tab_control(title: String, control: Control) -> void:
+	control.name = title
+	if _tabs:
+		_tabs.add_child(control)
+	else:
+		_extra_tabs.append([title, control])
+
+func tab_titles() -> Array:
+	var titles: Array = []
+	if _tabs:
+		for i in _tabs.get_tab_count():
+			titles.append(_tabs.get_tab_title(i))
+	return titles
+
 func _build() -> void:
 	_root = PanelContainer.new()
 	_root.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_root.position = Vector2(-320, 12)
-	_root.custom_minimum_size = Vector2(300, 0)
+	_root.position = Vector2(-360, 12)
+	_root.custom_minimum_size = Vector2(340, 0)
 	add_child(_root)
+	_tabs = TabContainer.new()
+	_root.add_child(_tabs)
 	var box := VBoxContainer.new()
-	_root.add_child(box)
+	box.name = "Feels"
+	_tabs.add_child(box)
+	for spec in _extra_tabs:
+		add_tab_control(spec[0], spec[1])
+	_extra_tabs = []
 	var title := Label.new()
 	title.text = "Feel Effects (developer)"
 	box.add_child(title)

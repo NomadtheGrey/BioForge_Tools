@@ -1,0 +1,56 @@
+{
+  "animation": {
+    "base": {
+      "anticipation": 0.6,
+      "blink": 0.6,
+      "bobble": 0.85,
+      "breathing": 0.7,
+      "ease": 0.7,
+      "gait_tempo": 1.0,
+      "lag": 0.7,
+      "lean": 0.4,
+      "squash": 0.85,
+      "step_height": null,
+      "stretch": 0.55,
+      "wobble": 0.9
+    },
+    "overrides": {
+      "phase_fractions": {
+        "hop": {
+          "airborne": 0.35,
+          "anticipation": 0.25,
+          "landing": 0.15,
+          "settle": 0.25
+        }
+      },
+      "phases": {
+        "hop": {
+          "landing": {
+            "wobble": 0.1
+          }
+        }
+      },
+      "states": {
+        "hop": {
+          "bobble": 0.15,
+          "squash": 0.15
+        },
+        "sleep": {
+          "bobble": -0.6,
+          "breathing": -0.3
+        }
+      }
+    }
+  },
+  "body": {
+    "size_m": 0.9
+  },
+  "body_class": "part_built",
+  "critter_id": "proof_spheres",
+  "feel": {},
+  "flags": [],
+  "gait": "bobble-drift (two unconnected spheres, keeper shape)",
+  "parts": [],
+  "schema": "bioforge-critter-sidecar/1",
+  "vectors_version": "1.0.0"
+}

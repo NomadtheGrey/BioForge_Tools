@@ -1,0 +1,159 @@
+# test_critter.gd — headless proof for the F9 Critter tab bolt-on.
+# Run from godot/ :
+#   godot --headless --path . --script res://bench/test_critter.gd
+# Proves sidecar deltas/n-a/absent states, bf_anim tag routes, proof
+# rigs (spheres/pogo/quadruped), performer pose math, panel tabs +
+# sliders + scope editing, and bench proof loading.
+extends SceneTree
+
+const Anim := preload("res://bench/critter_anim.gd")
+
+var fails := 0
+
+func check(name: String, ok: bool) -> void:
+	print(("PASS " if ok else "FAIL ") + name)
+	if not ok:
+		fails += 1
+
+func _init() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	await process_frame
+
+	# Sidecar: deltas resolve over base, n/a stays null, absent state
+	# falls back to idle, phase delta stacks on state delta.
+	var snail := Anim.load_sidecar("res://bench/critters/amber_snail.json")
+	check("snail sidecar loads", snail.get("critter_id") == "amber_snail" and snail.get("schema") == "bioforge-critter-sidecar/1")
+	check("step_height n/a is null, not 0",
+		Anim.resolve(snail, "move").get("step_height") == null)
+	check("absent hop falls back to idle vector",
+		Anim.resolve(snail, "hop").get("squash")
+			== Anim.resolve(snail, "idle").get("squash"))
+	var puff := Anim.load_sidecar("res://bench/critters/soft_puff.json")
+	var landing := Anim.resolve(puff, "hop", "landing")
+	check("phase delta stacks (squash .85+.15 clamped 1)",
+		absf(float(landing.squash) - 1.0) < 0.001)
+	check("gait_speed is tempo multiplier in range",
+		float(Anim.resolve(puff, "move").gait_tempo) == 1.0)
+	check("phase portions name the cycle",
+		Anim.phase_name_at(puff, "hop", 0.1) == "anticipation"
+		and Anim.phase_name_at(puff, "hop", 0.9) == "settle")
+
+	# Sidecar round-trip through user:// keeps deltas, not resolved.
+	var save_path := "user://critter_test/roundtrip.json"
+	check("sidecar saves", Anim.save_sidecar(puff, save_path))
+	var back := Anim.load_sidecar(save_path)
+	check("sidecar round-trips deltas (canonical schema)",
+		back.animation.overrides.states.get("sleep", {}).get("breathing") == -0.35
+		and Anim.is_na(back, "step_height")
+		and Anim.is_absent(snail, "hop"))
+	# Legacy flat draft still reads, writes canonical.
+	var legacy := Anim.normalize({"species": "old", "size_m": 1.0,
+		"base": {"gait_speed": 1.2}, "absent_states": ["hop"],
+		"na": ["step_height"]})
+	check("legacy draft maps to canonical",
+		legacy.critter_id == "old"
+		and float(legacy.animation.base.gait_tempo) == 1.2
+		and Anim.is_absent(legacy, "hop"))
+
+	# bf_anim routes: metadata, GLB extras dict, name fallback.
+	var tagged := Node3D.new()
+	Anim.tag(tagged, "lag_part", "base")
+	check("bf_anim metadata route",
+		Anim.read_anim(tagged).role == "lag_part")
+	var extras := Node3D.new()
+	extras.set_meta("extras", {"bf_anim": "wing", "bf_pivot": "shoulder"})
+	check("bf_anim extras route", Anim.read_anim(extras).role == "wing"
+		and Anim.read_anim(extras).pivot == "shoulder")
+	var named := Node3D.new()
+	named.name = "Ear_anim-lag_part"
+	check("bf_anim name fallback",
+		Anim.read_anim(named).role == "lag_part")
+	var bogus := Node3D.new()
+	bogus.set_meta("bf_anim", "banana")
+	check("unknown role rejected", Anim.read_anim(bogus).role == "")
+
+	# Proof rigs: roles present, performer captures rest transforms.
+	for kind in ["proof_spheres", "pogo", "quadruped"]:
+		var rig := Anim.build_proof(kind)
+		get_root().add_child(rig)
+		var performer = Anim.new()
+		get_root().add_child(performer)
+		performer.sidecar = Anim.load_sidecar(
+			"res://bench/critters/%s.json" % kind)
+		var n := performer.set_target(rig)
+		check("%s rig bf_anim parts >= 5 (%d)" % [kind, n], n >= 5)
+		check("%s rig has body+eye" % kind,
+			performer.roles_present().has("body")
+			and performer.roles_present().has("eye"))
+		performer.queue_free()
+		rig.queue_free()
+	await process_frame
+
+	# Pose math: hop airborne bobble lifts body; landing squash flattens;
+	# blink closes eyes; lag parts rotate off rest.
+	var rig := Anim.build_proof("quadruped")
+	get_root().add_child(rig)
+	var performer = Anim.new()
+	get_root().add_child(performer)
+	performer.sidecar = Anim.load_sidecar(
+		"res://bench/critters/quadruped.json")
+	performer.set_target(rig)
+	var body: Node3D = rig.get_node("Body")
+	var rest_y := body.position.y
+	var rest_sy := body.scale.y
+	performer.state = "hop"
+	performer.apply_pose(0.42) # airborne portion
+	check("hop airborne bobble lifts body", body.position.y > rest_y + 0.05)
+	performer.apply_pose(0.62) # landing portion
+	check("landing squash flattens body", body.scale.y < rest_sy)
+	performer.state = "idle"
+	performer.sidecar.animation.base.blink = 1.0
+	performer.apply_pose(0.32) # blink window at rate 3x
+	var eye: Node3D = rig.get_node("Eye")
+	check("blink closes eye (scale y shrinks)", eye.scale.y < 0.9)
+	var ear: Node3D = rig.get_node("Ear")
+	performer.apply_pose(0.25)
+	check("lag_part rotates off rest", absf(ear.rotation.z) > 0.01)
+	performer.queue_free()
+	rig.queue_free()
+	await process_frame
+
+	# Bench: F9 tabs Feels|Critter, proof loads, sliders edit deltas.
+	var bench = load("res://bench/bench.tscn").instantiate()
+	get_root().add_child(bench)
+	await process_frame
+	await process_frame
+	check("F9 tabs are Feels|Critter",
+		bench.panel.tab_titles() == ["Feels", "Critter"])
+	check("critter panel present with 12 sliders",
+		bench.critter_panel != null
+		and bench.critter_panel._sliders.size() == 12)
+	bench.show_critter_proof("pogo")
+	await process_frame
+	check("pogo proof on bench with bf_anim parts",
+		bench.critter_panel.performer.part_count() >= 8)
+	bench.critter_panel.load_sample("Amber Snail (draft)")
+	check("snail step slider disabled (n/a)",
+		not bench.critter_panel._sliders["step_height"].editable)
+	check("snail hop state button disabled (absent)",
+		bench.critter_panel._state_buttons["hop"].disabled)
+	# Scope editing stores deltas, reset-to-base clears them.
+	bench.critter_panel.load_sample("Proof spheres")
+	bench.critter_panel.set_state("move")
+	bench.critter_panel._scope = "state"
+	bench.critter_panel._on_slider("lean", 0.9)
+	var stored: Dictionary = bench.critter_panel.sidecar() \
+		.animation.overrides.states.get("move", {})
+	check("state scope stores delta from base",
+		absf(float(stored.get("lean", 0.0)) - 0.5) < 0.001)
+	bench.critter_panel.reset_scope()
+	check("reset-to-base clears state deltas",
+		not bench.critter_panel.sidecar().animation.overrides.states.has("move"))
+	var saved: String = bench.critter_panel.save_sidecar()
+	check("panel saves sidecar JSON", saved != ""
+		and FileAccess.file_exists(saved))
+
+	print("CRITTER TESTS ", "PASSED" if fails == 0 else "FAILED %d" % fails)
+	quit(1 if fails > 0 else 0)

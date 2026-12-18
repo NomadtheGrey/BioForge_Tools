@@ -1,0 +1,43 @@
+{
+  "animation": {
+    "base": {
+      "anticipation": 0.35,
+      "blink": 0.45,
+      "bobble": 0.35,
+      "breathing": 0.6,
+      "ease": 0.6,
+      "gait_tempo": 0.9,
+      "lag": 0.6,
+      "lean": 0.45,
+      "squash": 0.2,
+      "step_height": 0.45,
+      "stretch": 0.15,
+      "wobble": 0.35
+    },
+    "overrides": {
+      "phase_fractions": {},
+      "phases": {},
+      "states": {
+        "hurt": {
+          "lean": 0.3,
+          "wobble": 0.4
+        },
+        "move": {
+          "bobble": 0.15,
+          "lean": 0.2
+        }
+      }
+    }
+  },
+  "body": {
+    "size_m": 1.2
+  },
+  "body_class": "template",
+  "critter_id": "quadruped_proof",
+  "feel": {},
+  "flags": [],
+  "gait": "template quadruped lumber",
+  "parts": [],
+  "schema": "bioforge-critter-sidecar/1",
+  "vectors_version": "1.0.0"
+}

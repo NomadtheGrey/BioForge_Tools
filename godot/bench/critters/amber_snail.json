@@ -1,0 +1,44 @@
+{
+  "animation": {
+    "base": {
+      "anticipation": 0.3,
+      "blink": 0.25,
+      "bobble": 0.85,
+      "breathing": 0.7,
+      "ease": 0.95,
+      "gait_tempo": 0.7,
+      "lag": 0.95,
+      "lean": 0.4,
+      "squash": 0.7,
+      "step_height": null,
+      "stretch": 0.65,
+      "wobble": 0.85
+    },
+    "overrides": {
+      "phase_fractions": {},
+      "phases": {},
+      "states": {
+        "attack": null,
+        "hop": null,
+        "hurt": {
+          "anticipation": -0.3,
+          "squash": 0.3
+        },
+        "sleep": {
+          "breathing": -0.25
+        }
+      }
+    }
+  },
+  "body": {
+    "size_m": 0.6
+  },
+  "body_class": "soft",
+  "critter_id": "amber_snail",
+  "feel": {},
+  "flags": [],
+  "gait": "glide-creep (batch-1 DRAFT vector; hop absent, step n/a)",
+  "parts": [],
+  "schema": "bioforge-critter-sidecar/1",
+  "vectors_version": "1.0.0"
+}

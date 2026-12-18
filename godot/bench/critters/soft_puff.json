@@ -1,0 +1,56 @@
+{
+  "animation": {
+    "base": {
+      "anticipation": 0.7,
+      "blink": 0.6,
+      "bobble": 0.8,
+      "breathing": 0.8,
+      "ease": 0.7,
+      "gait_tempo": 1.0,
+      "lag": 0.35,
+      "lean": 0.45,
+      "squash": 0.85,
+      "step_height": null,
+      "stretch": 0.55,
+      "wobble": 0.9
+    },
+    "overrides": {
+      "phase_fractions": {},
+      "phases": {
+        "hop": {
+          "airborne": {
+            "stretch": 0.25
+          },
+          "anticipation": {
+            "squash": 0.15
+          },
+          "landing": {
+            "squash": 0.15,
+            "wobble": 0.1
+          }
+        }
+      },
+      "states": {
+        "idle": {
+          "breathing": 0.1,
+          "wobble": 0.05
+        },
+        "sleep": {
+          "breathing": -0.35,
+          "squash": -0.2
+        }
+      }
+    }
+  },
+  "body": {
+    "size_m": 0.8
+  },
+  "body_class": "soft",
+  "critter_id": "soft_puff",
+  "feel": {},
+  "flags": [],
+  "gait": "bound-pause-fidget (batch-1 DRAFT vector)",
+  "parts": [],
+  "schema": "bioforge-critter-sidecar/1",
+  "vectors_version": "1.0.0"
+}

@@ -19,9 +19,12 @@ extends Node3D
 
 const WATCH_DIRS := ["res://bench/imports", "user://bench_imports"]
 const HUMAN_HEIGHT := 1.7
+const CritterPanelScript := preload("res://bench/critter_panel.gd")
+const CritterAnimScript := preload("res://bench/critter_anim.gd")
 
 var office: FeelOffice
 var panel: FeelDevPanel
+var critter_panel: CritterPanel
 var current_model: Node3D
 var current_path := ""
 var wired_count := 0
@@ -52,7 +55,10 @@ func _ready() -> void:
 	add_child(office)
 	panel = FeelDevPanel.new()
 	panel.office = office
-	add_child(panel) # F9 toggles the feel sliders
+	critter_panel = CritterPanelScript.new()
+	critter_panel.proof_requested.connect(show_critter_proof)
+	panel.add_tab_control("Critter", critter_panel)
+	add_child(panel) # F9 toggles Feels | Critter tabs
 	_build_hud()
 	_show_placeholder()
 	var timer := Timer.new()
@@ -200,7 +206,7 @@ func _build_hud() -> void:
 	box.position = Vector2(12, 12)
 	layer.add_child(box)
 	var title := Label.new()
-	title.text = "BioForge Bench — drag orbit · wheel zoom · T torch · R reload · Space play/pause · F9 feel sliders"
+	title.text = "BioForge Bench — drag orbit · wheel zoom · T torch · R reload · Space play/pause · F9 Feels|Critter sliders"
 	box.add_child(title)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -290,14 +296,45 @@ func load_glb(path: String) -> bool:
 	add_child(current_model)
 	current_path = path
 	wired_count = office.apply_to(current_model)
+	# Critter tab: bf_anim roles perform live; a sidecar JSON beside the
+	# GLB (<name>.json or critter.json) carries the animation vector.
+	var anim_parts := critter_panel.set_target(current_model)
+	for sidecar_path in [path.get_basename() + ".json",
+			path.get_base_dir().path_join("critter.json")]:
+		var card := CritterAnimScript.load_sidecar(sidecar_path)
+		if not card.is_empty():
+			critter_panel.load_sidecar(card)
+			break
 	_find_animation()
 	var bounds := model_bounds(current_model)
 	_frame(bounds)
-	_set_status("%s · %d tagged wired · feels %s · size %.2f×%.2f×%.2f m · anim %s" % [
+	_set_status("%s · %d tagged wired · feels %s · %d bf_anim parts %s · size %.2f×%.2f×%.2f m · anim %s" % [
 		path.get_file(), wired_count, str(office.feels_present()),
+		anim_parts, str(critter_panel.performer.roles_present()),
 		bounds.size.x, bounds.size.y, bounds.size.z,
 		animation_name if animation_name != "" else "none"])
 	return true
+
+# Critter proof rigs (draft proof order): two unconnected spheres,
+# pogo spring chain, template quadruped. Primitives proving the
+# performer + sliders; sidecar loads from the panel picker.
+func show_critter_proof(kind: String) -> void:
+	if _placeholder:
+		_placeholder.queue_free()
+		_placeholder = null
+	if current_model:
+		current_model.queue_free()
+	current_model = CritterAnimScript.build_proof(kind)
+	add_child(current_model)
+	current_path = ""
+	wired_count = office.apply_to(current_model)
+	var anim_parts := critter_panel.set_target(current_model)
+	animation_player = null
+	animation_name = ""
+	var bounds := model_bounds(current_model)
+	_frame(bounds)
+	_set_status("Critter proof %s · %d bf_anim parts %s · F9 Critter tab pokes the vector" % [
+		kind, anim_parts, str(critter_panel.performer.roles_present())])
 
 # World-space bounds of every mesh under root (bench is at origin,
 # model unrotated, so global == bench space).
