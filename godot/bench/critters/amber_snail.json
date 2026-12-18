@@ -5,6 +5,7 @@
       "blink": 0.25,
       "bobble": 0.85,
       "breathing": 0.7,
+      "display": 0.3,
       "ease": 0.95,
       "gait_tempo": 0.7,
       "lag": 0.95,
@@ -32,13 +33,28 @@
       }
     }
   },
+  "behavior": {
+    "base": {
+      "curiosity": 0.4,
+      "mobility": 0.5,
+      "social": 0.4,
+      "voice_carry": 0.4,
+      "voice_rate": 0.3
+    },
+    "overrides": {
+      "states": {}
+    }
+  },
   "body": {
     "size_m": 0.6
   },
   "body_class": "soft",
   "critter_id": "amber_snail",
+  "eye_type": "simple",
   "feel": {},
-  "flags": [],
+  "flags": [
+    "upgraded sidecar: additive defaults added (sensory/behavior/display)"
+  ],
   "gait": "glide-creep (batch-1 DRAFT vector; hop absent, step n/a)",
   "parts": [],
   "schema": "bioforge-critter-sidecar/2",
@@ -61,7 +77,9 @@
       "vision_facing_deg": 0.0,
       "vision_m": 12.0
     },
-    "overrides": {},
+    "overrides": {
+      "states": {}
+    },
     "senses_on": {
       "ground": true,
       "hearing": true,
@@ -70,5 +88,9 @@
       "vision": true
     }
   },
-  "vectors_version": "1.1.0"
+  "suggested_weirdness_tier": "showpiece",
+  "vectors_version": "1.2.0",
+  "verdict": "",
+  "weirdness_distance": 0.2158,
+  "weirdness_tier": null
 }

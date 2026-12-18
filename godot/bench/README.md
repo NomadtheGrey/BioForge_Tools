@@ -40,8 +40,10 @@ Or open the `godot/` project in the editor and run `bench/bench.tscn`.
    performs the animation vector live (below). Both tabs are
    **accordion sections** (▾/▸ fold headers, same as the Blender
    addons): Feels folds Feel / Particles / Surface / Save; Critter
-   folds Critter / States & scope / Playback / Animation sliders /
-   Sensory / Sidecar (Sensory + Sidecar start folded). Folding only
+   folds Critter / Mortal presets / States & scope / Playback /
+   Animation sliders / Advanced animation / Sensory / Behavior /
+   Sidecar (Advanced + Sensory + Behavior + Sidecar start folded).
+   Folding only
    hides a section — sliders keep their values exactly as left.
 4. Read the status line: file, tagged nodes wired, feels present,
    `bf_anim` parts, size in metres, animation name. Zero wired means
@@ -50,10 +52,25 @@ Or open the `godot/` project in the editor and run `bench/bench.tscn`.
 
 ## Critter tab (animation vector, DRAFT numbers)
 
+**Mortal presets** accordion section sits right under the picker:
+8 preset cards (Greeter / Shy Prey / Grazer / Ambusher / Sentinel /
+Show-Off / Sleepy Giant / Darting Pest, example critter on the card)
+plus 3 macro dials — **Weird** (Earth↔card↔showpiece; spitball is
+never a dial position), **Friendly** (regard/curiosity/social/voice/
+display up, startle down), **Lively** (tempo/twitch/bobble/breathing
+up, reaction quicker). Picking a card writes full vectors; dials
+re-apply the card live; accordion sliders fine-tune after. The
+**weirdness distance** readout (RMS from Earth defaults, 0 =
+Earth-normal) shows a suggested budget tier live — an assigned
+tier still wins. Archetype presets (Ambusher / Grazer / Darting
+Prey / Sentinel) set whole vectors at once for the critter guy.
+
 Motion is runtime, so the bench performs it: plain-word sliders
-Squash / Stretch / Anticipation / Lag / Wobble / Ease / Breathing /
-Lean / Blink / Bobble / Gait tempo (×, not m/s) / Step height /
-Twitch (ear/nose flicks) / Startle (freeze before bolt),
+Squash / Stretch / Anticipation / Lag / Wobble / Smoothness /
+Breathing / Lean / Bobble / Gait tempo (×, not m/s) / Step height /
+Twitch (ear/nose flicks) / Startle (freeze before bolt), with
+Blink / Display (show-off) in the folded **Advanced animation**
+section (blink defaults n/a for compound-eye/eyeless critters),
 state buttons Idle/Move/Hop/Attack/Hurt/Sleep, play/pause, slow-mo,
 phase scrubber. Bobble = whole-body up-down travel; Wobble = shape
 jiggle after landing. Scope selector edits **Base / This animation /
@@ -64,7 +81,9 @@ height and hop state disable with the reason, they don't read as
 "dragging feet". Save writes `user://critter_sidecars/<critter_id>.json` in the canonical `bioforge-critter-sidecar/2` schema (sensory vector;
 /1 cards upgrade with defaults on read) (`../../libraries/vectors/`; the flat bench draft still reads, writes canonical);
 Copy/Paste moves a sidecar between critters; Mutate/Randomize/A-B
-compare included.
+compare included. Sidecars carry vectors v1.2.0 (schema stays /2,
+additive: behavior/display/eye_type/weirdness fields; older cards
+upgrade with defaults and a flag).
 
 **Sensory** accordion section (starts folded): checkboxes
 Vision/Hearing/Ground/Smell/Light (off keeps its sliders stored but
@@ -79,6 +98,14 @@ smell plume leaning downwind, light halo (warm day / cool night).
 Sensory sliders edit base; per-state sensory deltas ride in the
 sidecar and resolve live, scope-selector editing of them is not
 built yet.
+
+**Behavior** accordion section (starts folded) is the 5th parallel
+vector: Mobility (rooted to roaming — the flora/fauna dial; plant is
+stationary behavior, not a kingdom) / Voice call rate / Voice carry /
+Social (herd pull) / Curiosity (approach and inspect, distinct from
+regard's watch). Behavior sliders edit base; per-state behavior
+deltas ride in the sidecar and resolve live (absent state = null),
+scope-selector editing is not built yet, same as sensory.
 
 Parts perform by `bf_anim` role tag (GLB extras, metadata, or
 `Part_anim-limb` name): body/head/limb/tail/eye plus lag-part kinds
@@ -130,3 +157,10 @@ these; the rest is discipline.
   not true surface sampling.
 - GUI run on Adam's laptop unclicked at landing; headless test is
   the proof so far.
+- Mortal dials re-apply the card, overwriting slider fine-tuning
+  done since the card was picked (by design, labelled in panel).
+- Bench caps the Weird dial below spitball after Friendly/Lively
+  too; the vectors library caps before them, so max-dial numbers
+  differ at the extreme until the Tools lane reconciles.
+- Class safe-band clamping from the vectors library is not enforced
+  in bench resolve (global ranges + soft step_height n/a only).

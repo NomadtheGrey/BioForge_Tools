@@ -5,6 +5,7 @@
       "blink": 0.5,
       "bobble": 0.9,
       "breathing": 0.4,
+      "display": 0.3,
       "ease": 0.65,
       "gait_tempo": 1.0,
       "lag": 0.65,
@@ -37,13 +38,28 @@
       }
     }
   },
+  "behavior": {
+    "base": {
+      "curiosity": 0.4,
+      "mobility": 0.5,
+      "social": 0.4,
+      "voice_carry": 0.4,
+      "voice_rate": 0.3
+    },
+    "overrides": {
+      "states": {}
+    }
+  },
   "body": {
     "size_m": 1.7
   },
   "body_class": "part_built",
   "critter_id": "pogo_proof",
+  "eye_type": "simple",
   "feel": {},
-  "flags": [],
+  "flags": [
+    "upgraded sidecar: additive defaults added (sensory/behavior/display)"
+  ],
   "gait": "pogo (one spring chain)",
   "parts": [],
   "schema": "bioforge-critter-sidecar/2",
@@ -66,7 +82,9 @@
       "vision_facing_deg": 0.0,
       "vision_m": 12.0
     },
-    "overrides": {},
+    "overrides": {
+      "states": {}
+    },
     "senses_on": {
       "ground": true,
       "hearing": true,
@@ -75,5 +93,9 @@
       "vision": true
     }
   },
-  "vectors_version": "1.1.0"
+  "suggested_weirdness_tier": "ordinary",
+  "vectors_version": "1.2.0",
+  "verdict": "",
+  "weirdness_distance": 0.198,
+  "weirdness_tier": null
 }

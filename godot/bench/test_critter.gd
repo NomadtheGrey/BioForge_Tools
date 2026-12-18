@@ -127,9 +127,9 @@ func _run() -> void:
 	await process_frame
 	check("F9 tabs are Feels|Critter",
 		bench.panel.tab_titles() == ["Feels", "Critter"])
-	check("critter panel present with 14 sliders (incl Twitch/Startle)",
+	check("critter panel present with 15 sliders (incl Twitch/Startle/Display)",
 		bench.critter_panel != null
-		and bench.critter_panel._sliders.size() == 14)
+		and bench.critter_panel._sliders.size() == 15)
 	bench.show_critter_proof("pogo")
 	await process_frame
 	check("pogo proof on bench with bf_anim parts",
@@ -182,11 +182,15 @@ func _run() -> void:
 	# counts survive a fold/unfold exactly.
 	var cp = bench.critter_panel
 	check("critter accordion sections present",
-		["Critter", "States & scope", "Playback",
-			"Animation sliders", "Sensory", "Sidecar"].all(
+		["Critter", "Mortal presets", "States & scope", "Playback",
+			"Animation sliders", "Advanced animation", "Sensory",
+			"Behavior", "Sidecar"].all(
 			func(k): return cp._sections.has(k)))
-	check("sensory + sidecar start folded, animation open",
+	check("sensory/behavior/advanced/sidecar folded, mortal+animation open",
 		not cp._sections["Sensory"].is_open()
+		and not cp._sections["Behavior"].is_open()
+		and not cp._sections["Advanced animation"].is_open()
+		and cp._sections["Mortal presets"].is_open()
 		and not cp._sections["Sidecar"].is_open()
 		and cp._sections["Animation sliders"].is_open()
 		and not cp._sections["Sensory"].body.visible)
@@ -202,7 +206,7 @@ func _run() -> void:
 	cp._sections["Animation sliders"].set_open(true)
 	cp._sections["Sensory"].set_open(false)
 	check("slider values + counts preserved across fold",
-		cp._sliders.size() == 14 and cp._sensory_sliders.size() == 16
+		cp._sliders.size() == 15 and cp._sensory_sliders.size() == 16
 		and cp._sliders["lean"].value == lean_before
 		and cp._sensory_sliders["regard"].value == regard_before
 		and cp._sections["Animation sliders"].body.visible)
@@ -218,6 +222,96 @@ func _run() -> void:
 		fp._sliders.size() == 6
 		and fp._sliders["amount"].value == amount_before
 		and fp._sections["Particles"].body.visible)
+
+	# Vectors v1.2.0 (Tools 8097704): Smoothness label, Display field,
+	# Blink advanced/n-a compound, behavior 5th vector, archetype +
+	# mortal presets, weirdness distance.
+	check("ease label is Smoothness, display present",
+		Anim.LABELS.ease == "Smoothness"
+		and Anim.KEYS.has("display")
+		and Anim.ADVANCED_KEYS == ["blink", "display"])
+	var compound := Anim.normalize({"critter_id": "c",
+		"eye_type": "compound", "animation": {"base": {}}})
+	check("compound-eye blink defaults n/a, behavior defaults added",
+		compound.animation.base.blink == null
+		and float(compound.behavior.base.mobility) == 0.5
+		and compound.vectors_version == "1.2.0")
+	var compound_numeric := Anim.normalize({"critter_id": "c2",
+		"eye_type": "compound", "animation": {"base": {"blink": 0.7}}})
+	check("numeric blink on compound stays valid",
+		float(compound_numeric.animation.base.blink) == 0.7)
+	var beh := Anim.normalize({"critter_id": "b", "behavior": {
+		"base": {"mobility": 0.2, "curiosity": 0.9},
+		"overrides": {"states": {"sleep": {"mobility": -0.15},
+			"hop": null}}}})
+	check("behavior state delta + absent state null",
+		absf(float(Anim.resolve_behavior(beh, "sleep").mobility) - 0.05) < 0.001
+		and Anim.resolve_behavior(beh, "hop") == null
+		and float(Anim.resolve_behavior(beh).curiosity) == 0.9)
+	var earth := Anim.normalize({"critter_id": "earth",
+		"animation": {"base": Anim.EARTH_ANIM.duplicate()},
+		"sensory": {"base": Anim.EARTH_SENSORY.duplicate()},
+		"behavior": {"base": Anim.EARTH_BEHAVIOR.duplicate()}})
+	check("Earth defaults distance 0, anchor suggested",
+		Anim.weirdness_distance(earth) == 0.0
+		and Anim.suggest_weirdness_tier(0.0) == "anchor"
+		and Anim.suggest_weirdness_tier(0.25) == "showpiece")
+	var arch := Anim.apply_preset(earth, "Ambusher")
+	check("archetype preset sets whole vectors",
+		arch.archetype_preset == "Ambusher"
+		and float(arch.behavior.base.mobility) == 0.25
+		and float(arch.sensory.base.regard) == 0.9
+		and float(arch.animation.base.display) == 0.1
+		and arch.weirdness_distance > 0.0)
+	var greeter := Anim.apply_mortal_preset(earth, "greeter")
+	check("mortal greeter card writes full vectors + dials ride",
+		greeter.mortal.preset == "greeter"
+		and float(greeter.animation.base.display) == 1.0
+		and float(greeter.behavior.base.curiosity) == 0.95
+		and float(greeter.sensory.base.regard) == 1.0)
+	var earthy := Anim.apply_mortal_preset(earth, "greeter", 0.0)
+	check("weird dial 0 lands on Earth",
+		Anim.weirdness_distance(earthy) < 0.01)
+	var friendly := Anim.apply_mortal_preset(earth, "shy_prey", 0.5, 1.0, 0.5)
+	var unfriendly := Anim.apply_mortal_preset(earth, "shy_prey", 0.5, 0.0, 0.5)
+	check("friendly dial raises curiosity, lowers startle",
+		float(friendly.behavior.base.curiosity)
+			> float(unfriendly.behavior.base.curiosity)
+		and float(friendly.animation.base.startle)
+			< float(unfriendly.animation.base.startle))
+	var lively := Anim.apply_mortal_preset(earth, "sleepy_giant", 0.5, 0.5, 1.0)
+	var sleepy := Anim.apply_mortal_preset(earth, "sleepy_giant", 0.5, 0.5, 0.0)
+	check("lively dial raises tempo, quickens reaction",
+		float(lively.animation.base.gait_tempo)
+			> float(sleepy.animation.base.gait_tempo)
+		and float(lively.sensory.base.reaction_s)
+			< float(sleepy.sensory.base.reaction_s))
+	var max_weird := Anim.apply_mortal_preset(earth, "show_off", 1.0, 1.0, 1.0)
+	check("weird dial never suggests spitball",
+		Anim.suggest_weirdness_tier(
+			Anim.weirdness_distance(max_weird)) != "spitball")
+	check("mortal cards 8 + archetypes 4 + behavior sliders 5",
+		Anim.MORTAL_PRESETS.size() == 8
+		and Anim.ARCHETYPE_PRESETS.size() == 4
+		and cp._mortal_buttons.size() == 8
+		and cp._archetype_buttons.size() == 4
+		and cp._behavior_sliders.size() == 5
+		and cp._dial_sliders.size() == 3)
+	cp.load_sample("Proof spheres")
+	cp.apply_mortal("greeter")
+	check("panel mortal card applies + weirdness readout",
+		cp.sidecar().mortal.preset == "greeter"
+		and float(cp.sidecar().behavior.base.curiosity) == 0.95
+		and cp._weirdness_label.text.contains("Weirdness distance")
+		and cp._mortal_buttons["greeter"].button_pressed)
+	cp._on_behavior_slider("mobility", 0.11)
+	check("behavior slider edits base",
+		absf(float(cp.sidecar().behavior.base.mobility) - 0.11) < 0.001)
+	cp.apply_archetype("Sentinel")
+	check("panel archetype applies, mortal cleared",
+		cp.sidecar().archetype_preset == "Sentinel"
+		and not cp.sidecar().has("mortal")
+		and float(cp.sidecar().behavior.base.voice_carry) == 0.9)
 
 	print("CRITTER TESTS ", "PASSED" if fails == 0 else "FAILED %d" % fails)
 	quit(1 if fails > 0 else 0)

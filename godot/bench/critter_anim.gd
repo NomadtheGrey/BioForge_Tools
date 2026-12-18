@@ -5,11 +5,19 @@
 # vector (base + per-state / per-phase DELTAS, never resolved copies),
 # GLB extras carry bf_anim part roles. The game reads the same files.
 #
-# Vector, fixed order: squash, stretch, anticipation, lag, wobble, ease,
-# breathing, lean, blink, bobble, gait_speed (tempo multiplier, not m/s),
-# step_height. 0 absent, ~0.5 noticeable, 1 cartoon max. DRAFT numbers
+# Vector, fixed order: squash, stretch, anticipation, lag, wobble, ease
+# (UI label Smoothness), breathing, lean, blink, bobble, gait_tempo
+# (tempo multiplier, not m/s), step_height, twitch, startle, display
+# (show-off). 0 absent, ~0.5 noticeable, 1 cartoon max. DRAFT numbers
 # until Adam pins them. n/a is a value (null), distinct from 0: a snail's
-# step_height is n/a, not "dragging feet".
+# step_height is n/a, not "dragging feet". Blink/display are advanced;
+# blink defaults n/a for compound-eye/eyeless critters.
+#
+# Vectors v1.2.0 (Tools 8097704): behavior is the 5th parallel vector
+# (mobility rooted<->roaming, voice rate/carry, social, curiosity),
+# archetype presets + 8 mortal preset cards with Weird/Friendly/Lively
+# macro dials set whole vectors, and weirdness distance (RMS from Earth
+# defaults) suggests a budget tier. Schema stays /2, additive.
 #
 # Bobble vs Wobble (plain-word split): Bobble = whole-body up-down
 # travel; Wobble = shape jiggle after landing/stop.
@@ -18,17 +26,33 @@ extends Node
 
 const KEYS := ["squash", "stretch", "anticipation", "lag", "wobble",
 	"ease", "breathing", "lean", "blink", "bobble", "gait_tempo",
-	"step_height", "twitch", "startle"]
+	"step_height", "twitch", "startle", "display"]
 const LABELS := {
 	"squash": "Squash", "stretch": "Stretch",
 	"anticipation": "Anticipation (crouch first)", "lag": "Lag (parts trail)",
-	"wobble": "Wobble (jiggle after landing)", "ease": "Ease (smooth in/out)",
+	"wobble": "Wobble (jiggle after landing)", "ease": "Smoothness",
 	"breathing": "Breathing", "lean": "Lean", "blink": "Blink",
 	"bobble": "Bobble (body up-down travel)",
 	"gait_tempo": "Gait tempo (x, not m/s)",
 	"step_height": "Step height",
 	"twitch": "Twitch (ear/nose flicks)",
 	"startle": "Startle (freeze before bolt)",
+	"display": "Display (show-off)",
+}
+# Advanced/folded by default in the panel: real fields, rarely poked.
+const ADVANCED_KEYS := ["blink", "display"]
+const EYE_TYPES := ["simple", "compound", "eyeless", "stalked"]
+const WEIRDNESS_TIERS := ["anchor", "ordinary", "showpiece", "spitball"]
+# Behavior: 5th parallel vector. Mobility is the flora/fauna dial
+# (plant = stationary behavior, not a kingdom); curiosity is
+# approach-and-inspect, distinct from sensory regard's watch.
+const BEHAVIOR_KEYS := ["mobility", "voice_rate", "voice_carry",
+	"social", "curiosity"]
+const BEHAVIOR_LABELS := {
+	"mobility": "Mobility (rooted to roaming)",
+	"voice_rate": "Voice call rate", "voice_carry": "Voice carry",
+	"social": "Social (herd pull)",
+	"curiosity": "Curiosity (approach and inspect)",
 }
 const STATES := ["idle", "move", "hop", "attack", "hurt", "sleep"]
 const PHASES := ["anticipation", "airborne", "landing", "settle"]
@@ -74,6 +98,104 @@ const SENSE_FIELDS := {
 	"smell": ["smell", "smell_drift_m", "smell_wind"],
 	"light": ["light_sensitivity", "light_preference"],
 }
+# Archetype presets + mortal cards + Earth defaults: values copied
+# from libraries/vectors v1.2.0 (Tools 8097704); edit there first.
+const ARCHETYPE_PRESETS := {
+	"Ambusher": {
+		"animation": {"squash": 0.15, "stretch": 0.35, "anticipation": 0.9, "lag": 0.35, "wobble": 0.1, "ease": 0.9, "breathing": 0.2, "lean": 0.35, "blink": 0.1, "bobble": 0.05, "gait_tempo": 0.7, "step_height": 0.5, "twitch": 0.2, "startle": 0.1, "display": 0.1},
+		"sensory": {"regard": 0.9, "reaction_s": 0.12, "attention_s": 20.0, "vision_cone_deg": 100.0, "vision_m": 25.0, "vision_facing_deg": 0.0, "hearing_m": 14.0, "ground_disc_m": 8.0, "smell": 0.5},
+		"senses_on": {"vision": true, "hearing": true, "ground": true, "smell": true, "light": true},
+		"behavior": {"mobility": 0.25, "voice_rate": 0.05, "voice_carry": 0.2, "social": 0.05, "curiosity": 0.2},
+	},
+	"Grazer": {
+		"animation": {"squash": 0.25, "stretch": 0.2, "anticipation": 0.35, "lag": 0.6, "wobble": 0.3, "ease": 0.65, "breathing": 0.65, "lean": 0.35, "blink": 0.55, "bobble": 0.3, "gait_tempo": 0.8, "step_height": 0.4, "twitch": 0.5, "startle": 0.65, "display": 0.25},
+		"sensory": {"regard": 0.3, "reaction_s": 0.35, "attention_s": 4.0, "vision_cone_deg": 300.0, "vision_m": 14.0, "vision_facing_deg": 90.0, "hearing_m": 12.0, "ground_disc_m": 6.0, "smell": 0.8},
+		"senses_on": {"vision": true, "hearing": true, "ground": true, "smell": true, "light": true},
+		"behavior": {"mobility": 0.55, "voice_rate": 0.35, "voice_carry": 0.5, "social": 0.85, "curiosity": 0.3},
+	},
+	"Darting Prey": {
+		"animation": {"squash": 0.5, "stretch": 0.6, "anticipation": 0.75, "lag": 0.85, "wobble": 0.45, "ease": 0.85, "breathing": 0.9, "lean": 0.65, "blink": 0.85, "bobble": 0.55, "gait_tempo": 1.3, "step_height": 0.65, "twitch": 0.9, "startle": 0.95, "display": 0.15},
+		"sensory": {"regard": 0.55, "reaction_s": 0.08, "attention_s": 2.0, "vision_cone_deg": 320.0, "vision_m": 16.0, "vision_facing_deg": 90.0, "hearing_m": 18.0, "ground_disc_m": 10.0, "smell": 0.6},
+		"senses_on": {"vision": true, "hearing": true, "ground": true, "smell": true, "light": true},
+		"behavior": {"mobility": 0.8, "voice_rate": 0.5, "voice_carry": 0.6, "social": 0.6, "curiosity": 0.45},
+	},
+	"Sentinel": {
+		"animation": {"squash": 0.15, "stretch": 0.25, "anticipation": 0.5, "lag": 0.45, "wobble": 0.2, "ease": 0.8, "breathing": 0.45, "lean": 0.3, "blink": 0.4, "bobble": 0.15, "gait_tempo": 0.85, "step_height": 0.45, "twitch": 0.45, "startle": 0.5, "display": 0.7},
+		"sensory": {"regard": 0.95, "reaction_s": 0.18, "attention_s": 30.0, "vision_cone_deg": 240.0, "vision_m": 30.0, "vision_facing_deg": 0.0, "hearing_m": 20.0, "ground_disc_m": 7.0, "smell": 0.45},
+		"senses_on": {"vision": true, "hearing": true, "ground": true, "smell": true, "light": true},
+		"behavior": {"mobility": 0.35, "voice_rate": 0.7, "voice_carry": 0.9, "social": 0.75, "curiosity": 0.35},
+	},
+}
+const MORTAL_PRESETS := {
+	"greeter": {
+		"label": "Greeter",
+		"example": "Hello Frog",
+		"blurb": "Waves first, asks questions later.",
+		"animation": {"squash": 0.55, "anticipation": 0.7, "lag": 0.75, "wobble": 0.65, "breathing": 0.65, "blink": 0.8, "bobble": 0.6, "twitch": 0.7, "startle": 0.35, "display": 1.0},
+		"sensory": {"regard": 1.0, "reaction_s": 0.18, "vision_cone_deg": 260, "hearing_m": 14},
+		"behavior": {"mobility": 0.55, "social": 0.75, "curiosity": 0.95, "voice_rate": 1.0, "voice_carry": 1.0},
+	},
+	"shy_prey": {
+		"label": "Shy Prey",
+		"example": "Burrow Mouse",
+		"blurb": "Freeze, then bolt.",
+		"animation": {"squash": 0.3, "stretch": 0.4, "anticipation": 0.55, "lag": 0.75, "ease": 0.85, "breathing": 0.85, "blink": 0.75, "bobble": 0.4, "gait_tempo": 1.15, "twitch": 0.9, "startle": 0.9, "display": 0.3},
+		"sensory": {"regard": 0.3, "reaction_s": 0.14, "vision_cone_deg": 300, "hearing_m": 11, "ground_disc_m": 6, "smell": 0.8},
+		"behavior": {"mobility": 0.85, "social": 0.7, "curiosity": 0.6, "voice_rate": 0.35, "voice_carry": 0.415},
+	},
+	"grazer": {
+		"label": "Grazer",
+		"example": "Valley Goat",
+		"blurb": "Calm, social, nose-led.",
+		"animation": {"squash": 0.18, "stretch": 0.18, "anticipation": 0.4, "lag": 0.6, "wobble": 0.25, "ease": 0.6, "breathing": 0.6, "lean": 0.4, "blink": 0.5, "bobble": 0.25, "gait_tempo": 0.85, "twitch": 0.55, "startle": 0.55, "display": 0.4},
+		"sensory": {"regard": 0.4, "reaction_s": 0.35, "vision_cone_deg": 300, "ground_disc_m": 8, "smell": 0.8},
+		"behavior": {"mobility": 0.7, "social": 0.85, "curiosity": 0.55, "voice_rate": 0.55, "voice_carry": 0.595},
+	},
+	"ambusher": {
+		"label": "Ambusher",
+		"example": "Chitin-Stalker",
+		"blurb": "Stillness is the gait.",
+		"animation": {"squash": 0.1, "stretch": 0.25, "anticipation": 0.9, "lag": 0.55, "wobble": 0.15, "ease": 0.95, "breathing": 0.3, "lean": 0.35, "blink": 0.1, "bobble": 0.1, "gait_tempo": 0.65, "twitch": 0.25, "startle": 0.1, "display": 0.5},
+		"sensory": {"regard": 0.95, "reaction_s": 0.13, "vision_cone_deg": 120, "vision_m": 20, "ground_disc_m": 11, "smell": 0.7},
+		"behavior": {"mobility": 0.35, "social": 0.1, "curiosity": 0.3, "voice_rate": 0.2, "voice_carry": 0.28},
+	},
+	"sentinel": {
+		"label": "Sentinel",
+		"example": "Meadowback",
+		"blurb": "Watches the whole meadow.",
+		"animation": {"squash": 0.2, "anticipation": 0.4, "lag": 0.8, "wobble": 0.45, "ease": 0.65, "breathing": 0.6, "lean": 0.55, "blink": 0.4, "bobble": 0.4, "gait_tempo": 0.8, "twitch": 0.4, "startle": 0.3, "display": 0.6},
+		"sensory": {"regard": 0.85, "reaction_s": 0.4, "attention_s": 12, "vision_cone_deg": 280, "ground_disc_m": 12, "smell": 0.8},
+		"behavior": {"mobility": 0.55, "social": 0.65, "curiosity": 0.45, "voice_rate": 0.65, "voice_carry": 0.685},
+	},
+	"show_off": {
+		"label": "Show-Off",
+		"example": "Pan Piper",
+		"blurb": "Lag parts performing.",
+		"animation": {"squash": 0.3, "stretch": 0.35, "anticipation": 0.65, "lag": 0.8, "wobble": 0.5, "ease": 0.85, "breathing": 0.55, "lean": 0.65, "blink": 0.6, "bobble": 0.55, "twitch": 0.65, "startle": 0.3, "display": 1.0},
+		"sensory": {"regard": 0.9, "reaction_s": 0.22, "vision_cone_deg": 220, "hearing_m": 16},
+		"behavior": {"mobility": 0.8, "social": 0.65, "curiosity": 0.85, "voice_rate": 0.95, "voice_carry": 0.955},
+	},
+	"sleepy_giant": {
+		"label": "Sleepy Giant",
+		"example": "Deep Reef",
+		"blurb": "Huge, slow, unbothered.",
+		"animation": {"squash": 0.25, "stretch": 0.15, "anticipation": 0.4, "lag": 0.85, "wobble": 0.45, "ease": 0.75, "breathing": 0.6, "lean": 0.5, "blink": 0.3, "bobble": 0.35, "gait_tempo": 0.6, "twitch": 0.3, "startle": 0.25, "display": 0.6},
+		"sensory": {"regard": 0.5, "reaction_s": 0.7, "attention_s": 10, "ground_disc_m": 14, "smell": 0.85},
+		"behavior": {"mobility": 0.3, "social": 0.4, "curiosity": 0.35, "voice_rate": 0.3, "voice_carry": 0.37},
+	},
+	"darting_pest": {
+		"label": "Darting Pest",
+		"example": "Pond Skater",
+		"blurb": "Small, everywhere at once.",
+		"animation": {"squash": 0.3, "stretch": 0.5, "anticipation": 0.7, "lag": 0.8, "wobble": 0.45, "ease": 0.9, "breathing": 0.55, "lean": 0.75, "blink": 0.3, "bobble": 0.55, "gait_tempo": 1.3, "twitch": 0.8, "startle": 0.8, "display": 0.45},
+		"sensory": {"regard": 0.45, "reaction_s": 0.1, "vision_cone_deg": 320, "ground_disc_m": 8, "smell": 0.6},
+		"behavior": {"mobility": 0.9, "social": 0.55, "curiosity": 0.65, "voice_rate": 0.25, "voice_carry": 0.325},
+	},
+}
+const MORTAL_DIALS := ["weird", "friendly", "lively"]
+const EARTH_ANIM := {"squash": 0.2, "stretch": 0.2, "anticipation": 0.4, "lag": 0.4, "wobble": 0.2, "ease": 0.6, "breathing": 0.5, "lean": 0.3, "blink": 0.5, "bobble": 0.25, "gait_tempo": 1.0, "step_height": 0.4, "twitch": 0.3, "startle": 0.45, "display": 0.25}
+const EARTH_SENSORY := {"regard": 0.3, "reaction_s": 0.3, "attention_s": 4.0, "vision_cone_deg": 200.0, "vision_m": 12.0, "vision_facing_deg": 45.0, "hearing_m": 10.0, "hearing_wall_muffle": 0.5, "ground_disc_m": 2.0, "ground_thickness_m": 0.3, "ground_ring": 0.3, "smell": 0.4, "smell_drift_m": 8.0, "smell_wind": 0.5, "light_sensitivity": 0.5, "light_preference": 0.0}
+const EARTH_BEHAVIOR := {"mobility": 0.65, "voice_rate": 0.35, "voice_carry": 0.4, "social": 0.45, "curiosity": 0.4}
 const DEFAULT_PHASE_PORTIONS := {"anticipation": 0.25, "airborne": 0.35,
 	"landing": 0.15, "settle": 0.25}
 
@@ -93,10 +215,21 @@ func _init() -> void:
 # --- sidecar ---------------------------------------------------------------
 
 static func default_vector() -> Dictionary:
-	return {"squash": 0.4, "stretch": 0.4, "anticipation": 0.5,
-		"lag": 0.5, "wobble": 0.5, "ease": 0.7, "breathing": 0.5,
-		"lean": 0.4, "blink": 0.5, "bobble": 0.5, "gait_tempo": 1.0,
-		"step_height": 0.4, "twitch": 0.4, "startle": 0.4}
+	# Canonical DEFAULT_ANIM (libraries/vectors v1.2.0).
+	return {"squash": 0.3, "stretch": 0.3, "anticipation": 0.4,
+		"lag": 0.5, "wobble": 0.4, "ease": 0.7, "breathing": 0.5,
+		"lean": 0.4, "blink": 0.5, "bobble": 0.4, "gait_tempo": 1.0,
+		"step_height": 0.4, "twitch": 0.4, "startle": 0.4, "display": 0.3}
+
+static func default_behavior() -> Dictionary:
+	return {"mobility": 0.5, "voice_rate": 0.3, "voice_carry": 0.4,
+		"social": 0.4, "curiosity": 0.4}
+
+# Blink defaults n/a where there is nothing to blink with (compound
+# eyes do not blink; eyeless neither). Numeric blink on an older
+# sidecar stays valid -- n/a is the default, not a ban.
+static func blink_default(eye_type: String) -> Variant:
+	return null if eye_type in ["compound", "eyeless"] else 0.5
 
 static func default_sensory() -> Dictionary:
 	return {"regard": 0.4, "reaction_s": 0.3, "attention_s": 4.0,
@@ -107,10 +240,11 @@ static func default_sensory() -> Dictionary:
 		"light_sensitivity": 0.5, "light_preference": 0.0}
 
 static func default_sidecar(critter_id: String) -> Dictionary:
-	# Canonical schema bioforge-critter-sidecar/2 (libraries/vectors v1.1);
-	# /1 cards upgrade with sensory defaults on read.
-	return {
-		"schema": "bioforge-critter-sidecar/2", "vectors_version": "1.1.0",
+	# Canonical schema bioforge-critter-sidecar/2 (libraries/vectors
+	# v1.2.0); /1 and older /2 cards upgrade with additive defaults
+	# (sensory/behavior/display) on read.
+	var card := {
+		"schema": "bioforge-critter-sidecar/2", "vectors_version": "1.2.0",
 		"critter_id": critter_id, "body_class": "part_built",
 		"gait": "bobble-drift", "body": {"size_m": 0.8}, "feel": {},
 		"animation": {"base": default_vector(), "overrides": {
@@ -118,8 +252,14 @@ static func default_sidecar(critter_id: String) -> Dictionary:
 		"sensory": {"base": default_sensory(),
 			"senses_on": {"vision": true, "hearing": true, "ground": true,
 				"smell": true, "light": true}, "overrides": {}},
+		"behavior": {"base": default_behavior(), "overrides": {}},
+		"eye_type": "simple", "weirdness_tier": null, "verdict": "",
 		"parts": [], "flags": [],
 	}
+	card.weirdness_distance = weirdness_distance(card)
+	card.suggested_weirdness_tier = suggest_weirdness_tier(
+		card.weirdness_distance)
+	return card
 
 static func base_of(card: Dictionary) -> Dictionary:
 	return card.get("animation", {}).get("base", {})
@@ -172,6 +312,10 @@ static func normalize(raw: Dictionary) -> Dictionary:
 	for key in raw.get("na", []):
 		if KEYS.has(str(key)):
 			out.animation.base[str(key)] = null
+	var eye_type := str(raw.get("eye_type", "simple"))
+	out.eye_type = eye_type if EYE_TYPES.has(eye_type) else "simple"
+	if not base.has("blink"):
+		out.animation.base.blink = blink_default(out.eye_type)
 	# Soft critters have no step height (class band in vectors library).
 	if out.body_class == "soft":
 		out.animation.base.step_height = null
@@ -235,9 +379,240 @@ static func normalize(raw: Dictionary) -> Dictionary:
 			sensory_states[str(st)] = null if sensory_states_raw[st] == null \
 				else _clean_sensory_delta_map(sensory_states_raw[st])
 	out.sensory.overrides = {"states": sensory_states}
-	if str(raw.get("schema", "")).ends_with("/1"):
-		out.flags = ["upgraded sidecar /1 -> /2: sensory defaults added"]
+	# Behavior vector (v1.2 additive): older cards get defaults;
+	# state overrides are deltas, null state = absent behavior.
+	var behavior_raw: Dictionary = raw.get("behavior", {})
+	var behavior_base: Dictionary = behavior_raw.get("base", {})
+	for key in BEHAVIOR_KEYS:
+		if behavior_base.has(key):
+			out.behavior.base[key] = null \
+				if behavior_base[key] == null \
+				or str(behavior_base[key]) == "n/a" \
+				else clampf(float(behavior_base[key]), 0.0, 1.0)
+	var behavior_states := {}
+	var behavior_states_raw: Dictionary = \
+		behavior_raw.get("overrides", {}).get("states", {})
+	for st in behavior_states_raw:
+		if STATES.has(str(st)):
+			behavior_states[str(st)] = null \
+				if behavior_states_raw[st] == null \
+				else _clean_behavior_delta_map(behavior_states_raw[st])
+	out.behavior.overrides = {"states": behavior_states}
+	# Weirdness budget: assigned tier/verdict ride along (assigned
+	# wins); distance + suggested tier always recompute from vectors.
+	if WEIRDNESS_TIERS.has(str(raw.get("weirdness_tier", ""))):
+		out.weirdness_tier = str(raw.weirdness_tier)
+	out.verdict = str(raw.get("verdict", ""))
+	if ARCHETYPE_PRESETS.has(str(raw.get("archetype_preset", ""))):
+		out.archetype_preset = str(raw.archetype_preset)
+	if raw.get("mortal") is Dictionary \
+			and MORTAL_PRESETS.has(str(raw.mortal.get("preset", ""))):
+		out.mortal = {"preset": str(raw.mortal.preset),
+			"weird": clampf(float(raw.mortal.get("weird", 0.5)), 0.0, 1.0),
+			"friendly": clampf(float(raw.mortal.get("friendly", 0.5)), 0.0, 1.0),
+			"lively": clampf(float(raw.mortal.get("lively", 0.5)), 0.0, 1.0)}
+	if raw.get("flags") is Array:
+		out.flags = (raw.flags as Array).duplicate()
+	if str(raw.get("schema", "")).ends_with("/1") \
+			or not raw.has("behavior") or not base.has("display"):
+		out.flags.append(
+			"upgraded sidecar: additive defaults added (sensory/behavior/display)")
+	out.weirdness_distance = weirdness_distance(out)
+	out.suggested_weirdness_tier = suggest_weirdness_tier(
+		out.weirdness_distance)
 	return out
+
+static func _clean_behavior_delta_map(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is Dictionary:
+		for key in raw:
+			if BEHAVIOR_KEYS.has(str(key)) and raw[key] != null:
+				out[str(key)] = clampf(float(raw[key]), -1.0, 1.0)
+	return out
+
+# Resolved behavior: base + state deltas, clamped; n/a stays null;
+# absent behavior state (null) resolves null whole.
+static func resolve_behavior(card: Dictionary, for_state := "") -> Variant:
+	var behavior: Dictionary = card.get("behavior", {})
+	var out: Dictionary = default_behavior()
+	var base: Dictionary = behavior.get("base", {})
+	for key in BEHAVIOR_KEYS:
+		out[key] = null if base.get(key) == null and base.has(key) \
+			else float(base.get(key, out[key]))
+	var states: Dictionary = behavior.get("overrides", {}).get("states", {})
+	if for_state != "" and states.has(for_state):
+		if states[for_state] == null:
+			return null
+		for key in states[for_state]:
+			if out.get(key) != null:
+				out[key] = float(out[key]) + float(states[for_state][key])
+	for key in BEHAVIOR_KEYS:
+		if out.get(key) != null:
+			out[key] = clampf(float(out[key]), 0.0, 1.0)
+	return out
+
+# --- weirdness distance + presets (vectors v1.2.0) ---------------------------
+
+static func _normalized_distance(values: Dictionary, earth: Dictionary,
+		ranges: Dictionary) -> float:
+	var total := 0.0
+	var count := 0
+	for field in earth:
+		var value: Variant = values.get(field, earth[field])
+		if value == null or str(value) == "n/a":
+			continue
+		var r: Array = ranges[field]
+		var span := float(r[1]) - float(r[0])
+		if span == 0.0:
+			span = 1.0
+		var d := (float(value) - float(earth[field])) / span
+		total += d * d
+		count += 1
+	return sqrt(total / count) if count else 0.0
+
+# RMS normalized distance of animation+sensory+behavior from Earth
+# defaults, 0 = Earth-normal. Disabled senses and n/a fields do not
+# count (absence is not weirdness by itself).
+static func weirdness_distance(card: Dictionary) -> float:
+	var anim: Dictionary = card.get("animation", {}).get("base", {})
+	var sensory: Dictionary = card.get("sensory", {}).get("base", {}).duplicate()
+	var senses_on: Dictionary = card.get("sensory", {}).get("senses_on", {})
+	for sense in SENSE_FIELDS:
+		if not bool(senses_on.get(sense, true)):
+			for field in SENSE_FIELDS[sense]:
+				sensory[field] = null
+	var behavior: Dictionary = card.get("behavior", {}).get("base", {})
+	var anim_ranges := {}
+	for key in KEYS:
+		anim_ranges[key] = [0.2, 2.5] if key == "gait_tempo" else [0.0, 1.0]
+	var behavior_ranges := {}
+	for key in BEHAVIOR_KEYS:
+		behavior_ranges[key] = [0.0, 1.0]
+	var parts := [
+		_normalized_distance(anim, EARTH_ANIM, anim_ranges),
+		_normalized_distance(sensory, EARTH_SENSORY, SENSORY_RANGES),
+		_normalized_distance(behavior, EARTH_BEHAVIOR, behavior_ranges)]
+	var total := 0.0
+	for d in parts:
+		total += d * d
+	return snappedf(sqrt(total / parts.size()), 0.0001)
+
+# Suggestion only -- the assigned weirdness_tier wins.
+static func suggest_weirdness_tier(distance: float) -> String:
+	if distance < 0.10:
+		return "anchor"
+	if distance < 0.20:
+		return "ordinary"
+	if distance < 0.30:
+		return "showpiece"
+	return "spitball"
+
+static func _merged(defaults: Dictionary, over: Dictionary) -> Dictionary:
+	var out := defaults.duplicate()
+	for key in over:
+		out[key] = over[key]
+	return out
+
+# Archetype preset: set whole vectors at once, sliders fine-tune.
+# Body/feel/gait/parts/overrides untouched; normalize clamps (soft
+# step_height drops to n/a) and recomputes weirdness.
+static func apply_preset(card: Dictionary, preset_name: String) -> Dictionary:
+	if not ARCHETYPE_PRESETS.has(preset_name):
+		return normalize(card)
+	var preset: Dictionary = ARCHETYPE_PRESETS[preset_name]
+	var out := card.duplicate(true)
+	out.animation.base = _merged(default_vector(), preset.animation)
+	out.sensory.base = _merged(default_sensory(), preset.sensory)
+	out.sensory.senses_on = preset.senses_on.duplicate()
+	out.behavior = {"base": _merged(default_behavior(), preset.behavior),
+		"overrides": card.get("behavior", {}).get("overrides", {})}
+	out.archetype_preset = preset_name
+	out.erase("mortal")
+	return normalize(out)
+
+# Mortal layer: preset card + Weird/Friendly/Lively dials (0..1,
+# 0.5 = card as dealt). Weird interpolates Earth<->card and beyond
+# toward showpiece; spitball is never a dial position (extrapolation
+# scales back if it would suggest spitball). Friendly: regard/
+# curiosity/social/voice/display up, startle down. Lively: tempo/
+# twitch/bobble/breathing up, reaction quicker. Writes full vectors;
+# accordion sliders fine-tune after.
+static func apply_mortal_preset(card: Dictionary, preset_name: String,
+		weird := 0.5, friendly := 0.5, lively := 0.5) -> Dictionary:
+	if not MORTAL_PRESETS.has(preset_name):
+		return normalize(card)
+	weird = clampf(weird, 0.0, 1.0)
+	friendly = clampf(friendly, 0.0, 1.0)
+	lively = clampf(lively, 0.0, 1.0)
+	var preset: Dictionary = MORTAL_PRESETS[preset_name]
+	var out := card.duplicate(true)
+	out.animation.base = _merged(default_vector(), preset.animation)
+	out.sensory.base = _merged(default_sensory(), preset.sensory)
+	out.sensory.senses_on = {"vision": true, "hearing": true,
+		"ground": true, "smell": true, "light": true}
+	out.behavior = {"base": _merged(default_behavior(), preset.behavior),
+		"overrides": card.get("behavior", {}).get("overrides", {})}
+	out = normalize(out)
+	# Weird dial: factor 0 at Earth, 1 at card, up to 2 extrapolated.
+	var factor := weird * 2.0
+	_scale_from_earth(out, factor)
+	out = normalize(out)
+	var capped := false
+	for i in 8:
+		if not (weird > 0.5
+				and suggest_weirdness_tier(weirdness_distance(out)) == "spitball"):
+			break
+		_scale_from_earth(out, 0.8)
+		out = normalize(out)
+		capped = true
+	if capped:
+		out.flags.append("weird dial capped below spitball (hand-made only)")
+	var d := friendly - 0.5
+	if d != 0.0:
+		out.sensory.base.regard = float(out.sensory.base.regard) + 0.6 * d
+		out.behavior.base.curiosity = float(out.behavior.base.curiosity) + 0.6 * d
+		out.behavior.base.social = float(out.behavior.base.social) + 0.5 * d
+		out.behavior.base.voice_rate = float(out.behavior.base.voice_rate) + 0.5 * d
+		out.behavior.base.voice_carry = float(out.behavior.base.voice_carry) + 0.4 * d
+		out.animation.base.display = float(out.animation.base.display) + 0.3 * d
+		out.animation.base.startle = float(out.animation.base.startle) - 0.6 * d
+	d = lively - 0.5
+	if d != 0.0:
+		out.animation.base.gait_tempo = float(out.animation.base.gait_tempo) * (1.0 + 0.9 * d)
+		out.animation.base.twitch = float(out.animation.base.twitch) + 0.5 * d
+		out.animation.base.bobble = float(out.animation.base.bobble) + 0.4 * d
+		out.animation.base.breathing = float(out.animation.base.breathing) + 0.35 * d
+		out.sensory.base.reaction_s = float(out.sensory.base.reaction_s) * (1.0 - 0.45 * d)
+	# Final spitball cap AFTER friendly/lively too: the library caps
+	# before those dials, so max dials there still suggest spitball;
+	# the rule is spitball is never a dial position, so bench holds
+	# the line at the end (flagged, Tools lane to reconcile).
+	out = normalize(out)
+	for i in 8:
+		if not (weird > 0.5
+				and suggest_weirdness_tier(weirdness_distance(out)) == "spitball"):
+			break
+		_scale_from_earth(out, 0.8)
+		out = normalize(out)
+		if not out.flags.has(
+				"weird dial capped below spitball (hand-made only)"):
+			out.flags.append(
+				"weird dial capped below spitball (hand-made only)")
+	out.mortal = {"preset": preset_name, "weird": weird,
+		"friendly": friendly, "lively": lively}
+	out.erase("archetype_preset")
+	return normalize(out)
+
+static func _scale_from_earth(card: Dictionary, factor: float) -> void:
+	for pair in [[card.animation.base, EARTH_ANIM],
+			[card.sensory.base, EARTH_SENSORY],
+			[card.behavior.base, EARTH_BEHAVIOR]]:
+		var base: Dictionary = pair[0]
+		var earth: Dictionary = pair[1]
+		for field in earth:
+			if base.has(field) and base[field] != null:
+				base[field] = float(earth[field]) \
+					+ (float(base[field]) - float(earth[field])) * factor
 
 static func _clean_sensory_delta_map(raw: Variant) -> Dictionary:
 	var out := {}
@@ -681,6 +1056,11 @@ func apply_pose(cycle: float) -> void:
 	var step_h := 0.0 if step == null else float(step)
 	var twitch := num(v, "twitch")
 	var startle := num(v, "startle")
+	var display := num(v, "display")
+	# Display (show-off): flourish sway, strongest idle/attack where
+	# the critter is performing rather than travelling.
+	var flourish := display * (1.0 if state in ["idle", "attack"] else 0.35) \
+		* sin(cycle * TAU * 2.0)
 	# Startle: held freeze early in hurt/anticipation, then release.
 	var freeze := 0.0
 	if state in ["hurt", "attack"] and cycle < 0.35:
@@ -748,7 +1128,8 @@ func apply_pose(cycle: float) -> void:
 				var sxz := 1.0 + 0.22 * land + 0.16 * crouch \
 					- 0.14 * air_stretch + breath * 0.6 - 0.06 * jiggle
 				scl = Vector3(scl.x * sxz, scl.y * sy, scl.z * sxz)
-				rot.z += lean * 0.28 * wave * (1.0 if state == "move" else 0.35)
+				rot.z += lean * 0.28 * wave * (1.0 if state == "move" else 0.35) \
+					+ flourish * 0.10
 				rot.x += lean * 0.18 * (1.0 if state in ["move", "attack"] else 0.2)
 				if state == "hurt":
 					rot.z += lean * 0.35 * sin(cycle * PI)
@@ -759,7 +1140,7 @@ func apply_pose(cycle: float) -> void:
 				pos.y += travel * 0.92 - crouch * 0.25 \
 					+ lag_wave * 0.05 * lag
 				rot.x += lag_wave * 0.22 * lag + lean * 0.12 * wave
-				rot.z += lean * 0.15 * wave
+				rot.z += lean * 0.15 * wave + flourish * 0.16
 				scl *= 1.0 + breath * 0.5
 			"limb":
 				var swing_phase := eased * TAU + (PI if idx % 2 else 0.0)
@@ -776,7 +1157,7 @@ func apply_pose(cycle: float) -> void:
 			_:
 				if LAG_ROLES.has(role):
 					pos.y += travel * 0.85 + lag_wave * 0.09 * lag
-					rot.z += lag_wave * 0.45 * lag \
+					rot.z += lag_wave * 0.45 * lag + flourish * 0.30 \
 					+ sin(cycle * TAU * 7.0 + float(idx) * 2.3) * 0.06 * twitch
 					pos.x += sin(cycle * TAU * 9.0 + float(idx) * 1.7) * 0.015 * twitch
 					rot.x += cos((eased - 0.14 * lag) * TAU
