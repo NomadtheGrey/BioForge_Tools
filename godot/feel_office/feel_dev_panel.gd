@@ -15,14 +15,18 @@ var _sliders := {}   # key -> HSlider
 var _root: PanelContainer
 var _tabs: TabContainer
 var _extra_tabs: Array = []  # [title, Control] bolt-ons (bench Critter tab)
+var _sections := {}   # title -> AccordionSection (folding never rebuilds)
 
+const Accordion := preload("res://feel_office/accordion_section.gd")
+
+# [key, plain label, min, max, step, accordion section]
 const DIALS := [
-	["amount", "How many", 0.0, 120.0, 1.0],
-	["speed", "How fast", 0.0, 2.0, 0.01],
-	["size", "How big", 0.005, 0.4, 0.005],
-	["lifetime", "How long they live", 0.2, 8.0, 0.1],
-	["glow", "Glow", 0.0, 3.0, 0.05],
-	["gloss", "Gloss (0 shiny, 1 matte)", 0.0, 1.0, 0.01],
+	["amount", "How many", 0.0, 120.0, 1.0, "Particles"],
+	["speed", "How fast", 0.0, 2.0, 0.01, "Particles"],
+	["size", "How big", 0.005, 0.4, 0.005, "Particles"],
+	["lifetime", "How long they live", 0.2, 8.0, 0.1, "Particles"],
+	["glow", "Glow", 0.0, 3.0, 0.05, "Surface"],
+	["gloss", "Gloss (0 shiny, 1 matte)", 0.0, 1.0, 0.01, "Surface"],
 ]
 
 func _ready() -> void:
@@ -52,6 +56,13 @@ func tab_titles() -> Array:
 			titles.append(_tabs.get_tab_title(i))
 	return titles
 
+func _section(parent: VBoxContainer, title: String,
+		start_open := true) -> VBoxContainer:
+	var section := Accordion.new(title, start_open)
+	parent.add_child(section)
+	_sections[title] = section
+	return section.body
+
 func _build() -> void:
 	_root = PanelContainer.new()
 	_root.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -69,17 +80,26 @@ func _build() -> void:
 	var title := Label.new()
 	title.text = "Feel Effects (developer)"
 	box.add_child(title)
+	# Accordion sections, same fold headers as the Critter tab and
+	# the Blender addons: folding hides a body, never rebuilds it,
+	# so dial values survive exactly as left.
+	var feel_box := _section(box, "Feel")
 	var picker := OptionButton.new()
 	for feel in FeelTags.FEELS:
 		picker.add_item(feel)
 	picker.item_selected.connect(func(i):
 		_feel = FeelTags.FEELS[i]
 		_refresh())
-	box.add_child(picker)
+	feel_box.add_child(picker)
+	var dial_boxes := {
+		"Particles": _section(box, "Particles"),
+		"Surface": _section(box, "Surface"),
+	}
 	for dial in DIALS:
+		var dial_box: VBoxContainer = dial_boxes[dial[5]]
 		var label := Label.new()
 		label.text = dial[1]
-		box.add_child(label)
+		dial_box.add_child(label)
 		var slider := HSlider.new()
 		slider.min_value = dial[2]
 		slider.max_value = dial[3]
@@ -88,18 +108,19 @@ func _build() -> void:
 		slider.value_changed.connect(func(v):
 			if office:
 				office.set_feel_value(_feel, key, v))
-		box.add_child(slider)
+		dial_box.add_child(slider)
 		_sliders[key] = slider
+	var save_box := _section(box, "Save", false)
 	var save := Button.new()
 	save.text = "Save recipes JSON"
 	save.pressed.connect(func():
 		if office:
 			office.save_recipes())
-	box.add_child(save)
+	save_box.add_child(save)
 	var note := Label.new()
 	note.text = "Saved recipes win over shipped ones."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(note)
+	save_box.add_child(note)
 
 func _refresh() -> void:
 	if office == null or not office.recipes.has(_feel):

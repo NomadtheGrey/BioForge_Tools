@@ -177,5 +177,47 @@ func _run() -> void:
 	check("regard slider edits sensory base", absf(float(bench.critter_panel.sidecar().sensory.base.regard) - 0.95) < 0.001)
 	check("sensory checkboxes present", bench.critter_panel._sense_checks.size() == 5 and bench.critter_panel._sensory_sliders.size() == 16)
 
+	# Accordion sections: fold headers on both tabs, folding hides
+	# the body without rebuilding controls — slider values and
+	# counts survive a fold/unfold exactly.
+	var cp = bench.critter_panel
+	check("critter accordion sections present",
+		["Critter", "States & scope", "Playback",
+			"Animation sliders", "Sensory", "Sidecar"].all(
+			func(k): return cp._sections.has(k)))
+	check("sensory + sidecar start folded, animation open",
+		not cp._sections["Sensory"].is_open()
+		and not cp._sections["Sidecar"].is_open()
+		and cp._sections["Animation sliders"].is_open()
+		and not cp._sections["Sensory"].body.visible)
+	var lean_before: float = cp._sliders["lean"].value
+	var regard_before: float = cp._sensory_sliders["regard"].value
+	cp._sections["Animation sliders"].set_open(false)
+	cp._sections["Sensory"].set_open(true)
+	check("fold hides body, header arrow flips",
+		not cp._sections["Animation sliders"].body.visible
+		and cp._sections["Animation sliders"]._header.text.begins_with("▸")
+		and cp._sections["Sensory"].body.visible
+		and cp._sections["Sensory"]._header.text.begins_with("▾"))
+	cp._sections["Animation sliders"].set_open(true)
+	cp._sections["Sensory"].set_open(false)
+	check("slider values + counts preserved across fold",
+		cp._sliders.size() == 14 and cp._sensory_sliders.size() == 16
+		and cp._sliders["lean"].value == lean_before
+		and cp._sensory_sliders["regard"].value == regard_before
+		and cp._sections["Animation sliders"].body.visible)
+	var fp = bench.panel
+	check("feels accordion sections present",
+		["Feel", "Particles", "Surface", "Save"].all(
+			func(k): return fp._sections.has(k))
+		and not fp._sections["Save"].is_open())
+	var amount_before: float = fp._sliders["amount"].value
+	fp._sections["Particles"].set_open(false)
+	fp._sections["Particles"].set_open(true)
+	check("feels dials preserved across fold",
+		fp._sliders.size() == 6
+		and fp._sliders["amount"].value == amount_before
+		and fp._sections["Particles"].body.visible)
+
 	print("CRITTER TESTS ", "PASSED" if fails == 0 else "FAILED %d" % fails)
 	quit(1 if fails > 0 else 0)

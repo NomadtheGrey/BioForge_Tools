@@ -13,6 +13,7 @@ signal proof_requested(kind: String)
 signal status_changed(text: String)
 
 const Anim := preload("res://bench/critter_anim.gd")
+const Accordion := preload("res://feel_office/accordion_section.gd")
 const SAMPLES := {
 	"Proof spheres": "res://bench/critters/proof_spheres.json",
 	"Pogo": "res://bench/critters/pogo.json",
@@ -32,6 +33,7 @@ var _sense_checks := {}
 var _sensory_sliders := {}
 var _sensory_dots := {}
 var _debug_check: CheckBox
+var _sections := {}       # title -> AccordionSection (folding never rebuilds)
 var _phase_slider: HSlider
 var _status: Label
 var _ab_stored: Dictionary = {}
@@ -66,10 +68,34 @@ func load_sample(label: String) -> void:
 	if not card.is_empty():
 		load_sidecar(card)
 
+func _section(parent: VBoxContainer, title: String,
+		start_open := true) -> VBoxContainer:
+	var section := Accordion.new(title, start_open)
+	parent.add_child(section)
+	_sections[title] = section
+	return section.body
+
 func _build() -> void:
 	var title := Label.new()
 	title.text = "Critter animation (developer, DRAFT numbers)"
 	add_child(title)
+
+	# Accordion sections in one scroll: folding hides a body, it
+	# never rebuilds controls, so every slider/checkbox keeps its
+	# value and wiring. Status stays pinned under the scroll.
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 300)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(scroll)
+	var sections_box := VBoxContainer.new()
+	sections_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(sections_box)
+	var critter_box := _section(sections_box, "Critter")
+	var states_box := _section(sections_box, "States & scope")
+	var playback_box := _section(sections_box, "Playback")
+	var slider_box := _section(sections_box, "Animation sliders")
+	var sensory_box := _section(sections_box, "Sensory", false)
+	var sidecar_box := _section(sections_box, "Sidecar", false)
 
 	var picker := OptionButton.new()
 	for label in SAMPLES:
@@ -79,7 +105,7 @@ func _build() -> void:
 		load_sample(label)
 		if PROOF_KINDS.has(label):
 			proof_requested.emit(PROOF_KINDS[label]))
-	add_child(picker)
+	critter_box.add_child(picker)
 
 	var proof_row := HBoxContainer.new()
 	for label in PROOF_KINDS:
@@ -91,7 +117,7 @@ func _build() -> void:
 			load_sample(sample_label)
 			proof_requested.emit(kind))
 		proof_row.add_child(b)
-	add_child(proof_row)
+	critter_box.add_child(proof_row)
 
 	var state_row := HBoxContainer.new()
 	for s in Anim.STATES:
@@ -102,7 +128,7 @@ func _build() -> void:
 		b.pressed.connect(func(): set_state(state_name))
 		state_row.add_child(b)
 		_state_buttons[s] = b
-	add_child(state_row)
+	states_box.add_child(state_row)
 
 	var scope_row := HBoxContainer.new()
 	var scope_label := Label.new()
@@ -119,7 +145,7 @@ func _build() -> void:
 	reset.text = "Reset to base"
 	reset.pressed.connect(reset_scope)
 	scope_row.add_child(reset)
-	add_child(scope_row)
+	states_box.add_child(scope_row)
 
 	var transport := HBoxContainer.new()
 	var play := Button.new()
@@ -139,11 +165,11 @@ func _build() -> void:
 	slow.custom_minimum_size = Vector2(90, 0)
 	slow.value_changed.connect(func(v): performer.slowmo = v)
 	transport.add_child(slow)
-	add_child(transport)
+	playback_box.add_child(transport)
 
 	var phase_label := Label.new()
 	phase_label.text = "Phase scrubber"
-	add_child(phase_label)
+	playback_box.add_child(phase_label)
 	_phase_slider = HSlider.new()
 	_phase_slider.min_value = 0.0
 	_phase_slider.max_value = 1.0
@@ -152,15 +178,8 @@ func _build() -> void:
 		performer.phase = v
 		performer.apply_pose(v)
 		_refresh())
-	add_child(_phase_slider)
+	playback_box.add_child(_phase_slider)
 
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 300)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(scroll)
-	var slider_box := VBoxContainer.new()
-	slider_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(slider_box)
 	for key in Anim.KEYS:
 		var row := HBoxContainer.new()
 		var label := Label.new()
@@ -184,23 +203,23 @@ func _build() -> void:
 		_dots[key] = dot
 
 	var sensory_title := Label.new()
-	sensory_title.text = "Sensory (checkbox = sense exists; off keeps sliders, resolves n/a)"
+	sensory_title.text = "Checkbox = sense exists; off keeps sliders, resolves n/a"
 	sensory_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	slider_box.add_child(sensory_title)
+	sensory_box.add_child(sensory_title)
 	_debug_check = CheckBox.new()
 	_debug_check.text = "Show sensory debug shapes (cone/sphere/disc/smell/light)"
 	_debug_check.button_pressed = true
 	_debug_check.toggled.connect(func(on):
 		performer.debug_shapes = on
 		performer.rebuild_debug())
-	slider_box.add_child(_debug_check)
+	sensory_box.add_child(_debug_check)
 	for sense in Anim.SENSES:
 		var check := CheckBox.new()
 		check.text = sense.capitalize() + " sense"
 		check.button_pressed = true
 		var sense_name: String = sense
 		check.toggled.connect(func(on): _on_sense_toggle(sense_name, on))
-		slider_box.add_child(check)
+		sensory_box.add_child(check)
 		_sense_checks[sense] = check
 	for key in Anim.SENSORY_KEYS:
 		var srow := HBoxContainer.new()
@@ -221,7 +240,7 @@ func _build() -> void:
 		var sdot := Label.new()
 		sdot.custom_minimum_size = Vector2(52, 0)
 		srow.add_child(sdot)
-		slider_box.add_child(srow)
+		sensory_box.add_child(srow)
 		_sensory_sliders[key] = sslider
 		_sensory_dots[key] = sdot
 
@@ -232,7 +251,7 @@ func _build() -> void:
 		b.text = spec[0]
 		b.pressed.connect(spec[1])
 		actions.add_child(b)
-	add_child(actions)
+	sidecar_box.add_child(actions)
 	var actions2 := HBoxContainer.new()
 	for spec in [["Mutate", mutate], ["Randomize", randomize_vector],
 			["Store A / swap B", swap_ab]]:
@@ -240,7 +259,7 @@ func _build() -> void:
 		b.text = spec[0]
 		b.pressed.connect(spec[1])
 		actions2.add_child(b)
-	add_child(actions2)
+	sidecar_box.add_child(actions2)
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

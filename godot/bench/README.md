@@ -37,7 +37,12 @@ Or open the `godot/` project in the editor and run `bench/bench.tscn`.
    **Feels** tab tunes How many / How fast / How big / Glow live
    (Save writes `user://feel_recipes.json`, which then wins over the
    shipped recipes everywhere feel_office runs); **Critter** tab
-   performs the animation vector live (below).
+   performs the animation vector live (below). Both tabs are
+   **accordion sections** (▾/▸ fold headers, same as the Blender
+   addons): Feels folds Feel / Particles / Surface / Save; Critter
+   folds Critter / States & scope / Playback / Animation sliders /
+   Sensory / Sidecar (Sensory + Sidecar start folded). Folding only
+   hides a section — sliders keep their values exactly as left.
 4. Read the status line: file, tagged nodes wired, feels present,
    `bf_anim` parts, size in metres, animation name. Zero wired means
    tags didn't ride the export — check Custom Properties before
@@ -61,7 +66,7 @@ height and hop state disable with the reason, they don't read as
 Copy/Paste moves a sidecar between critters; Mutate/Randomize/A-B
 compare included.
 
-**Sensory** section under the animation sliders: checkboxes
+**Sensory** accordion section (starts folded): checkboxes
 Vision/Hearing/Ground/Smell/Light (off keeps its sliders stored but
 resolves n/a — distinct from enabled-at-0), plain-word sliders
 Regard (watches you) / Reaction delay / Attention span, vision cone
