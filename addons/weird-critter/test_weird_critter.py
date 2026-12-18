@@ -34,7 +34,7 @@ canonical = (ROOT / "libraries" / "vectors"
 embedded = (HERE / "make_weird_critter.py").read_text()
 check("embedded vectors verbatim canonical",
       canonical.rstrip() in embedded)
-check("vectors version stamped", addon.BF_VECTORS_VERSION == "1.1.0")
+check("vectors version stamped", addon.BF_VECTORS_VERSION == "1.2.0")
 
 for kind in ("spheres", "pogo", "quadruped"):
     parts = addon.critter_spec({"kind": kind})
@@ -125,6 +125,38 @@ fr = addon.pose_at({"state": "hurt", "startle": 1.0}, t=0.02)
 check("startle freeze early hurt", fr["freeze"] > 0.5)
 fr2 = addon.pose_at({"state": "hurt", "startle": 1.0}, t=0.9)
 check("startle releases", fr2["freeze"] == 0.0)
+
+
+# v0.3 slider review + mortal layer
+check("smoothness label in addon source",
+      'name="Smoothness"' in embedded and 'name="Ease"' not in embedded)
+check("advanced panel folded default",
+      "DEFAULT_CLOSED" in embedded and "WEIRDCITTER_PT_advanced" in embedded)
+check("behavior panel", "WEIRDCITTER_PT_behavior" in embedded)
+sc = addon.sidecar_for({"kind": "quadruped", "eye_type": "compound"})
+check("compound blink n/a sidecar",
+      sc["animation"]["base"]["blink"] is None
+      and addon.validate_sidecar(sc) == [])
+sc = addon.sidecar_for({"kind": "spheres", "mobility": 0.1,
+                        "curiosity": 0.9, "display": 0.8})
+check("behavior/display in sidecar",
+      sc["behavior"]["base"]["mobility"] == 0.1
+      and sc["behavior"]["base"]["curiosity"] == 0.9
+      and sc["animation"]["base"]["display"] == 0.8
+      and "weirdness_distance" in sc)
+mp = addon.apply_mortal_to_params({"kind": "spheres"}, "greeter",
+                                  weird=0.5, friendly=1.0, lively=0.5)
+check("mortal greeter friendly params",
+      mp["regard"] > 0.9 and mp["curiosity"] > 0.9
+      and mp["mortal_preset"] == "greeter")
+mp0 = addon.apply_mortal_to_params({}, "ambusher", weird=0.0)
+mp1 = addon.apply_mortal_to_params({}, "ambusher", weird=1.0)
+check("mortal weird dial moves params", mp0["regard"] != mp1["regard"])
+ap = addon.apply_archetype_to_params({}, "Sentinel")
+check("archetype sentinel params", ap["regard"] == 0.95
+      and ap["voice_carry"] == 0.9)
+check("display flare pose",
+      addon.pose_at({"display": 1.0}, t=0.25)["display_flare"] > 1.0)
 
 print("ALL PASS" if not FAILS else "FAILURES: %s" % FAILS)
 raise SystemExit(1 if FAILS else 0)

@@ -5,6 +5,7 @@
       "blink": 0.5,
       "bobble": 0.5,
       "breathing": 0.6,
+      "display": 0.4,
       "ease": 0.7,
       "gait_tempo": 1.0,
       "lag": 0.7,
@@ -81,6 +82,16 @@
       }
     }
   },
+  "behavior": {
+    "base": {
+      "curiosity": 0.4,
+      "mobility": 0.5,
+      "social": 0.4,
+      "voice_carry": 0.4,
+      "voice_rate": 0.3
+    },
+    "overrides": {}
+  },
   "body": {
     "asymmetry": 0.3,
     "eye_count": 2,
@@ -89,6 +100,7 @@
   },
   "body_class": "template",
   "critter_id": "proof_quadruped",
+  "eye_type": "simple",
   "feel": {
     "barky": 0.0,
     "crunchy": 0.0,
@@ -218,7 +230,9 @@
       "vision": true
     }
   },
-  "vectors_version": "1.1.0",
+  "suggested_weirdness_tier": "ordinary",
+  "vectors_version": "1.2.0",
   "verdict": "",
+  "weirdness_distance": 0.1382,
   "weirdness_tier": null
 }

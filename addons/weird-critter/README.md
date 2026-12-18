@@ -1,4 +1,4 @@
-# BioForge Weird Critter (v0.2.0)
+# BioForge Weird Critter (v0.3.0)
 
 One bolt-on addon for every critter — not 194 bespoke ones. Pick a
 proof body plan, poke plain-word sliders, export the sidecar JSON the
@@ -14,6 +14,12 @@ Quadruped** (placeholder for the auto-rig route).
 Install the zip (see repo README), press N, **Weird Critter** tab.
 Build Critter once; sliders then update live. Colored on first build.
 
+**Mortal layer first**: pick a preset card (Greeter/Hello Frog, Shy
+Prey, Grazer, Ambusher, Sentinel, Show-Off, Sleepy Giant, Darting
+Pest), turn **Weird / Friendly / Lively**, Apply. Weirdness distance
++ suggested tier read out live. Everything below is the accordion
+for the critter guy.
+
 - **Body**: size in meters, odd asymmetry, 1.7 m human silhouette
   toggle, per-plan part sliders (sphere gap/top size, spring
   coils/height, body/leg/head/tail), eye count/size, seed.
@@ -21,9 +27,14 @@ Build Critter once; sliders then update live. Colored on first build.
 - **Animation Preview**: pick an animation (idle/move/hop/attack/
   hurt/sleep), scrub **Phase** in Material Preview shading and watch
   squash (volume preserved), bobble (body travel — not wobble, shape
-  jiggle), lag, lean, **Twitch** (ear/nose flicks) and **Startle**
-  (freeze before bolt, early hurt/attack) perform. Step height reads
-  n/a on legless plans.
+  jiggle), lag, lean, **Smoothness** (field `ease`), **Twitch**
+  (ear/nose flicks) and **Startle** (freeze before bolt) perform.
+  Step height reads n/a on legless plans.
+- **Behavior**: mobility (rooted↔roaming), voice call rate/carry,
+  social (herd pull), curiosity; archetype presets
+  (Ambusher/Grazer/Darting Prey/Sentinel) set whole vectors.
+- **Advanced** (folded by default): eye type, **Blink** (n/a for
+  compound/eyeless), **Display** (show-off).
 - **Sensory**: **Regard** (watches you), reaction delay, attention
   span; checkboxes Vision/Hearing/Ground/Smell/Light with shape
   sliders under each (cone deg/range/facing, sphere + wall muffle,
@@ -37,7 +48,7 @@ Every generated object tags `bf_component` / `bf_feel` / `bf_recipe` /
 `bf_anim` (body, head, limb, tail, eye, lag_part, spring…) + `bf_lag`.
 The silhouette tags `reference` and stays out of theming.
 
-## Honest misses (v0.2)
+## Honest misses (v0.3)
 
 - Proof plans only; gait-dozen assignments plug in next, roster later.
 - Feel colors are viewport stand-ins; materials-library snap-on not

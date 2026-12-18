@@ -62,6 +62,28 @@ check("exported sensory/regard/twitch",
       abs(sc["sensory"]["base"]["regard"] - 0.9) < 1e-6
       and abs(sc["animation"]["base"]["twitch"] - 0.8) < 1e-6
       and sc["schema"] == "bioforge-critter-sidecar/2")
+
+# v0.3: mortal/behavior/advanced props + operators
+for name in ("mobility", "voice_rate", "voice_carry", "social",
+             "curiosity", "display", "eye_type", "mortal_preset",
+             "dial_weird", "dial_friendly", "dial_lively", "archetype"):
+    check("prop " + name, hasattr(props, name))
+check("ease label Smoothness",
+      props.bl_rna.properties["ease"].name == "Smoothness")
+props.mortal_preset = "greeter"; props.dial_friendly = 1.0
+bpy.ops.weird_critter.apply_mortal()
+check("mortal operator regard up", props.regard > 0.9)
+props.archetype = "Sentinel"
+bpy.ops.weird_critter.apply_archetype()
+check("archetype operator regard", abs(props.regard - 0.95) < 1e-6)
+props.eye_type = "compound"
+bpy.ops.weird_critter.export_sidecar()
+sc = addon.sidecar_from_json(out.read_text())
+check("compound blink n/a exported",
+      sc["animation"]["base"]["blink"] is None
+      and sc["behavior"]["base"]["mobility"] is not None
+      and "weirdness_distance" in sc)
+props.eye_type = "simple"
 addon.unregister()
 print("BLENDER ALL PASS" if not fails else "BLENDER FAILURES %s" % fails)
 sys.exit(1 if fails else 0)

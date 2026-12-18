@@ -18,6 +18,14 @@
 # v1.1.0 (2026-12-18, critter-guy recommendations, Adam commissioned):
 # twitch/startle/regard + sensory vector + weirdness tier; sidecar
 # schema /2, /1 sidecars still read and upgrade with defaults.
+# v1.2.0 (2026-12-18, slider review after 60 assignments): Ease UI
+# label is Smoothness (field stays ease); Blink advanced/folded,
+# default n/a for compound-eye/eyeless; Display animation field;
+# behavior = 5th parallel vector (mobility rooted<->roaming, voice
+# call rate/carry, social herd pull, curiosity approach-and-inspect);
+# archetype presets set whole vectors; weirdness distance from Earth
+# defaults suggests a tier. Schema stays /2, all additions additive
+# with defaults so older /2 sidecars still read.
 #
 # Rules pinned 2026-12-18 (critter slider design + batch-1 traps):
 #   * Overrides are DELTAS from base, per state and per phase portion.
@@ -42,7 +50,7 @@
 import json
 import math
 
-BF_VECTORS_VERSION = "1.1.0"
+BF_VECTORS_VERSION = "1.2.0"
 SCHEMA = "bioforge-critter-sidecar/2"
 SUPPORTED_SCHEMAS = ("bioforge-critter-sidecar/1", SCHEMA)
 
@@ -74,7 +82,7 @@ BODY_CLASSES = ("template", "part_built", "soft", "generated")
 ANIM_FIELDS = ("squash", "stretch", "anticipation", "lag", "wobble",
                "ease", "breathing", "lean", "blink",
                "bobble", "gait_tempo", "step_height",
-               "twitch", "startle")
+               "twitch", "startle", "display")
 ANIM_RANGES = {f: (0.0, 1.0) for f in ANIM_FIELDS}
 ANIM_RANGES["gait_tempo"] = (0.2, 2.5)  # multiplier, not m/s
 
@@ -131,7 +139,33 @@ DEFAULT_ANIM = {"squash": 0.3, "stretch": 0.3, "anticipation": 0.4,
                 "lag": 0.5, "wobble": 0.4, "ease": 0.7,
                 "breathing": 0.5, "lean": 0.4, "blink": 0.5,
                 "bobble": 0.4, "gait_tempo": 1.0, "step_height": 0.4,
-                "twitch": 0.4, "startle": 0.4}
+                "twitch": 0.4, "startle": 0.4, "display": 0.3}
+
+# Plain-word UI labels. Field names are schema; labels are for humans.
+# Ease reads abstract in the panel (60-assignment review) -> Smoothness.
+FIELD_LABELS = {"ease": "Smoothness", "gait_tempo": "Gait tempo (x)",
+                "step_height": "Step height", "bobble": "Bobble (body travel)",
+                "wobble": "Wobble (shape jiggle)",
+                "lag": "Lag (follow-through)",
+                "twitch": "Twitch (ear/nose flicks)",
+                "startle": "Startle (freeze before bolt)",
+                "display": "Display (show-off)",
+                "blink": "Blink", "mobility": "Mobility (rooted to roaming)",
+                "voice_rate": "Voice call rate",
+                "voice_carry": "Voice carry",
+                "social": "Social (herd pull)",
+                "curiosity": "Curiosity (approach and inspect)"}
+# Advanced/folded by default in panels: real fields, rarely poked.
+ADVANCED_ANIM_FIELDS = ("blink", "display")
+
+# Blink defaults n/a where there is nothing to blink with. Compound
+# eyes do not blink; eyeless critters neither. Numeric blink on an
+# older sidecar stays valid (schema compat) -- n/a is the default,
+# not a ban.
+EYE_TYPES = ("simple", "compound", "eyeless", "stalked")
+
+def blink_default(eye_type):
+    return NA if eye_type in ("compound", "eyeless") else DEFAULT_ANIM["blink"]
 
 # --- sensory vector ------------------------------------------------------
 # Checkboxes per sense; sliders per shape. A disabled sense keeps its
@@ -392,23 +426,383 @@ def apply_batch2_sensory(sidecar, record):
 
 
 
+# --- behavior vector (5th parallel vector) -------------------------------
+# Mobility rooted<->roaming is the flora/fauna dial: plant is
+# stationary behavior, not a kingdom. Voice/social/curiosity only
+# exist because assignments kept faking them (crow/hen/piper/owl
+# calls, herd pull, approach-and-inspect vs regard's watch).
+BEHAVIOR_FIELDS = ("mobility", "voice_rate", "voice_carry",
+                   "social", "curiosity")
+BEHAVIOR_RANGES = {f: (0.0, 1.0) for f in BEHAVIOR_FIELDS}
+DEFAULT_BEHAVIOR = {"mobility": 0.5, "voice_rate": 0.3,
+                    "voice_carry": 0.4, "social": 0.4, "curiosity": 0.4}
+
+
+def clamp_behavior(values):
+    """Clamp behavior vector into ranges. (clamped, flags); n/a stays."""
+    out, flags = {}, []
+    for field in BEHAVIOR_FIELDS:
+        if field not in (values or {}):
+            continue
+        value = values[field]
+        if is_na(value):
+            out[field] = NA
+            continue
+        lo, hi = BEHAVIOR_RANGES[field]
+        clamped = _clamp(float(value), lo, hi)
+        if clamped != float(value):
+            flags.append("%s clamped %.3g -> %.3g" % (field, value, clamped))
+        out[field] = clamped
+    return out, flags
+
+
+def cross_copy_behavior(values):
+    """Breeding/copy cross: behavior has no class bands, ranges clamp."""
+    return clamp_behavior(values)
+
+
+def resolve_behavior(base, overrides=None, state=None):
+    """State overrides are deltas from base; NA state = absent."""
+    overrides = overrides or {}
+    state_delta = (overrides.get("states") or {}).get(state) if state else None
+    if state and is_na(state_delta) and state in (overrides.get("states") or {}):
+        return None, ["state %s is n/a for this critter" % state]
+    resolved = {}
+    for field in BEHAVIOR_FIELDS:
+        value = (base or {}).get(field, DEFAULT_BEHAVIOR[field])
+        if is_na(value):
+            resolved[field] = NA
+            continue
+        total = float(value)
+        if state_delta and field in state_delta \
+                and not is_na(state_delta[field]):
+            total += float(state_delta[field])
+        resolved[field] = total
+    return clamp_behavior(resolved)
+
+
+# --- archetype presets: whole vectors at once, sliders fine-tune --------
+ARCHETYPE_PRESETS = {
+    "Ambusher": {
+        "animation": {"squash": 0.15, "stretch": 0.35, "anticipation": 0.9,
+                      "lag": 0.35, "wobble": 0.1, "ease": 0.9,
+                      "breathing": 0.2, "lean": 0.35, "blink": 0.1,
+                      "bobble": 0.05, "gait_tempo": 0.7, "step_height": 0.5,
+                      "twitch": 0.2, "startle": 0.1, "display": 0.1},
+        "sensory": {"regard": 0.9, "reaction_s": 0.12, "attention_s": 20.0,
+                    "vision_cone_deg": 100.0, "vision_m": 25.0,
+                    "vision_facing_deg": 0.0, "hearing_m": 14.0,
+                    "ground_disc_m": 8.0, "smell": 0.5},
+        "senses_on": {"vision": True, "hearing": True, "ground": True,
+                      "smell": True, "light": True},
+        "behavior": {"mobility": 0.25, "voice_rate": 0.05,
+                     "voice_carry": 0.2, "social": 0.05, "curiosity": 0.2}},
+    "Grazer": {
+        "animation": {"squash": 0.25, "stretch": 0.2, "anticipation": 0.35,
+                      "lag": 0.6, "wobble": 0.3, "ease": 0.65,
+                      "breathing": 0.65, "lean": 0.35, "blink": 0.55,
+                      "bobble": 0.3, "gait_tempo": 0.8, "step_height": 0.4,
+                      "twitch": 0.5, "startle": 0.65, "display": 0.25},
+        "sensory": {"regard": 0.3, "reaction_s": 0.35, "attention_s": 4.0,
+                    "vision_cone_deg": 300.0, "vision_m": 14.0,
+                    "vision_facing_deg": 90.0, "hearing_m": 12.0,
+                    "ground_disc_m": 6.0, "smell": 0.8},
+        "senses_on": {"vision": True, "hearing": True, "ground": True,
+                      "smell": True, "light": True},
+        "behavior": {"mobility": 0.55, "voice_rate": 0.35,
+                     "voice_carry": 0.5, "social": 0.85, "curiosity": 0.3}},
+    "Darting Prey": {
+        "animation": {"squash": 0.5, "stretch": 0.6, "anticipation": 0.75,
+                      "lag": 0.85, "wobble": 0.45, "ease": 0.85,
+                      "breathing": 0.9, "lean": 0.65, "blink": 0.85,
+                      "bobble": 0.55, "gait_tempo": 1.3, "step_height": 0.65,
+                      "twitch": 0.9, "startle": 0.95, "display": 0.15},
+        "sensory": {"regard": 0.55, "reaction_s": 0.08, "attention_s": 2.0,
+                    "vision_cone_deg": 320.0, "vision_m": 16.0,
+                    "vision_facing_deg": 90.0, "hearing_m": 18.0,
+                    "ground_disc_m": 10.0, "smell": 0.6},
+        "senses_on": {"vision": True, "hearing": True, "ground": True,
+                      "smell": True, "light": True},
+        "behavior": {"mobility": 0.8, "voice_rate": 0.5,
+                     "voice_carry": 0.6, "social": 0.6, "curiosity": 0.45}},
+    "Sentinel": {
+        "animation": {"squash": 0.15, "stretch": 0.25, "anticipation": 0.5,
+                      "lag": 0.45, "wobble": 0.2, "ease": 0.8,
+                      "breathing": 0.45, "lean": 0.3, "blink": 0.4,
+                      "bobble": 0.15, "gait_tempo": 0.85, "step_height": 0.45,
+                      "twitch": 0.45, "startle": 0.5, "display": 0.7},
+        "sensory": {"regard": 0.95, "reaction_s": 0.18, "attention_s": 30.0,
+                    "vision_cone_deg": 240.0, "vision_m": 30.0,
+                    "vision_facing_deg": 0.0, "hearing_m": 20.0,
+                    "ground_disc_m": 7.0, "smell": 0.45},
+        "senses_on": {"vision": True, "hearing": True, "ground": True,
+                      "smell": True, "light": True},
+        "behavior": {"mobility": 0.35, "voice_rate": 0.7,
+                     "voice_carry": 0.9, "social": 0.75, "curiosity": 0.35}},
+}
+PRESET_NAMES = tuple(ARCHETYPE_PRESETS)
+
+
+def apply_preset(sidecar, preset_name):
+    """Set whole vectors from an archetype preset. Body class bands
+    still clamp animation (flagged); body/feel/gait/parts untouched.
+    Returns (sidecar, flags). Sliders fine-tune after."""
+    if preset_name not in ARCHETYPE_PRESETS:
+        raise ValueError("unknown archetype preset %r" % (preset_name,))
+    preset = ARCHETYPE_PRESETS[preset_name]
+    out = json.loads(json.dumps(sidecar))
+    flags = []
+    anim, anim_flags = clamp_anim(
+        {**DEFAULT_ANIM, **preset["animation"]},
+        out.get("body_class", "part_built"))
+    flags += anim_flags
+    out.setdefault("animation", {})["base"] = anim
+    sensory, sensory_flags = clamp_sensory(
+        {**DEFAULT_SENSORY, **preset["sensory"]})
+    flags += sensory_flags
+    out["sensory"] = {"base": sensory,
+                      "senses_on": dict(preset["senses_on"]),
+                      "overrides": (out.get("sensory") or {}).get(
+                          "overrides") or {}}
+    behavior, behavior_flags = clamp_behavior(
+        {**DEFAULT_BEHAVIOR, **preset["behavior"]})
+    flags += behavior_flags
+    out["behavior"] = {"base": behavior,
+                       "overrides": (out.get("behavior") or {}).get(
+                           "overrides") or {}}
+    out["archetype_preset"] = preset_name
+    out["weirdness_distance"] = weirdness_distance(out)
+    out["suggested_weirdness_tier"] = suggest_weirdness_tier(
+        out["weirdness_distance"])
+    out["flags"] = list(out.get("flags") or []) + flags
+    return out, flags
+
+
+# --- weirdness distance from Earth defaults ------------------------------
+# Earth-normal is a point in vector space; distance from it is a
+# number, so an Earth critter is intentional (near 0, anchor tier)
+# and drift toward all-showpiece is caught in numbers, not vibes.
+EARTH_ANIM = {"squash": 0.2, "stretch": 0.2, "anticipation": 0.4,
+              "lag": 0.4, "wobble": 0.2, "ease": 0.6, "breathing": 0.5,
+              "lean": 0.3, "blink": 0.5, "bobble": 0.25,
+              "gait_tempo": 1.0, "step_height": 0.4, "twitch": 0.3,
+              "startle": 0.45, "display": 0.25}
+EARTH_SENSORY = {"regard": 0.3, "reaction_s": 0.3, "attention_s": 4.0,
+                 "vision_cone_deg": 200.0, "vision_m": 12.0,
+                 "vision_facing_deg": 45.0, "hearing_m": 10.0,
+                 "hearing_wall_muffle": 0.5, "ground_disc_m": 2.0,
+                 "ground_thickness_m": 0.3, "ground_ring": 0.3,
+                 "smell": 0.4, "smell_drift_m": 8.0, "smell_wind": 0.5,
+                 "light_sensitivity": 0.5, "light_preference": 0.0}
+EARTH_BEHAVIOR = {"mobility": 0.65, "voice_rate": 0.35,
+                  "voice_carry": 0.4, "social": 0.45, "curiosity": 0.4}
+
+
+def _normalized_distance(values, earth, ranges):
+    total, count = 0.0, 0
+    for field, ref in earth.items():
+        value = (values or {}).get(field, ref)
+        if is_na(value):
+            continue
+        lo, hi = ranges[field]
+        span = (hi - lo) or 1.0
+        total += ((float(value) - ref) / span) ** 2
+        count += 1
+    return math.sqrt(total / count) if count else 0.0
+
+
+def weirdness_distance(sidecar):
+    """RMS normalized distance of animation+sensory+behavior vectors
+    from Earth defaults, 0 = Earth-normal. Disabled senses and n/a
+    fields do not count (absence is not weirdness by itself)."""
+    anim = (sidecar.get("animation") or {}).get("base") or {}
+    sensory = dict((sidecar.get("sensory") or {}).get("base") or {})
+    senses_on = (sidecar.get("sensory") or {}).get("senses_on") or {}
+    for sense, fields in SENSE_FIELDS.items():
+        if senses_on.get(sense, True) is False:
+            for field in fields:
+                sensory[field] = NA
+    behavior = (sidecar.get("behavior") or {}).get("base") or {}
+    parts = [_normalized_distance(anim, EARTH_ANIM, ANIM_RANGES),
+             _normalized_distance(sensory, EARTH_SENSORY, SENSORY_RANGES),
+             _normalized_distance(behavior, EARTH_BEHAVIOR,
+                                  BEHAVIOR_RANGES)]
+    return round(math.sqrt(sum(d * d for d in parts) / len(parts)), 4)
+
+
+def suggest_weirdness_tier(distance):
+    """Budget tier suggested by distance. Suggestion only -- the
+    assigned weirdness_tier (Adam/critter-guy judgement) wins."""
+    if distance < 0.10:
+        return "anchor"
+    if distance < 0.20:
+        return "ordinary"
+    if distance < 0.30:
+        return "showpiece"
+    return "spitball"
+
+
+# --- mortal layer: preset cards + 3 macro dials ------------------------
+# Adam 2026-12-18: too complex for mortals; critter guy handles the
+# toolset, mortals pick a card + Weird/Friendly/Lively. Everything
+# else stays accordion-advanced. Card values from critter-guy draft
+# (mortal-presets-DRAFT.json); unspecified fields fill from defaults
+# so applying a card always writes FULL vectors. Voice in the draft
+# splits into voice_rate + voice_carry.
+MORTAL_PRESETS = {
+    'greeter': {"label": 'Greeter', "example": 'Hello Frog', "blurb": 'Waves first, asks questions later.',
+        "animation": {'squash': 0.55, 'anticipation': 0.7, 'lag': 0.75, 'wobble': 0.65, 'breathing': 0.65, 'blink': 0.8, 'bobble': 0.6, 'twitch': 0.7, 'startle': 0.35, 'display': 1.0},
+        "sensory": {'regard': 1.0, 'reaction_s': 0.18, 'vision_cone_deg': 260, 'hearing_m': 14},
+        "behavior": {'mobility': 0.55, 'social': 0.75, 'curiosity': 0.95, 'voice_rate': 1.0, 'voice_carry': 1.0}},
+    'shy_prey': {"label": 'Shy Prey', "example": 'Burrow Mouse', "blurb": 'Freeze, then bolt.',
+        "animation": {'squash': 0.3, 'stretch': 0.4, 'anticipation': 0.55, 'lag': 0.75, 'ease': 0.85, 'breathing': 0.85, 'blink': 0.75, 'bobble': 0.4, 'gait_tempo': 1.15, 'twitch': 0.9, 'startle': 0.9, 'display': 0.3},
+        "sensory": {'regard': 0.3, 'reaction_s': 0.14, 'vision_cone_deg': 300, 'hearing_m': 11, 'ground_disc_m': 6, 'smell': 0.8},
+        "behavior": {'mobility': 0.85, 'social': 0.7, 'curiosity': 0.6, 'voice_rate': 0.35, 'voice_carry': 0.415}},
+    'grazer': {"label": 'Grazer', "example": 'Valley Goat', "blurb": 'Calm, social, nose-led.',
+        "animation": {'squash': 0.18, 'stretch': 0.18, 'anticipation': 0.4, 'lag': 0.6, 'wobble': 0.25, 'ease': 0.6, 'breathing': 0.6, 'lean': 0.4, 'blink': 0.5, 'bobble': 0.25, 'gait_tempo': 0.85, 'twitch': 0.55, 'startle': 0.55, 'display': 0.4},
+        "sensory": {'regard': 0.4, 'reaction_s': 0.35, 'vision_cone_deg': 300, 'ground_disc_m': 8, 'smell': 0.8},
+        "behavior": {'mobility': 0.7, 'social': 0.85, 'curiosity': 0.55, 'voice_rate': 0.55, 'voice_carry': 0.595}},
+    'ambusher': {"label": 'Ambusher', "example": 'Chitin-Stalker', "blurb": 'Stillness is the gait.',
+        "animation": {'squash': 0.1, 'stretch': 0.25, 'anticipation': 0.9, 'lag': 0.55, 'wobble': 0.15, 'ease': 0.95, 'breathing': 0.3, 'lean': 0.35, 'blink': 0.1, 'bobble': 0.1, 'gait_tempo': 0.65, 'twitch': 0.25, 'startle': 0.1, 'display': 0.5},
+        "sensory": {'regard': 0.95, 'reaction_s': 0.13, 'vision_cone_deg': 120, 'vision_m': 20, 'ground_disc_m': 11, 'smell': 0.7},
+        "behavior": {'mobility': 0.35, 'social': 0.1, 'curiosity': 0.3, 'voice_rate': 0.2, 'voice_carry': 0.28}},
+    'sentinel': {"label": 'Sentinel', "example": 'Meadowback', "blurb": 'Watches the whole meadow.',
+        "animation": {'squash': 0.2, 'anticipation': 0.4, 'lag': 0.8, 'wobble': 0.45, 'ease': 0.65, 'breathing': 0.6, 'lean': 0.55, 'blink': 0.4, 'bobble': 0.4, 'gait_tempo': 0.8, 'twitch': 0.4, 'startle': 0.3, 'display': 0.6},
+        "sensory": {'regard': 0.85, 'reaction_s': 0.4, 'attention_s': 12, 'vision_cone_deg': 280, 'ground_disc_m': 12, 'smell': 0.8},
+        "behavior": {'mobility': 0.55, 'social': 0.65, 'curiosity': 0.45, 'voice_rate': 0.65, 'voice_carry': 0.685}},
+    'show_off': {"label": 'Show-Off', "example": 'Pan Piper', "blurb": 'Lag parts performing.',
+        "animation": {'squash': 0.3, 'stretch': 0.35, 'anticipation': 0.65, 'lag': 0.8, 'wobble': 0.5, 'ease': 0.85, 'breathing': 0.55, 'lean': 0.65, 'blink': 0.6, 'bobble': 0.55, 'twitch': 0.65, 'startle': 0.3, 'display': 1.0},
+        "sensory": {'regard': 0.9, 'reaction_s': 0.22, 'vision_cone_deg': 220, 'hearing_m': 16},
+        "behavior": {'mobility': 0.8, 'social': 0.65, 'curiosity': 0.85, 'voice_rate': 0.95, 'voice_carry': 0.955}},
+    'sleepy_giant': {"label": 'Sleepy Giant', "example": 'Deep Reef', "blurb": 'Huge, slow, unbothered.',
+        "animation": {'squash': 0.25, 'stretch': 0.15, 'anticipation': 0.4, 'lag': 0.85, 'wobble': 0.45, 'ease': 0.75, 'breathing': 0.6, 'lean': 0.5, 'blink': 0.3, 'bobble': 0.35, 'gait_tempo': 0.6, 'twitch': 0.3, 'startle': 0.25, 'display': 0.6},
+        "sensory": {'regard': 0.5, 'reaction_s': 0.7, 'attention_s': 10, 'ground_disc_m': 14, 'smell': 0.85},
+        "behavior": {'mobility': 0.3, 'social': 0.4, 'curiosity': 0.35, 'voice_rate': 0.3, 'voice_carry': 0.37}},
+    'darting_pest': {"label": 'Darting Pest', "example": 'Pond Skater', "blurb": 'Small, everywhere at once.',
+        "animation": {'squash': 0.3, 'stretch': 0.5, 'anticipation': 0.7, 'lag': 0.8, 'wobble': 0.45, 'ease': 0.9, 'breathing': 0.55, 'lean': 0.75, 'blink': 0.3, 'bobble': 0.55, 'gait_tempo': 1.3, 'twitch': 0.8, 'startle': 0.8, 'display': 0.45},
+        "sensory": {'regard': 0.45, 'reaction_s': 0.1, 'vision_cone_deg': 320, 'ground_disc_m': 8, 'smell': 0.6},
+        "behavior": {'mobility': 0.9, 'social': 0.55, 'curiosity': 0.65, 'voice_rate': 0.25, 'voice_carry': 0.325}},
+}
+MORTAL_PRESET_NAMES = tuple(MORTAL_PRESETS)
+MORTAL_DIALS = ("weird", "friendly", "lively")
+
+def _dial_clamp_all(out):
+    flags = []
+    anim, f = clamp_anim(out["animation"]["base"], out.get("body_class", "part_built"))
+    out["animation"]["base"] = anim; flags += f
+    sensory, f = clamp_sensory(out["sensory"]["base"])
+    out["sensory"]["base"] = sensory; flags += f
+    behavior, f = clamp_behavior(out["behavior"]["base"])
+    out["behavior"]["base"] = behavior; flags += f
+    return flags
+
+
+def apply_mortal_preset(sidecar, preset_name, weird=0.5, friendly=0.5,
+                        lively=0.5):
+    """Mortal layer: preset card + 3 macro dials (each 0..1, 0.5 =
+    card as dealt). Weird interpolates vectors Earth<->card and
+    beyond toward showpiece (spitball is never a dial position: the
+    extrapolation is scaled back if it would suggest spitball).
+    Friendly: regard/curiosity/social/voice/display up, startle down.
+    Lively: tempo/twitch/bobble/breathing up, reaction quicker.
+    Writes full vectors; accordion sliders fine-tune after.
+    Returns (sidecar, flags)."""
+    if preset_name not in MORTAL_PRESETS:
+        raise ValueError("unknown mortal preset %r" % (preset_name,))
+    for name, dial in (("weird", weird), ("friendly", friendly),
+                       ("lively", lively)):
+        if not 0.0 <= dial <= 1.0:
+            raise ValueError("%s dial %r outside 0..1" % (name, dial))
+    card = MORTAL_PRESETS[preset_name]
+    out = json.loads(json.dumps(sidecar))
+    out.setdefault("animation", {})["base"] = {
+        **DEFAULT_ANIM, **card["animation"]}
+    out["sensory"] = {"base": {**DEFAULT_SENSORY, **card["sensory"]},
+                      "senses_on": dict(DEFAULT_SENSES_ON),
+                      "overrides": (out.get("sensory") or {}).get(
+                          "overrides") or {}}
+    out["behavior"] = {"base": {**DEFAULT_BEHAVIOR, **card["behavior"]},
+                       "overrides": (out.get("behavior") or {}).get(
+                           "overrides") or {}}
+    # Weird dial: factor 0 at Earth, 1 at card, up to 2 extrapolated.
+    factor = weird * 2.0
+    for base, earth in ((out["animation"]["base"], EARTH_ANIM),
+                        (out["sensory"]["base"], EARTH_SENSORY),
+                        (out["behavior"]["base"], EARTH_BEHAVIOR)):
+        for field, ref in earth.items():
+            if field in base and not is_na(base[field]):
+                base[field] = ref + (float(base[field]) - ref) * factor
+    flags = _dial_clamp_all(out)
+    # Spitball is hand-made only: scale extrapolation back if needed.
+    capped = False
+    for _ in range(8):
+        if not (weird > 0.5 and suggest_weirdness_tier(
+                weirdness_distance(out)) == "spitball"):
+            break
+        for base, earth in ((out["animation"]["base"], EARTH_ANIM),
+                            (out["sensory"]["base"], EARTH_SENSORY),
+                            (out["behavior"]["base"], EARTH_BEHAVIOR)):
+            for field, ref in earth.items():
+                if field in base and not is_na(base[field]):
+                    base[field] = ref + (float(base[field]) - ref) * 0.8
+        flags += _dial_clamp_all(out)
+        capped = True
+    if capped:
+        flags.append("weird dial capped below spitball (hand-made only)")
+    # Friendly dial.
+    d = friendly - 0.5
+    if d:
+        out["sensory"]["base"]["regard"] += 0.6 * d
+        beh = out["behavior"]["base"]
+        beh["curiosity"] += 0.6 * d
+        beh["social"] += 0.5 * d
+        beh["voice_rate"] += 0.5 * d
+        beh["voice_carry"] += 0.4 * d
+        out["animation"]["base"]["display"] += 0.3 * d
+        out["animation"]["base"]["startle"] -= 0.6 * d
+    # Lively dial.
+    d = lively - 0.5
+    if d:
+        anim = out["animation"]["base"]
+        anim["gait_tempo"] *= (1.0 + 0.9 * d)
+        anim["twitch"] += 0.5 * d
+        anim["bobble"] += 0.4 * d
+        anim["breathing"] += 0.35 * d
+        out["sensory"]["base"]["reaction_s"] *= (1.0 - 0.45 * d)
+    flags += _dial_clamp_all(out)
+    out["mortal"] = {"preset": preset_name, "weird": weird,
+                     "friendly": friendly, "lively": lively}
+    out["weirdness_distance"] = weirdness_distance(out)
+    out["suggested_weirdness_tier"] = suggest_weirdness_tier(
+        out["weirdness_distance"])
+    out["flags"] = list(out.get("flags") or []) + flags
+    return out, flags
+
+
 def make_sidecar(critter_id, body_class, body, feel, anim_base,
                  overrides=None, parts=None, gait="", sensory=None,
                  senses_on=None, sensory_overrides=None,
-                 weirdness_tier=None, verdict=""):
+                 weirdness_tier=None, verdict="", behavior=None,
+                 behavior_overrides=None, eye_type="simple"):
     """Assemble a sidecar dict. Size in meters is required."""
     if body_class not in BODY_CLASSES:
         raise ValueError("unknown body class %r" % (body_class,))
     if not body or is_na(body.get("size_m")):
         raise ValueError("size_m is required in every sidecar")
-    anim, flags = clamp_anim({**DEFAULT_ANIM, **(anim_base or {})},
-                             body_class)
+    if eye_type not in EYE_TYPES:
+        raise ValueError("unknown eye type %r" % (eye_type,))
+    anim_in = {**DEFAULT_ANIM, **(anim_base or {})}
+    if "blink" not in (anim_base or {}):
+        anim_in["blink"] = blink_default(eye_type)
+    anim, flags = clamp_anim(anim_in, body_class)
+    behavior_base, behavior_flags = clamp_behavior(
+        {**DEFAULT_BEHAVIOR, **(behavior or {})})
     sensory_base, sensory_flags = clamp_sensory(
         {**DEFAULT_SENSORY, **(sensory or {})})
-    flags = flags + sensory_flags
+    flags = flags + sensory_flags + behavior_flags
     if weirdness_tier is not None and weirdness_tier not in WEIRDNESS_TIERS:
         raise ValueError("unknown weirdness tier %r" % (weirdness_tier,))
-    return {
+    sidecar = {
         "schema": SCHEMA,
         "vectors_version": BF_VECTORS_VERSION,
         "critter_id": critter_id,
@@ -420,11 +814,18 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
         "sensory": {"base": sensory_base,
                     "senses_on": {**DEFAULT_SENSES_ON, **(senses_on or {})},
                     "overrides": sensory_overrides or {}},
+        "behavior": {"base": behavior_base,
+                     "overrides": behavior_overrides or {}},
+        "eye_type": eye_type,
         "weirdness_tier": weirdness_tier,
         "verdict": verdict,
         "parts": parts or [],
         "flags": flags,
     }
+    sidecar["weirdness_distance"] = weirdness_distance(sidecar)
+    sidecar["suggested_weirdness_tier"] = suggest_weirdness_tier(
+        sidecar["weirdness_distance"])
+    return sidecar
 
 
 def validate_sidecar(sidecar):
@@ -447,6 +848,32 @@ def validate_sidecar(sidecar):
     for sense in (sidecar.get("sensory") or {}).get("senses_on") or {}:
         if sense not in SENSES:
             problems.append("unknown sense checkbox %r" % sense)
+    behavior = (sidecar.get("behavior") or {}).get("base") or {}
+    for field, value in behavior.items():
+        if field not in BEHAVIOR_FIELDS:
+            problems.append("unknown behavior field %r" % field)
+        elif not is_na(value):
+            lo, hi = BEHAVIOR_RANGES[field]
+            if not lo <= value <= hi:
+                problems.append("%s %r outside %s..%s" % (field, value, lo, hi))
+    if sidecar.get("eye_type") is not None \
+            and sidecar.get("eye_type") not in EYE_TYPES:
+        problems.append("unknown eye_type %r" % sidecar.get("eye_type"))
+    dist = sidecar.get("weirdness_distance")
+    if dist is not None and not (isinstance(dist, (int, float))
+                                 and 0.0 <= dist <= 1.0):
+        problems.append("weirdness_distance %r outside 0..1" % dist)
+    sugg = sidecar.get("suggested_weirdness_tier")
+    if sugg is not None and sugg not in WEIRDNESS_TIERS:
+        problems.append("unknown suggested_weirdness_tier %r" % sugg)
+    mortal = sidecar.get("mortal") or {}
+    if mortal:
+        if mortal.get("preset") not in MORTAL_PRESETS:
+            problems.append("unknown mortal preset %r" % mortal.get("preset"))
+        for dial in MORTAL_DIALS:
+            value = mortal.get(dial)
+            if value is not None and not 0.0 <= value <= 1.0:
+                problems.append("mortal %s dial %r outside 0..1" % (dial, value))
     if sidecar.get("body_class") not in BODY_CLASSES:
         problems.append("unknown body_class %r" % sidecar.get("body_class"))
     body = sidecar.get("body") or {}
@@ -494,7 +921,9 @@ def sidecar_to_json(sidecar):
 def upgrade_sidecar(sidecar):
     """Schema /1 -> /2 in place-copy: twitch/startle/regard/sensory get
     defaults, tier/verdict appear empty. /2 passes through unchanged."""
-    if sidecar.get("schema") == SCHEMA:
+    if sidecar.get("schema") == SCHEMA and "behavior" in sidecar \
+            and "display" in ((sidecar.get("animation") or {})
+                              .get("base") or {}):
         return sidecar
     out = json.loads(json.dumps(sidecar))
     anim = out.setdefault("animation", {}).setdefault("base", {})
@@ -505,10 +934,17 @@ def upgrade_sidecar(sidecar):
                                "overrides": {}})
     out.setdefault("weirdness_tier", None)
     out.setdefault("verdict", "")
+    anim.setdefault("display", DEFAULT_ANIM["display"])
+    out.setdefault("behavior", {"base": dict(DEFAULT_BEHAVIOR),
+                                "overrides": {}})
+    out.setdefault("eye_type", "simple")
+    out["weirdness_distance"] = weirdness_distance(out)
+    out["suggested_weirdness_tier"] = suggest_weirdness_tier(
+        out["weirdness_distance"])
     out["schema"] = SCHEMA
     out["vectors_version"] = BF_VECTORS_VERSION
     out["flags"] = list(out.get("flags") or []) + [
-        "upgraded sidecar /1 -> /2: sensory defaults added"]
+        "upgraded sidecar: additive defaults added (sensory/behavior/display)"]
     return out
 
 
