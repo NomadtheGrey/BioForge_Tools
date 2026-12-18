@@ -34,7 +34,7 @@ canonical = (ROOT / "libraries" / "vectors"
 embedded = (HERE / "make_weird_critter.py").read_text()
 check("embedded vectors verbatim canonical",
       canonical.rstrip() in embedded)
-check("vectors version stamped", addon.BF_VECTORS_VERSION == "1.2.1")
+check("vectors version stamped", addon.BF_VECTORS_VERSION == "1.3.0")
 
 for kind in ("spheres", "pogo", "quadruped"):
     parts = addon.critter_spec({"kind": kind})
@@ -164,6 +164,43 @@ check("archetype sentinel params", ap["regard"] == 0.95
       and ap["voice_carry"] == 0.9)
 check("display flare pose",
       addon.pose_at({"display": 1.0}, t=0.25)["display_flare"] > 1.0)
+
+# v0.4 Growth slider/triggers/direction/tags
+check("growth slider + checkboxes in addon source",
+      'name="Growth (grow/shrink/creep)"' in embedded
+      and "growth_direction" in embedded
+      and "bf_growth_triggers" in embedded)
+gsc = addon.sidecar_for({"kind": "spheres", "growth": 0.9,
+                         "growth_dark": True,
+                         "growth_direction": "creep-spread"})
+check("growth spec in sidecar",
+      gsc["behavior"]["base"]["growth"] == 0.9
+      and gsc["behavior"]["growth_spec"]["triggers"] == ["dark"]
+      and gsc["behavior"]["growth_spec"]["direction"] == "creep-spread"
+      and addon.validate_sidecar(gsc) == [])
+for kind, trig in (("spheres", "sun"), ("pogo", "touch"),
+                   ("quadruped", "food")):
+    ksc = addon.sidecar_for({"kind": kind})
+    check("growth flavor " + kind,
+          ksc["behavior"]["growth_spec"]["triggers"] == [trig]
+          and addon.validate_sidecar(ksc) == [])
+check("growth extremes differ",
+      addon.sidecar_for({"growth": 0.0})["behavior"]["base"]["growth"]
+      != addon.sidecar_for({"growth": 1.0})["behavior"]["base"]["growth"])
+
+check("per-part growth advanced only",
+      "part_growth_on" in embedded
+      and embedded.rindex('layout.prop(props, "part_growth_on")')
+      > embedded.index("class WEIRDCITTER_PT_advanced"))
+psc = addon.sidecar_for({"kind": "spheres", "part_growth_on": True,
+                         "part_growth_role": "throat",
+                         "part_growth": 0.95})
+check("per-part growth in sidecar",
+      psc["behavior"]["growth_spec"]["parts"]["throat"]["growth"] == 0.95
+      and addon.validate_sidecar(psc) == [])
+qsc = addon.sidecar_for({"kind": "quadruped"})
+check("quadruped tail growth flavor",
+      qsc["behavior"]["growth_spec"]["parts"]["tail"]["growth"] == 0.5)
 
 print("ALL PASS" if not FAILS else "FAILURES: %s" % FAILS)
 raise SystemExit(1 if FAILS else 0)

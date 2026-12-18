@@ -1,6 +1,6 @@
 # BioForge vectors library
 
-Canonical shared critter vectors (`bioforge_vectors.py`, v1.2.1).
+Canonical shared critter vectors (`bioforge_vectors.py`, v1.3.0).
 Pure Python, no bpy — Blender authoring, the Godot bench, and tests
 read the same numbers.
 
@@ -20,7 +20,22 @@ Weirdness-budget tier (anchor/ordinary/showpiece/spitball) + verdict
 ride the sidecar. Applies flora+fauna. **Behavior** is the 5th
 parallel vector: mobility (rooted↔roaming, the flora/fauna dial),
 voice call rate/carry, social (herd pull), curiosity
-(approach-and-inspect, distinct from regard's watch). Blink is
+(approach-and-inspect, distinct from regard's watch), and **growth**
+(0 static ↔ 1 dramatic; fungus creeps, critters grow/shrink) with a
+`growth_spec`: trigger tags (sun/water/food/fear/dark/touch),
+direction (grow/shrink/creep-spread), size caps (0.5–2.0×, bracketing
+1), slow rate (≤0.05/min). Guardrails: slow, readable, reversible
+(trigger gone → scale returns to 1), size caps, **never combat-stat
+scaling** — body scale only. Creep-spread tendril geometry is the
+growth library's job (`libraries/growth` root-walk/colonization);
+the field shape says when/how much. `resolve_growth` steps it.
+**Per-part override**: whole-body Growth is the default; named parts
+(`growth_spec.parts`, bf_anim roles throat/crest/antler_garden/tail/
+eyestalk(s)/belly/claws/pipes/shell — frog throat, hen crest, stag
+garden, piper pipes, snail shell rings) override growth/triggers/
+direction/caps/rate, unspecified fields inherit. Advanced/accordion
+only in panels; breedable per part (`cross_copy_growth_spec` drops
+overrides for absent parts, flagged). Blink is
 advanced/folded and defaults n/a for compound-eye/eyeless critters
 (numeric blink on older sidecars stays valid).
 
@@ -34,7 +49,8 @@ suggested tier — assigned tier still wins.
 Ambusher, Sentinel, Show-Off, Sleepy Giant, Darting Pest) + 3 macro
 dials — Weird (Earth↔card↔showpiece; spitball never a dial
 position — final cap after Friendly/Lively too), Friendly (regard/curiosity/social/voice up, startle
-down), Lively (tempo/twitch/bobble/breathing up, reaction quicker).
+down), Lively (tempo/twitch/bobble/breathing/growth up, reaction
+quicker). Growth folds into Weird/Lively — no new macro dial.
 Applying writes full vectors. Checked against the 84 assigned
 sidecars: preset+3 dials (0.25 grid) reproduces 81% within 0.12 RMS
 vector distance, 94% within 0.15.

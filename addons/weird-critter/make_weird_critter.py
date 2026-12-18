@@ -5,6 +5,9 @@
 # animation preview, export a sidecar JSON carrying the three parallel
 # vectors (body / feel / animation / sensory) for the Godot bench and the game.
 #
+# v0.4.0: Growth behavior slider + per-part override (Advanced only) + trigger checkboxes (sun/water/
+# food/fear/dark/touch) + direction (grow/shrink/creep-spread) +
+# size caps/slow rate; bf_growth_* object tags. Vectors lib v1.3.0.
 # v0.3.1: mortal Weird final cap after Friendly/Lively (bench
 # 6c278e0 reconcile; spitball hand-made only). Vectors lib v1.2.1.
 # v0.3.0: slider review + mortal layer (preset cards + Weird/Friendly/
@@ -24,7 +27,7 @@
 bl_info = {
     "name": "BioForge Weird Critter",
     "author": "Marlowe for Adam Bailey",
-    "version": (0, 3, 1),
+    "version": (0, 4, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Critter",
     "description": "Proof critters with body/feel/animation sliders + sidecar vectors",
@@ -40,7 +43,7 @@ except ImportError:  # plain-python tests import the spec half only
     bpy = None
 
 COLL = "Weird Critter"
-ADDON_VERSION = "0.3.1"
+ADDON_VERSION = "0.4.0"
 
 # === BIOFORGE VECTORS BEGIN (synced from bioforge_vectors.py; edit there) ===
 # bioforge_vectors.py -- canonical shared BioForge critter vector library.
@@ -74,6 +77,20 @@ ADDON_VERSION = "0.3.1"
 # v1.2.1 (2026-12-18): mortal Weird cap reconciled with bench 6c278e0
 # -- final spitball cap AFTER Friendly/Lively too, so no dial combo
 # suggests spitball (hand-made only).
+# v1.3.0 (2026-12-18, Adam yes): Growth behavior field -- fungus
+# creeps, critters grow/shrink. Growth slider 0 static..1 dramatic
+# in behavior base + growth_spec (trigger tags sun/water/food/fear/
+# dark/touch, direction grow/shrink/creep-spread, size caps, slow
+# rate). Guardrails: slow, readable, reversible (trigger gone ->
+# scale returns to 1), size caps, NEVER combat-stat scaling.
+# Mortal layer: folds into Weird/Lively, no new macro dial.
+# Per-part growth (Adam addendum): whole-body Growth is the default;
+# named parts override via bf_anim roles (frog throat, hen crest,
+# stag antler-garden, piper pipes, snail shell rings). Advanced/
+# accordion only in panels; breedable per part.
+# Creep-spread tendril geometry is the growth library's job
+# (libraries/growth root-walk/colonization); this is the field shape
+# that tells it when/how much. Schema stays /2, additive defaults.
 #
 # Rules pinned 2026-12-18 (critter slider design + batch-1 traps):
 #   * Overrides are DELTAS from base, per state and per phase portion.
@@ -98,7 +115,7 @@ ADDON_VERSION = "0.3.1"
 import json
 import math
 
-BF_VECTORS_VERSION = "1.2.1"
+BF_VECTORS_VERSION = "1.3.0"
 SCHEMA = "bioforge-critter-sidecar/2"
 SUPPORTED_SCHEMAS = ("bioforge-critter-sidecar/1", SCHEMA)
 
@@ -117,7 +134,9 @@ FEELS = ("glorpy", "slippery", "sticky", "sinewy", "crunchy", "barky",
 # bf_anim roles: what a part does when the critter moves. Lag is assigned
 # per critter but performed per part, so laggy parts name themselves.
 ANIM_ROLES = ("body", "head", "limb", "tail", "eye", "lag_part", "wing",
-              "eyestalk", "hose", "garden", "spring", "reference")
+              "eyestalk", "hose", "garden", "spring", "reference",
+              "throat", "crest", "antler_garden", "belly", "claws",
+              "pipes", "shell")
 
 STATES = ("idle", "move", "hop", "attack", "hurt", "sleep")
 PHASES = ("anticipation", "airborne", "landing", "settle")
@@ -480,10 +499,169 @@ def apply_batch2_sensory(sidecar, record):
 # exist because assignments kept faking them (crow/hen/piper/owl
 # calls, herd pull, approach-and-inspect vs regard's watch).
 BEHAVIOR_FIELDS = ("mobility", "voice_rate", "voice_carry",
-                   "social", "curiosity")
+                   "social", "curiosity", "growth")
 BEHAVIOR_RANGES = {f: (0.0, 1.0) for f in BEHAVIOR_FIELDS}
 DEFAULT_BEHAVIOR = {"mobility": 0.5, "voice_rate": 0.3,
-                    "voice_carry": 0.4, "social": 0.4, "curiosity": 0.4}
+                    "voice_carry": 0.4, "social": 0.4, "curiosity": 0.4,
+                    "growth": 0.1}
+
+# Growth spec: the tags/shape beside the Growth slider. Trigger tags
+# say what sets it off, direction says which way, caps+rate are the
+# guardrails (slow, readable, reversible, size caps, and growth is
+# body scale ONLY -- never combat-stat scaling).
+GROWTH_TRIGGERS = ("sun", "water", "food", "fear", "dark", "touch")
+GROWTH_DIRECTIONS = ("grow", "shrink", "creep-spread")
+GROWTH_SCALE_CAPS = (0.5, 2.0)        # absolute min/max scale bounds
+GROWTH_RATE_MAX_PER_MIN = 0.05        # slow: full swing takes minutes
+DEFAULT_GROWTH_SPEC = {"triggers": [], "direction": "grow",
+                       "min_scale": 0.7, "max_scale": 1.4,
+                       "rate_per_min": 0.02}
+GROWTH_GUARDRAILS = ("slow", "readable", "reversible", "size caps",
+                     "never combat-stat scaling")
+# Named parts that may override whole-body growth (bf_anim roles).
+GROWTH_PART_ROLES = ("throat", "crest", "antler_garden", "tail",
+                     "eyestalk", "eyestalks", "belly", "claws",
+                     "pipes", "shell")
+
+
+def _clamp_growth_fields(spec, flags, prefix, partial=False):
+    """Clamp trigger/direction/caps/rate fields. Partial (per-part
+    override) keeps only specified fields; unspecified inherit."""
+    out = {}
+    if not partial or "triggers" in spec:
+        triggers = []
+        for tag in spec.get("triggers") or []:
+            if tag in GROWTH_TRIGGERS:
+                if tag not in triggers:
+                    triggers.append(tag)
+            else:
+                flags.append("%s trigger %r dropped (unknown)"
+                             % (prefix, tag))
+        out["triggers"] = triggers
+    if not partial or "direction" in spec:
+        direction = spec.get("direction", "grow")
+        if direction not in GROWTH_DIRECTIONS:
+            flags.append("%s direction %r -> grow" % (prefix, direction))
+            direction = "grow"
+        out["direction"] = direction
+    lo_cap, hi_cap = GROWTH_SCALE_CAPS
+    for field, default in (("min_scale", 0.7), ("max_scale", 1.4)):
+        if partial and field not in spec:
+            continue
+        value = float(spec.get(field, default))
+        clamped = _clamp(value, lo_cap, hi_cap)
+        if clamped != value:
+            flags.append("%s %s clamped %.3g -> %.3g"
+                         % (prefix, field, value, clamped))
+        out[field] = clamped
+    if out.get("min_scale", 0.7) > 1.0:
+        flags.append("%s min_scale -> 1 (caps bracket 1)" % prefix)
+        out["min_scale"] = 1.0
+    if out.get("max_scale", 1.4) < 1.0:
+        flags.append("%s max_scale -> 1 (caps bracket 1)" % prefix)
+        out["max_scale"] = 1.0
+    if not partial or "rate_per_min" in spec:
+        rate = float(spec.get("rate_per_min", 0.02))
+        clamped = _clamp(rate, 0.0, GROWTH_RATE_MAX_PER_MIN)
+        if clamped != rate:
+            flags.append("%s rate_per_min clamped %.3g -> %.3g (slow)"
+                         % (prefix, rate, clamped))
+        out["rate_per_min"] = clamped
+    return out
+
+
+def clamp_growth_spec(spec):
+    """Clamp a growth spec into guardrails. (spec, flags); unknown
+    triggers dropped+flagged, caps forced to bracket scale 1.
+    Per-part overrides (spec["parts"][role]) keep only specified
+    fields and inherit the rest from whole-body at resolve time."""
+    spec = spec or {}
+    flags = []
+    out = _clamp_growth_fields(spec, flags, "growth")
+    parts = {}
+    for role, override in (spec.get("parts") or {}).items():
+        if role not in GROWTH_PART_ROLES:
+            flags.append("growth part %r dropped (unknown role)" % (role,))
+            continue
+        override = override or {}
+        clamped = _clamp_growth_fields(
+            override, flags, "growth part %s" % role, partial=True)
+        if "growth" in override:
+            if is_na(override["growth"]):
+                clamped["growth"] = NA
+            else:
+                value = float(override["growth"])
+                clamped_growth = _clamp(value, 0.0, 1.0)
+                if clamped_growth != value:
+                    flags.append("growth part %s growth clamped %.3g"
+                                 " -> %.3g" % (role, value, clamped_growth))
+                clamped["growth"] = clamped_growth
+        parts[role] = clamped
+    out["parts"] = parts
+    return out, flags
+
+
+def effective_growth(behavior_base, growth_spec, part=None):
+    """(growth value, effective spec, flags) for whole body or one
+    named part. Part override fields win; unspecified inherit."""
+    spec, flags = clamp_growth_spec(growth_spec)
+    growth = (behavior_base or {}).get("growth",
+                                       DEFAULT_BEHAVIOR["growth"])
+    if part:
+        override = (spec.get("parts") or {}).get(part) or {}
+        if "growth" in override:
+            growth = override["growth"]
+        spec = {**spec, **{k: v for k, v in override.items()
+                           if k != "growth"}}
+    return growth, spec, flags
+
+
+def cross_copy_growth_spec(growth_spec, target_roles=None):
+    """Breeding/copy cross, breedable per part: overrides for parts
+    the target body lacks drop + flag; the rest inherit as dealt."""
+    spec, flags = clamp_growth_spec(growth_spec)
+    if target_roles is not None:
+        kept = {}
+        for role, override in spec["parts"].items():
+            if role in target_roles:
+                kept[role] = override
+            else:
+                flags.append("growth part %s dropped (no such part)"
+                             % role)
+        spec["parts"] = kept
+    return spec, flags
+
+
+def resolve_growth(behavior_base, growth_spec, active_triggers=(),
+                   minutes=1.0, current_scale=1.0, part=None):
+    """One slow step of growth. Returns (scale, flags).
+
+    Trigger present + growth>0: scale moves rate*growth per minute
+    toward the direction cap (grow/creep-spread up, shrink down).
+    No trigger (or growth 0): reversible -- scale eases back to 1.
+    Creep-spread tendril geometry belongs to the growth library;
+    here it shares the grow cap so spread stays readable+capped.
+    Body scale only; combat stats never read this."""
+    growth, spec, flags = effective_growth(behavior_base, growth_spec,
+                                           part=part)
+    if is_na(growth):
+        return float(current_scale), flags + ["growth is n/a"]
+    step = spec["rate_per_min"] * float(growth) * float(minutes)
+    active = bool(set(active_triggers or ()) & set(spec["triggers"]))
+    scale = float(current_scale)
+    if active and step > 0:
+        if spec["direction"] == "shrink":
+            scale -= step
+        else:  # grow / creep-spread
+            scale += step
+    elif scale != 1.0:  # reversible return, same slow rate
+        step = max(step, spec["rate_per_min"] * float(minutes) * 0.5)
+        scale += _clamp(1.0 - scale, -step, step)
+    clamped = _clamp(scale, spec["min_scale"], spec["max_scale"])
+    if clamped != scale:
+        flags.append("growth scale capped %.3g -> %.3g"
+                     % (scale, clamped))
+    return clamped, flags
 
 
 def clamp_behavior(values):
@@ -617,7 +795,10 @@ def apply_preset(sidecar, preset_name):
     flags += behavior_flags
     out["behavior"] = {"base": behavior,
                        "overrides": (out.get("behavior") or {}).get(
-                           "overrides") or {}}
+                           "overrides") or {},
+                       "growth_spec": clamp_growth_spec(
+                           (out.get("behavior") or {}).get(
+                               "growth_spec"))[0]}
     out["archetype_preset"] = preset_name
     out["weirdness_distance"] = weirdness_distance(out)
     out["suggested_weirdness_tier"] = suggest_weirdness_tier(
@@ -643,7 +824,8 @@ EARTH_SENSORY = {"regard": 0.3, "reaction_s": 0.3, "attention_s": 4.0,
                  "smell": 0.4, "smell_drift_m": 8.0, "smell_wind": 0.5,
                  "light_sensitivity": 0.5, "light_preference": 0.0}
 EARTH_BEHAVIOR = {"mobility": 0.65, "voice_rate": 0.35,
-                  "voice_carry": 0.4, "social": 0.45, "curiosity": 0.4}
+                  "voice_carry": 0.4, "social": 0.45, "curiosity": 0.4,
+                  "growth": 0.05}
 
 
 def _normalized_distance(values, earth, ranges):
@@ -774,7 +956,8 @@ def apply_mortal_preset(sidecar, preset_name, weird=0.5, friendly=0.5,
     beyond toward showpiece (spitball is never a dial position: the
     extrapolation is scaled back if it would suggest spitball).
     Friendly: regard/curiosity/social/voice/display up, startle down.
-    Lively: tempo/twitch/bobble/breathing up, reaction quicker.
+    Lively: tempo/twitch/bobble/breathing/growth up, reaction quicker.
+    Growth folds into Weird/Lively; no new macro dial.
     Writes full vectors; accordion sliders fine-tune after.
     Returns (sidecar, flags)."""
     if preset_name not in MORTAL_PRESETS:
@@ -793,7 +976,10 @@ def apply_mortal_preset(sidecar, preset_name, weird=0.5, friendly=0.5,
                           "overrides") or {}}
     out["behavior"] = {"base": {**DEFAULT_BEHAVIOR, **card["behavior"]},
                        "overrides": (out.get("behavior") or {}).get(
-                           "overrides") or {}}
+                           "overrides") or {},
+                       "growth_spec": clamp_growth_spec(
+                           (out.get("behavior") or {}).get(
+                               "growth_spec"))[0]}
     # Weird dial: factor 0 at Earth, 1 at card, up to 2 extrapolated.
     factor = weird * 2.0
     for base, earth in ((out["animation"]["base"], EARTH_ANIM),
@@ -824,6 +1010,10 @@ def apply_mortal_preset(sidecar, preset_name, weird=0.5, friendly=0.5,
         anim["twitch"] += 0.5 * d
         anim["bobble"] += 0.4 * d
         anim["breathing"] += 0.35 * d
+        # Growth folds into Lively (no new mortal dial): livelier
+        # critters swell/creep more; Weird already moves it via the
+        # Earth<->card interpolation above.
+        out["behavior"]["base"]["growth"] += 0.3 * d
         out["sensory"]["base"]["reaction_s"] *= (1.0 - 0.45 * d)
     flags += _dial_clamp_all(out)
     # Final spitball cap AFTER friendly/lively too (bench 6c278e0):
@@ -843,7 +1033,8 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
                  overrides=None, parts=None, gait="", sensory=None,
                  senses_on=None, sensory_overrides=None,
                  weirdness_tier=None, verdict="", behavior=None,
-                 behavior_overrides=None, eye_type="simple"):
+                 behavior_overrides=None, eye_type="simple",
+                 growth_spec=None):
     """Assemble a sidecar dict. Size in meters is required."""
     if body_class not in BODY_CLASSES:
         raise ValueError("unknown body class %r" % (body_class,))
@@ -857,6 +1048,8 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
     anim, flags = clamp_anim(anim_in, body_class)
     behavior_base, behavior_flags = clamp_behavior(
         {**DEFAULT_BEHAVIOR, **(behavior or {})})
+    growth_spec_clamped, growth_flags = clamp_growth_spec(growth_spec)
+    behavior_flags = behavior_flags + growth_flags
     sensory_base, sensory_flags = clamp_sensory(
         {**DEFAULT_SENSORY, **(sensory or {})})
     flags = flags + sensory_flags + behavior_flags
@@ -875,7 +1068,8 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
                     "senses_on": {**DEFAULT_SENSES_ON, **(senses_on or {})},
                     "overrides": sensory_overrides or {}},
         "behavior": {"base": behavior_base,
-                     "overrides": behavior_overrides or {}},
+                     "overrides": behavior_overrides or {},
+                     "growth_spec": growth_spec_clamped},
         "eye_type": eye_type,
         "weirdness_tier": weirdness_tier,
         "verdict": verdict,
@@ -916,6 +1110,43 @@ def validate_sidecar(sidecar):
             lo, hi = BEHAVIOR_RANGES[field]
             if not lo <= value <= hi:
                 problems.append("%s %r outside %s..%s" % (field, value, lo, hi))
+    growth_spec = (sidecar.get("behavior") or {}).get("growth_spec")
+    if growth_spec is not None:
+        for tag in growth_spec.get("triggers") or []:
+            if tag not in GROWTH_TRIGGERS:
+                problems.append("unknown growth trigger %r" % tag)
+        if growth_spec.get("direction", "grow") not in GROWTH_DIRECTIONS:
+            problems.append("unknown growth direction %r"
+                            % growth_spec.get("direction"))
+        lo_cap, hi_cap = GROWTH_SCALE_CAPS
+        min_s = growth_spec.get("min_scale", 0.7)
+        max_s = growth_spec.get("max_scale", 1.4)
+        if not lo_cap <= min_s <= 1.0:
+            problems.append("growth min_scale %r outside %s..1"
+                            % (min_s, lo_cap))
+        if not 1.0 <= max_s <= hi_cap:
+            problems.append("growth max_scale %r outside 1..%s"
+                            % (max_s, hi_cap))
+        rate = growth_spec.get("rate_per_min", 0.02)
+        if not 0.0 <= rate <= GROWTH_RATE_MAX_PER_MIN:
+            problems.append("growth rate_per_min %r outside 0..%s (slow)"
+                            % (rate, GROWTH_RATE_MAX_PER_MIN))
+        for role, override in (growth_spec.get("parts") or {}).items():
+            if role not in GROWTH_PART_ROLES:
+                problems.append("unknown growth part role %r" % role)
+                continue
+            override = override or {}
+            if "growth" in override and not is_na(override["growth"]) \
+                    and not 0.0 <= override["growth"] <= 1.0:
+                problems.append("growth part %s growth %r outside 0..1"
+                                % (role, override["growth"]))
+            for tag in override.get("triggers") or []:
+                if tag not in GROWTH_TRIGGERS:
+                    problems.append("growth part %s unknown trigger %r"
+                                    % (role, tag))
+            if override.get("direction", "grow") not in GROWTH_DIRECTIONS:
+                problems.append("growth part %s unknown direction %r"
+                                % (role, override.get("direction")))
     if sidecar.get("eye_type") is not None \
             and sidecar.get("eye_type") not in EYE_TYPES:
         problems.append("unknown eye_type %r" % sidecar.get("eye_type"))
@@ -983,7 +1214,10 @@ def upgrade_sidecar(sidecar):
     defaults, tier/verdict appear empty. /2 passes through unchanged."""
     if sidecar.get("schema") == SCHEMA and "behavior" in sidecar \
             and "display" in ((sidecar.get("animation") or {})
-                              .get("base") or {}):
+                              .get("base") or {}) \
+            and "growth" in ((sidecar.get("behavior") or {})
+                             .get("base") or {}) \
+            and "growth_spec" in (sidecar.get("behavior") or {}):
         return sidecar
     out = json.loads(json.dumps(sidecar))
     anim = out.setdefault("animation", {}).setdefault("base", {})
@@ -995,8 +1229,12 @@ def upgrade_sidecar(sidecar):
     out.setdefault("weirdness_tier", None)
     out.setdefault("verdict", "")
     anim.setdefault("display", DEFAULT_ANIM["display"])
-    out.setdefault("behavior", {"base": dict(DEFAULT_BEHAVIOR),
-                                "overrides": {}})
+    behavior = out.setdefault(
+        "behavior", {"base": dict(DEFAULT_BEHAVIOR), "overrides": {}})
+    behavior.setdefault("base", {}).setdefault(
+        "growth", DEFAULT_BEHAVIOR["growth"])
+    behavior.setdefault("growth_spec",
+                        clamp_growth_spec(None)[0])
     out.setdefault("eye_type", "simple")
     out["weirdness_distance"] = weirdness_distance(out)
     out["suggested_weirdness_tier"] = suggest_weirdness_tier(
@@ -1004,7 +1242,7 @@ def upgrade_sidecar(sidecar):
     out["schema"] = SCHEMA
     out["vectors_version"] = BF_VECTORS_VERSION
     out["flags"] = list(out.get("flags") or []) + [
-        "upgraded sidecar: additive defaults added (sensory/behavior/display)"]
+        "upgraded sidecar: additive defaults added (sensory/behavior/display/growth)"]
     return out
 
 
@@ -1019,17 +1257,24 @@ def sidecar_from_json(text):
 # --- proof critter defaults (DRAFT numbers until Adam's pin) ------------
 KINDS = {
     "spheres": {"label": "Two Spheres", "body_class": "part_built",
-                "gait": "bobble-drift", "size_m": 0.6},
+                "gait": "bobble-drift", "size_m": 0.6,
+                "growth": {"value": 0.35, "triggers": ["sun"],
+                           "direction": "grow"}},
     "pogo": {"label": "Pogo", "body_class": "part_built",
              "gait": "boing", "size_m": 0.9,
              "sensory": {"regard": 0.5, "vision_cone_deg": 140.0,
-                         "twitch": 0.8, "startle": 0.7}},
+                         "twitch": 0.8, "startle": 0.7},
+             "growth": {"value": 0.15, "triggers": ["touch"],
+                        "direction": "shrink"}},
     "quadruped": {"label": "Template Quadruped", "body_class": "template",
                   "gait": "graze-step", "size_m": 1.1,
                   "sensory": {"regard": 0.35, "vision_cone_deg": 280.0,
                               "vision_facing_deg": 90.0, "smell": 0.8,
                               "ground_disc_m": 8.0, "twitch": 0.45,
-                              "startle": 0.55}},
+                              "startle": 0.55},
+                  "growth": {"value": 0.1, "triggers": ["food"],
+                             "direction": "grow",
+                             "parts": {"tail": {"growth": 0.5}}}},
 }
 
 DEFAULT_PARAMS = {
@@ -1049,7 +1294,16 @@ DEFAULT_PARAMS = {
     "eye_type": "simple",
     # behavior vector (5th parallel): mobility rooted<->roaming etc.
     "mobility": 0.5, "voice_rate": 0.3, "voice_carry": 0.4,
-    "social": 0.4, "curiosity": 0.4,
+    "social": 0.4, "curiosity": 0.4, "growth": 0.1,
+    # growth spec: trigger checkboxes + direction + guardrail caps
+    "growth_direction": "grow",
+    "growth_sun": False, "growth_water": False, "growth_food": False,
+    "growth_fear": False, "growth_dark": False, "growth_touch": False,
+    "growth_min_scale": 0.7, "growth_max_scale": 1.4,
+    "growth_rate_per_min": 0.02,
+    # per-part growth override (Advanced accordion only)
+    "part_growth_on": False, "part_growth_role": "tail",
+    "part_growth": 0.6, "part_growth_direction": "inherit",
     # mortal layer: preset card + 3 macro dials (0.5 = card as dealt)
     "mortal_preset": "greeter", "dial_weird": 0.5,
     "dial_friendly": 0.5, "dial_lively": 0.5,
@@ -1231,6 +1485,29 @@ def sidecar_for(params):
         anim["blink"] = None  # nothing to blink with: n/a, not 0
     sensory_base, senses_on = sensory_for(params)
     behavior = {f: float(p[f]) for f in BEHAVIOR_FIELDS}
+    growth_flavor = KINDS[p["kind"]].get("growth") or {}
+    if "growth" not in params and "value" in growth_flavor:
+        behavior["growth"] = float(growth_flavor["value"])
+    triggers = [t for t in GROWTH_TRIGGERS if p.get("growth_" + t)]
+    if not triggers and not any("growth_" + t in params
+                                for t in GROWTH_TRIGGERS):
+        triggers = list(growth_flavor.get("triggers") or [])
+    direction = p["growth_direction"]
+    if "growth_direction" not in params and growth_flavor.get("direction"):
+        direction = growth_flavor["direction"]
+    parts_override = {}
+    if p.get("part_growth_on"):
+        override = {"growth": float(p["part_growth"])}
+        if p.get("part_growth_direction") not in (None, "inherit"):
+            override["direction"] = p["part_growth_direction"]
+        parts_override[p["part_growth_role"]] = override
+    elif not any(k.startswith("part_growth") for k in params):
+        parts_override = dict(growth_flavor.get("parts") or {})
+    growth_spec = {"triggers": triggers, "direction": direction,
+                   "parts": parts_override,
+                   "min_scale": float(p["growth_min_scale"]),
+                   "max_scale": float(p["growth_max_scale"]),
+                   "rate_per_min": float(p["growth_rate_per_min"])}
     overrides = {
         "states": {"hop": {"squash": 0.15, "bobble": 0.1},
                    "sleep": {"breathing": -0.2, "blink": 0.4}},
@@ -1250,7 +1527,7 @@ def sidecar_for(params):
         {p["feel"]: 0.8, "glow": float(p["glow"])},
         anim, overrides=overrides, parts=parts, gait=meta["gait"],
         sensory=sensory_base, senses_on=senses_on, behavior=behavior,
-        eye_type=p["eye_type"])
+        eye_type=p["eye_type"], growth_spec=growth_spec)
 
 
 def apply_mortal_to_params(params, preset=None, weird=None,
@@ -1430,6 +1707,45 @@ if bpy is not None:
                               min=0.0, max=1.0)
         curiosity: FloatProperty(name="Curiosity (approach and inspect)",
                                  default=0.4, min=0.0, max=1.0)
+        growth: FloatProperty(
+            name="Growth (grow/shrink/creep)", default=0.1,
+            min=0.0, max=1.0)
+        growth_direction: EnumProperty(
+            name="Growth direction",
+            items=[("grow", "Grow", ""), ("shrink", "Shrink", ""),
+                   ("creep-spread", "Creep-spread", "")],
+            default="grow")
+        growth_sun: BoolProperty(name="Sun", default=False)
+        growth_water: BoolProperty(name="Water", default=False)
+        growth_food: BoolProperty(name="Food", default=False)
+        growth_fear: BoolProperty(name="Fear", default=False)
+        growth_dark: BoolProperty(name="Dark", default=False)
+        growth_touch: BoolProperty(name="Touch", default=False)
+        growth_min_scale: FloatProperty(
+            name="Growth smallest (x size)", default=0.7,
+            min=0.5, max=1.0)
+        growth_max_scale: FloatProperty(
+            name="Growth biggest (x size)", default=1.4,
+            min=1.0, max=2.0)
+        growth_rate_per_min: FloatProperty(
+            name="Growth speed (per minute, slow)", default=0.02,
+            min=0.0, max=0.05)
+        # per-part growth override: Advanced accordion only
+        part_growth_on: BoolProperty(
+            name="Per-part growth override", default=False)
+        part_growth_role: EnumProperty(
+            name="Growth part",
+            items=[(r, r.replace("_", "-").capitalize(), "")
+                   for r in GROWTH_PART_ROLES],
+            default="tail")
+        part_growth: FloatProperty(
+            name="Part growth", default=0.6, min=0.0, max=1.0)
+        part_growth_direction: EnumProperty(
+            name="Part growth direction",
+            items=[("inherit", "Inherit whole-body", ""),
+                   ("grow", "Grow", ""), ("shrink", "Shrink", ""),
+                   ("creep-spread", "Creep-spread", "")],
+            default="inherit")
         # mortal layer + archetype presets
         mortal_preset: EnumProperty(
             name="Preset card",
@@ -1551,6 +1867,15 @@ if bpy is not None:
             obj["bf_lag"] = part["lag"]
             obj["bf_pivot"] = "origin"
             obj["bf_owner"] = "weird_critter"
+            obj["bf_growth"] = float(
+                props.part_growth
+                if props.part_growth_on
+                and part["bf_anim"] == props.part_growth_role
+                else props.growth)
+            obj["bf_growth_direction"] = props.growth_direction
+            obj["bf_growth_triggers"] = ",".join(
+                t for t in GROWTH_TRIGGERS
+                if getattr(props, "growth_" + t))
         if props.show_silhouette:
             # 1.7 m human reference, tagged reference, excluded from theming
             bpy.ops.mesh.primitive_cylinder_add(
@@ -1783,6 +2108,15 @@ if bpy is not None:
             layout, props = self.layout, context.scene.weird_critter
             for name in BEHAVIOR_FIELDS:
                 layout.prop(props, name)
+            layout.label(text="Growth triggers (what sets it off):")
+            row = layout.row(align=True)
+            for tag in GROWTH_TRIGGERS:
+                row.prop(props, "growth_" + tag, toggle=True)
+            layout.prop(props, "growth_direction")
+            layout.prop(props, "growth_min_scale")
+            layout.prop(props, "growth_max_scale")
+            layout.prop(props, "growth_rate_per_min")
+            layout.label(text="Slow, reversible, capped. Never combat.")
             layout.prop(props, "archetype")
             layout.operator("weird_critter.apply_archetype")
 
@@ -1800,6 +2134,16 @@ if bpy is not None:
             else:
                 layout.prop(props, "blink")
             layout.prop(props, "display")
+            # Per-part growth lives here only (accordion advanced):
+            # whole-body Growth is the default, named part overrides.
+            layout.prop(props, "part_growth_on")
+            col = layout.column()
+            col.enabled = props.part_growth_on
+            col.prop(props, "part_growth_role")
+            col.prop(props, "part_growth")
+            col.prop(props, "part_growth_direction")
+            layout.label(text="Throat/crest/garden/tail/eyestalks/"
+                              "belly/claws/pipes/shell.")
 
     CLASSES = (WeirdCritterProps, WEIRDCITTER_OT_build,
                WEIRDCITTER_OT_clear, WEIRDCITTER_OT_export_sidecar,

@@ -85,10 +85,25 @@
   "behavior": {
     "base": {
       "curiosity": 0.4,
+      "growth": 0.1,
       "mobility": 0.5,
       "social": 0.4,
       "voice_carry": 0.4,
       "voice_rate": 0.3
+    },
+    "growth_spec": {
+      "direction": "grow",
+      "max_scale": 1.4,
+      "min_scale": 0.7,
+      "parts": {
+        "tail": {
+          "growth": 0.5
+        }
+      },
+      "rate_per_min": 0.02,
+      "triggers": [
+        "food"
+      ]
     },
     "overrides": {}
   },
@@ -231,8 +246,8 @@
     }
   },
   "suggested_weirdness_tier": "ordinary",
-  "vectors_version": "1.2.0",
+  "vectors_version": "1.3.0",
   "verdict": "",
-  "weirdness_distance": 0.1382,
+  "weirdness_distance": 0.1376,
   "weirdness_tier": null
 }

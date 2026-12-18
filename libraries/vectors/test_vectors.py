@@ -174,7 +174,8 @@ sc_old = bv.make_sidecar("moth", "part_built", {"size_m": 0.4}, {}, {},
 sc_old["animation"]["base"]["blink"] = 0.15  # older numeric stays valid
 check("numeric blink compat", bv.validate_sidecar(sc_old) == [])
 check("behavior fields", bv.BEHAVIOR_FIELDS ==
-      ("mobility", "voice_rate", "voice_carry", "social", "curiosity"))
+      ("mobility", "voice_rate", "voice_carry", "social", "curiosity",
+       "growth"))
 check("behavior in sidecar defaults",
       sc["behavior"]["base"]["mobility"] == 0.5)
 clamped, flags = bv.clamp_behavior({"mobility": 1.4, "social": None})
@@ -258,6 +259,99 @@ check("older /2 additive upgrade",
       up2["behavior"]["base"]["mobility"] == 0.5
       and up2["animation"]["base"]["display"] == bv.DEFAULT_ANIM["display"]
       and bv.validate_sidecar(up2) == [])
+
+# v1.3 Growth behavior field (Adam yes: fungus creeps, grow/shrink)
+check("growth vocab", bv.GROWTH_TRIGGERS ==
+      ("sun", "water", "food", "fear", "dark", "touch")
+      and bv.GROWTH_DIRECTIONS == ("grow", "shrink", "creep-spread"))
+gsc = bv.make_sidecar("fungus", "soft", {"size_m": 0.4}, {}, {},
+                      behavior={"mobility": 0.05, "growth": 0.9},
+                      growth_spec={"triggers": ["dark", "bogus"],
+                                   "direction": "creep-spread",
+                                   "max_scale": 9.0, "rate_per_min": 1.0})
+check("growth spec guardrail clamps",
+      gsc["behavior"]["growth_spec"]["triggers"] == ["dark"]
+      and gsc["behavior"]["growth_spec"]["max_scale"] == 2.0
+      and gsc["behavior"]["growth_spec"]["rate_per_min"] == 0.05
+      and any("bogus" in f for f in gsc["flags"])
+      and bv.validate_sidecar(gsc) == [])
+scale, _ = bv.resolve_growth(gsc["behavior"]["base"],
+                             gsc["behavior"]["growth_spec"], ["dark"],
+                             minutes=10)
+check("growth trigger creeps slow", abs(scale - 1.45) < 1e-9)
+scale, _ = bv.resolve_growth(gsc["behavior"]["base"],
+                             gsc["behavior"]["growth_spec"], [],
+                             minutes=10, current_scale=1.45)
+check("growth reversible return", scale < 1.45)
+scale, flags = bv.resolve_growth({"growth": 1.0},
+                                 {"triggers": ["fear"],
+                                  "direction": "shrink",
+                                  "min_scale": 0.7}, ["fear"],
+                                 minutes=100)
+check("growth shrink capped", scale == 0.7 and flags)
+scale, _ = bv.resolve_growth({"growth": 0.0},
+                             {"triggers": ["sun"]}, ["sun"], minutes=100)
+check("growth 0 static", scale == 1.0)
+bad = bv.make_sidecar("bad", "soft", {"size_m": 0.4}, {}, {})
+bad["behavior"]["growth_spec"] = {"triggers": ["moon"],
+                                  "direction": "explode",
+                                  "min_scale": 0.1, "max_scale": 3.0,
+                                  "rate_per_min": 1.0}
+check("growth validate catches bad spec",
+      len(bv.validate_sidecar(bad)) >= 4)
+# mortal: growth folds into Weird/Lively, no new dial
+check("mortal dials unchanged", bv.MORTAL_DIALS ==
+      ("weird", "friendly", "lively"))
+gl0, _ = bv.apply_mortal_preset(base_sc, "grazer", lively=0.0)
+gl1, _ = bv.apply_mortal_preset(base_sc, "grazer", lively=1.0)
+check("lively folds growth up",
+      gl1["behavior"]["base"]["growth"]
+      > gl0["behavior"]["base"]["growth"])
+gw0, _ = bv.apply_mortal_preset(base_sc, "grazer", weird=0.0)
+gw1, _ = bv.apply_mortal_preset(base_sc, "grazer", weird=1.0)
+check("weird folds growth", gw0["behavior"]["base"]["growth"]
+      != gw1["behavior"]["base"]["growth"])
+# older /2 without growth upgrades additive
+oldg = bv.make_sidecar("oldg", "soft", {"size_m": 0.5}, {}, {})
+del oldg["behavior"]["base"]["growth"]
+del oldg["behavior"]["growth_spec"]
+upg = bv.sidecar_from_json(_json.dumps(oldg))
+check("older /2 growth additive upgrade",
+      upg["behavior"]["base"]["growth"] == bv.DEFAULT_BEHAVIOR["growth"]
+      and upg["behavior"]["growth_spec"]["direction"] == "grow"
+      and bv.validate_sidecar(upg) == [])
+
+# per-part growth override (frog throat etc.), breedable per part
+check("growth part roles", set(bv.GROWTH_PART_ROLES) >=
+      {"throat", "crest", "antler_garden", "tail", "eyestalks",
+       "belly", "claws", "pipes", "shell"})
+frog = bv.make_sidecar("frog", "soft", {"size_m": 0.3}, {}, {},
+                       behavior={"growth": 0.1},
+                       growth_spec={"triggers": ["food"],
+                                    "parts": {"throat":
+                                              {"growth": 0.95,
+                                               "triggers": ["touch"]},
+                                              "bogus": {"growth": 1.0}}})
+check("growth part override kept, bogus dropped",
+      frog["behavior"]["growth_spec"]["parts"]["throat"]["growth"] == 0.95
+      and "bogus" not in frog["behavior"]["growth_spec"]["parts"]
+      and bv.validate_sidecar(frog) == [])
+throat_scale, _ = bv.resolve_growth(
+    frog["behavior"]["base"], frog["behavior"]["growth_spec"],
+    ["touch"], minutes=10, part="throat")
+body_scale, _ = bv.resolve_growth(
+    frog["behavior"]["base"], frog["behavior"]["growth_spec"],
+    ["touch"], minutes=10)
+check("part grows, whole body inherits default",
+      throat_scale > 1.15 and body_scale == 1.0)
+crossed_spec, cross_flags = bv.cross_copy_growth_spec(
+    frog["behavior"]["growth_spec"], target_roles=["tail"])
+check("per-part breeding drop+flag",
+      crossed_spec["parts"] == {} and cross_flags)
+kept_spec, _ = bv.cross_copy_growth_spec(
+    frog["behavior"]["growth_spec"], target_roles=["throat"])
+check("per-part breeding kept when part exists",
+      kept_spec["parts"]["throat"]["growth"] == 0.95)
 
 print("ALL PASS" if not FAILS else "FAILURES: %s" % FAILS)
 raise SystemExit(1 if FAILS else 0)

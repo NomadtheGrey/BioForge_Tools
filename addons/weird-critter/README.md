@@ -1,4 +1,4 @@
-# BioForge Weird Critter (v0.3.1)
+# BioForge Weird Critter (v0.4.0)
 
 One bolt-on addon for every critter — not 194 bespoke ones. Pick a
 proof body plan, poke plain-word sliders, export the sidecar JSON the
@@ -31,10 +31,16 @@ for the critter guy.
   (ear/nose flicks) and **Startle** (freeze before bolt) perform.
   Step height reads n/a on legless plans.
 - **Behavior**: mobility (rooted↔roaming), voice call rate/carry,
-  social (herd pull), curiosity; archetype presets
-  (Ambusher/Grazer/Darting Prey/Sentinel) set whole vectors.
+  social (herd pull), curiosity, **Growth** (grow/shrink/creep)
+  with trigger checkboxes (Sun/Water/Food/Fear/Dark/Touch),
+  direction (Grow/Shrink/Creep-spread), smallest/biggest caps and
+  slow speed — slow, reversible, capped, never combat scaling;
+  archetype presets (Ambusher/Grazer/Darting Prey/Sentinel) set
+  whole vectors.
 - **Advanced** (folded by default): eye type, **Blink** (n/a for
-  compound/eyeless), **Display** (show-off).
+  compound/eyeless), **Display** (show-off), **per-part growth
+  override** (throat/crest/antler-garden/tail/eyestalks/belly/
+  claws/pipes/shell; whole-body Growth stays the default).
 - **Sensory**: **Regard** (watches you), reaction delay, attention
   span; checkboxes Vision/Hearing/Ground/Smell/Light with shape
   sliders under each (cone deg/range/facing, sphere + wall muffle,
@@ -45,10 +51,11 @@ for the critter guy.
   phase fractions, and part tags.
 
 Every generated object tags `bf_component` / `bf_feel` / `bf_recipe` /
-`bf_anim` (body, head, limb, tail, eye, lag_part, spring…) + `bf_lag`.
+`bf_anim` (body, head, limb, tail, eye, lag_part, spring…) + `bf_lag`
++ `bf_growth` / `bf_growth_direction` / `bf_growth_triggers`.
 The silhouette tags `reference` and stays out of theming.
 
-## Honest misses (v0.3)
+## Honest misses (v0.4)
 
 - Proof plans only; gait-dozen assignments plug in next, roster later.
 - Feel colors are viewport stand-ins; materials-library snap-on not
