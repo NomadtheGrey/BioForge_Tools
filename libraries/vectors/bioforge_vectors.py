@@ -1,0 +1,317 @@
+# bioforge_vectors.py -- canonical shared BioForge critter vector library.
+# Synced verbatim into the Weird Critter addon between BIOFORGE VECTORS
+# markers, so the addon zip stays a single installable file with no
+# dependency on this file at runtime. Edit HERE, then re-sync the copy
+# and check BF_VECTORS_VERSION matches before delivery.
+#
+# Three parallel vectors ride on every critter, independent so breeding
+# can cross each without tangling the others:
+#   body vector  -- size in meters, asymmetry, part proportions
+#   feel vector  -- prominence 0..1 of each of the 13 canonical feels
+#   animation vector -- animator tricks as numbers (squash, lag, wobble...)
+#
+# Rules pinned 2026-12-18 (critter slider design + batch-1 traps):
+#   * Overrides are DELTAS from base, per state and per phase portion.
+#     Changing the base propagates; resolved values are never stored.
+#   * n/a is a value, distinct from 0 and from at-base. A snail's hop
+#     does not exist; 0 would breed as "dragging feet". JSON: null,
+#     written "n/a" in docs, NA here.
+#   * Bobble != Wobble. Bobble = whole-body up-down travel.
+#     Wobble = shape jiggle after landing/stop.
+#   * Gait tempo is a multiplier (x), never m/s. Species speed is
+#     dealt data elsewhere; two sources of truth would drift.
+#   * Phase timing fractions are stored per state and sum to 1, so a
+#     scrubber knows where anticipation ends and landing begins.
+#   * Phase/state overrides BLEND (smooth window), never snap.
+#   * Copy/paste and breeding across body classes clamp to the target
+#     class ranges, drop n/a fields, and FLAG every dropped/clamped
+#     value instead of silently changing the critter.
+#   * Size in meters is required in every sidecar.
+#
+# Pure Python, no bpy: Blender authoring, the Godot bench, and tests
+# all read the same numbers. Numbers DRAFT until Adam's pin.
+import json
+import math
+
+BF_VECTORS_VERSION = "1.0.0"
+SCHEMA = "bioforge-critter-sidecar/1"
+
+# n/a sentinel. In JSON it is null; "n/a" strings are accepted on read.
+NA = None
+
+
+def is_na(value):
+    return value is None or value == "n/a"
+
+
+# --- vocabularies -------------------------------------------------------
+FEELS = ("glorpy", "slippery", "sticky", "sinewy", "crunchy", "barky",
+         "glossy", "soft", "glow", "hard", "pokey", "stinky", "drippy")
+
+# bf_anim roles: what a part does when the critter moves. Lag is assigned
+# per critter but performed per part, so laggy parts name themselves.
+ANIM_ROLES = ("body", "head", "limb", "tail", "eye", "lag_part", "wing",
+              "eyestalk", "hose", "garden", "spring", "reference")
+
+STATES = ("idle", "move", "hop", "attack", "hurt", "sleep")
+PHASES = ("anticipation", "airborne", "landing", "settle")
+
+# Body classes (assignments draft): T/P/S/G spelled out for sidecars.
+BODY_CLASSES = ("template", "part_built", "soft", "generated")
+
+# --- field ranges -------------------------------------------------------
+# Animation vector, fixed order: the assigned 9, then the bench three.
+ANIM_FIELDS = ("squash", "stretch", "anticipation", "lag", "wobble",
+               "ease", "breathing", "lean", "blink",
+               "bobble", "gait_tempo", "step_height")
+ANIM_RANGES = {f: (0.0, 1.0) for f in ANIM_FIELDS}
+ANIM_RANGES["gait_tempo"] = (0.2, 2.5)  # multiplier, not m/s
+
+BODY_FIELDS = ("size_m", "asymmetry", "limb_length", "eye_size",
+               "eye_count", "part_count", "seed")
+BODY_RANGES = {"size_m": (0.05, 5.0), "asymmetry": (0.0, 1.0),
+               "limb_length": (0.2, 2.5), "eye_size": (0.2, 2.5),
+               "eye_count": (0, 12), "part_count": (1, 64),
+               "seed": (0, 999999)}
+
+# Per-class safe bands: crossing a vector onto another body class clamps
+# into these. Fields absent here use the global range. NA = the field
+# does not exist for that class.
+CLASS_ANIM_BANDS = {
+    # Rigid template rigs barely squash; step height is real.
+    "template": {"squash": (0.0, 0.5), "stretch": (0.0, 0.5),
+                 "wobble": (0.0, 0.4), "bobble": (0.0, 0.5)},
+    # Rigid parts + pivots: squash is whole-body scale, capped.
+    "part_built": {"squash": (0.0, 0.8), "stretch": (0.0, 0.8)},
+    # Soft/blob: full squash/wobble, but no legs => no step height.
+    "soft": {"step_height": NA},
+    # Generated skeleton: in between.
+    "generated": {"squash": (0.0, 0.7), "stretch": (0.0, 0.7),
+                  "wobble": (0.0, 0.7)},
+}
+
+# States that do not exist per class (distinct from state-at-base).
+CLASS_STATE_NA = {
+    "template": (),
+    "part_built": (),
+    "soft": (),          # soft critters hop fine; snails set hop n/a per critter
+    "generated": (),
+}
+
+# Default phase portions per state (fractions of the cycle, sum to 1).
+# Held anticipation = a bigger anticipation fraction, not a vector value.
+DEFAULT_PHASE_FRACTIONS = {
+    "idle":   {"anticipation": 0.25, "airborne": 0.25,
+               "landing": 0.25, "settle": 0.25},
+    "move":   {"anticipation": 0.20, "airborne": 0.35,
+               "landing": 0.20, "settle": 0.25},
+    "hop":    {"anticipation": 0.30, "airborne": 0.35,
+               "landing": 0.15, "settle": 0.20},
+    "attack": {"anticipation": 0.40, "airborne": 0.25,
+               "landing": 0.15, "settle": 0.20},
+    "hurt":   {"anticipation": 0.10, "airborne": 0.30,
+               "landing": 0.30, "settle": 0.30},
+    "sleep":  {"anticipation": 0.25, "airborne": 0.25,
+               "landing": 0.25, "settle": 0.25},
+}
+
+DEFAULT_ANIM = {"squash": 0.3, "stretch": 0.3, "anticipation": 0.4,
+                "lag": 0.5, "wobble": 0.4, "ease": 0.7,
+                "breathing": 0.5, "lean": 0.4, "blink": 0.5,
+                "bobble": 0.4, "gait_tempo": 1.0, "step_height": 0.4}
+
+
+def _clamp(value, lo, hi):
+    return max(lo, min(hi, value))
+
+
+def anim_band(body_class, field):
+    """(lo, hi) safe band for a field on a class, or NA if nonexistent."""
+    band = CLASS_ANIM_BANDS.get(body_class, {}).get(field)
+    if band is NA and field in CLASS_ANIM_BANDS.get(body_class, {}):
+        return NA
+    return band if band is not None else ANIM_RANGES[field]
+
+
+def clamp_anim(values, body_class):
+    """Clamp an animation vector into a body class's safe bands.
+
+    Returns (clamped, flags). n/a stays n/a. Fields that do not exist
+    for the class are dropped to n/a and flagged; out-of-band values
+    are clamped and flagged. Nothing changes silently.
+    """
+    out, flags = {}, []
+    for field in ANIM_FIELDS:
+        if field not in values:
+            continue
+        value = values[field]
+        if is_na(value):
+            out[field] = NA
+            continue
+        band = anim_band(body_class, field)
+        if band is NA:
+            out[field] = NA
+            flags.append("%s dropped to n/a: no %s on %s critters"
+                         % (field, field, body_class))
+            continue
+        clamped = _clamp(float(value), band[0], band[1])
+        if clamped != float(value):
+            flags.append("%s clamped %.3g -> %.3g for %s"
+                         % (field, value, clamped, body_class))
+        out[field] = clamped
+    return out, flags
+
+
+def cross_copy(values, target_class):
+    """Copy/paste or breeding cross onto another body class, safely."""
+    return clamp_anim(values, target_class)
+
+
+def phase_window(phase, fractions, t):
+    """Smooth 0..1 weight of a phase at cycle time t (0..1).
+
+    Raised-cosine window over the phase's portion, feathered into its
+    neighbours, so overrides blend and never snap.
+    """
+    starts, acc = {}, 0.0
+    for name in PHASES:
+        starts[name] = acc
+        acc += fractions.get(name, 0.0)
+    if acc <= 0:
+        return 0.0
+    t = (t % 1.0)
+    start = starts[phase] / acc
+    width = fractions.get(phase, 0.0) / acc
+    if width <= 0:
+        return 0.0
+    # distance into the window, wrapping around the cycle; smoothstep
+    # feather on both edges, plateau in the middle, zero outside.
+    d = (t - start) % 1.0
+    if d >= width:
+        return 0.0
+    feather = min(width / 2.0, 0.15)
+
+    def smoothstep(x):
+        x = _clamp(x, 0.0, 1.0)
+        return x * x * (3.0 - 2.0 * x)
+
+    return smoothstep(d / feather) * smoothstep((width - d) / feather)
+
+
+def resolve_anim(base, overrides, state, t, body_class="part_built",
+                 state_na=()):
+    """Resolved animation vector at cycle time t in a state.
+
+    overrides: {"states": {state: {field: delta} or NA},
+                "phases": {state: {phase: {field: delta}}},
+                "phase_fractions": {state: {phase: fraction}}}
+    Deltas add to base, phase deltas weighted by their smooth window.
+    Returns (resolved, flags); resolved is None if the state is n/a
+    for this critter -- absent behavior, not at-base behavior.
+    """
+    if state in state_na or state in CLASS_STATE_NA.get(body_class, ()):
+        return None, ["state %s is n/a for this critter" % state]
+    overrides = overrides or {}
+    state_delta = (overrides.get("states") or {}).get(state)
+    if is_na(state_delta) and state in (overrides.get("states") or {}):
+        return None, ["state %s is n/a for this critter" % state]
+    fractions = (overrides.get("phase_fractions") or {}).get(
+        state, DEFAULT_PHASE_FRACTIONS.get(state, {}))
+    phase_deltas = (overrides.get("phases") or {}).get(state) or {}
+    resolved = {}
+    for field in ANIM_FIELDS:
+        value = base.get(field, DEFAULT_ANIM[field])
+        if is_na(value):
+            resolved[field] = NA
+            continue
+        total = float(value)
+        if state_delta and field in state_delta \
+                and not is_na(state_delta[field]):
+            total += float(state_delta[field])
+        for phase in PHASES:
+            delta = (phase_deltas.get(phase) or {}).get(field)
+            if delta is None or is_na(delta):
+                continue
+            total += float(delta) * phase_window(phase, fractions, t)
+        resolved[field] = total
+    return clamp_anim(resolved, body_class)
+
+
+def make_sidecar(critter_id, body_class, body, feel, anim_base,
+                 overrides=None, parts=None, gait=""):
+    """Assemble a sidecar dict. Size in meters is required."""
+    if body_class not in BODY_CLASSES:
+        raise ValueError("unknown body class %r" % (body_class,))
+    if not body or is_na(body.get("size_m")):
+        raise ValueError("size_m is required in every sidecar")
+    anim, flags = clamp_anim({**DEFAULT_ANIM, **(anim_base or {})},
+                             body_class)
+    return {
+        "schema": SCHEMA,
+        "vectors_version": BF_VECTORS_VERSION,
+        "critter_id": critter_id,
+        "body_class": body_class,
+        "gait": gait,
+        "body": dict(body),
+        "feel": {f: float((feel or {}).get(f, 0.0)) for f in FEELS},
+        "animation": {"base": anim, "overrides": overrides or {}},
+        "parts": parts or [],
+        "flags": flags,
+    }
+
+
+def validate_sidecar(sidecar):
+    """Return a list of problems; empty means the sidecar is sound."""
+    problems = []
+    if sidecar.get("schema") != SCHEMA:
+        problems.append("schema is not %s" % SCHEMA)
+    if sidecar.get("body_class") not in BODY_CLASSES:
+        problems.append("unknown body_class %r" % sidecar.get("body_class"))
+    body = sidecar.get("body") or {}
+    if is_na(body.get("size_m")):
+        problems.append("size_m missing (required, meters)")
+    elif not (BODY_RANGES["size_m"][0] <= body["size_m"]
+              <= BODY_RANGES["size_m"][1]):
+        problems.append("size_m %r outside %s"
+                        % (body["size_m"], BODY_RANGES["size_m"]))
+    feel = sidecar.get("feel") or {}
+    for name in feel:
+        if name not in FEELS:
+            problems.append("unknown feel %r" % name)
+    anim = (sidecar.get("animation") or {}).get("base") or {}
+    for field, value in anim.items():
+        if field not in ANIM_FIELDS:
+            problems.append("unknown animation field %r" % field)
+        elif not is_na(value):
+            lo, hi = ANIM_RANGES[field]
+            if not lo <= value <= hi:
+                problems.append("%s %r outside %s..%s" % (field, value, lo, hi))
+    overrides = (sidecar.get("animation") or {}).get("overrides") or {}
+    for state, fractions in (overrides.get("phase_fractions")
+                             or {}).items():
+        if state not in STATES:
+            problems.append("unknown state %r" % state)
+        total = sum(fractions.get(p, 0.0) for p in PHASES)
+        if abs(total - 1.0) > 1e-6:
+            problems.append("phase fractions for %s sum to %.4g, not 1"
+                            % (state, total))
+    for part in sidecar.get("parts") or []:
+        role = part.get("bf_anim")
+        if role is not None and role not in ANIM_ROLES:
+            problems.append("unknown bf_anim role %r" % role)
+        if "lag" in part and not is_na(part["lag"]) \
+                and not 0.0 <= part["lag"] <= 1.0:
+            problems.append("part lag %r outside 0..1" % part["lag"])
+    return problems
+
+
+def sidecar_to_json(sidecar):
+    return json.dumps(sidecar, indent=2, sort_keys=True) + "\n"
+
+
+def sidecar_from_json(text):
+    sidecar = json.loads(text)
+    problems = validate_sidecar(sidecar)
+    if problems:
+        raise ValueError("invalid sidecar: " + "; ".join(problems))
+    return sidecar

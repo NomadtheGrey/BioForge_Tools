@@ -20,6 +20,7 @@ Spoon-feeding is just good interface design with honesty.
 | `addons/weird-overgrowth/` | Vines, thorns, alien leaves and moss grown over any model you select. Your model is never modified. |
 | `addons/weird-forge/` | A mossy-branch forge with a split carapace chamber where items gestate. Glossy shell, matte plants. |
 | `addons/weird-homestead/` | 2.5 m root floor slab, chitin-glass wall, Iris Door (wall included) and briar fence tiles that snap and tile, with a 1.7 m human scale reference. |
+| `addons/weird-critter/` | Proof critters (two unconnected spheres, pogo, template quadruped) with body/feel/animation sliders; exports sidecar vector JSON for the Godot bench. |
 | `addons/genre-reroll/` | Pretty / Horror / Grotesque theming bolt-on. Reroll a seed, lock a feel, step back/forward. Works on any tagged piece. |
 
 ## Install
@@ -44,6 +45,9 @@ and look for its tab. Install over an old version to upgrade; do not unzip.
   surface veins, root-walk for tendrils, Murray-to-Leonardo taper, loops,
   tropism, wander, apical dominance, phyllotaxis. Veins live in the
   material, never as tubes. Pulse travels by branch depth, not height.
+- `libraries/vectors/` — critter body/feel/animation parallel vectors:
+  deltas-from-base state/phase overrides, n/a distinct from 0, class
+  clamping with flags. Sidecar samples in `samples/critters/`.
 - `samples/genres/` — Pretty / Horror / Grotesque genre recipes (JSON).
   Edit one, drop it in your materials folder, reroll.
 

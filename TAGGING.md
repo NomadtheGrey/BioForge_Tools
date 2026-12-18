@@ -12,6 +12,9 @@ Undefined is OK; untagged is not.
 | `bf_feel` | How it feels | see below |
 | `bf_recipe` | Material recipe name | `carapace`, `moss`, `membrane` |
 | `bf_material` | Legacy alias of `bf_recipe` | kept for older scenes |
+| `bf_anim` | How the part moves (critters) | `body`, `head`, `limb`, `tail`, `eye`, `lag_part`, `wing`, `eyestalk`, `hose`, `garden`, `spring`, `reference` |
+| `bf_lag` | Follow-through amount 0..1 for that part | ears/antennae high, body 0 |
+| `bf_pivot` | Pivot convention for procedural motion | `origin` |
 
 `bf_tag_object()` in the materials library writes all three;
 `bf_tag_collection()` safety-nets anything a builder forgot.
@@ -61,5 +64,7 @@ Object-level `bf_feel` is truth — a recipe existing never counts.
 ## Later families (when the need crops up)
 
 Add a whole family at once, retrofit while the model count is low:
-biome, tier, animation (pulse/open/grow), interaction (harvestable, door,
-storage), effect (stinky, spore puff, drip), sound voice.
+biome, tier, interaction (harvestable, door, storage), effect (stinky,
+spore puff, drip), sound voice. (Animation landed 2026-12-18 as
+`bf_anim`/`bf_lag`/`bf_pivot` with the Weird Critter bolt-on; critter
+vectors live in `libraries/vectors/`, sidecars in `samples/critters/`.)

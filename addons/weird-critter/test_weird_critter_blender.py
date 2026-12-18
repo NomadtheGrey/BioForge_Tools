@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Headless Blender test: blender -b --factory-startup --python test_weird_critter_blender.py
+GUI install on Adam's laptop is NOT covered. Exit via printed verdict."""
+import importlib.util, pathlib, sys
+import bpy
+path = pathlib.Path(__file__).resolve().parent / "make_weird_critter.py"
+spec = importlib.util.spec_from_file_location("make_weird_critter", path)
+addon = importlib.util.module_from_spec(spec); spec.loader.exec_module(addon)
+addon.register()
+fails = []
+def check(name, cond):
+    print(("PASS " if cond else "FAIL ") + name)
+    if not cond: fails.append(name)
+props = bpy.context.scene.weird_critter
+for kind in ("spheres", "pogo", "quadruped"):
+    props.kind = kind
+    bpy.ops.weird_critter.build()
+    coll = bpy.data.collections["Weird Critter"]
+    critters = [o for o in coll.objects if o.get("bf_anim") != "reference"]
+    check(kind + " built objects", len(critters) >= 4)
+    check(kind + " all tagged", all(o.get("bf_component") and o.get("bf_feel") and o.get("bf_recipe") and o.get("bf_anim") for o in critters))
+    check(kind + " colored", all(o.data.materials for o in critters))
+    ref = [o for o in coll.objects if o.get("bf_anim") == "reference"]
+    check(kind + " silhouette present", len(ref) == 2)
+# live slider update: size change rebuilds bigger
+props.kind = "spheres"; props.size_m = 0.6
+bpy.ops.weird_critter.build()
+small = max(o.dimensions.z for o in bpy.data.collections["Weird Critter"].objects if o.name.startswith("Sphere"))
+props.size_m = 1.8
+big = max(o.dimensions.z for o in bpy.data.collections["Weird Critter"].objects if o.name.startswith("Sphere"))
+check("size slider live rebuild", big > small * 2)
+# phase scrub moves pose
+props.size_m = 0.6; props.phase_t = 0.0
+z0 = bpy.data.objects["Sphere Low"].location.z
+props.phase_t = 0.25
+z1 = bpy.data.objects["Sphere Low"].location.z
+check("phase scrub poses", abs(z1 - z0) > 0.001)
+# silhouette toggle reversible
+props.show_silhouette = False
+check("silhouette off", not [o for o in bpy.data.collections["Weird Critter"].objects if o.get("bf_anim") == "reference"])
+props.show_silhouette = True
+check("silhouette back on", bool([o for o in bpy.data.collections["Weird Critter"].objects if o.get("bf_anim") == "reference"]))
+# sidecar export
+bpy.ops.weird_critter.export_sidecar()
+out = pathlib.Path.home() / "BioForge Critters" / "proof_spheres.json"
+check("sidecar exported", out.is_file())
+if out.is_file():
+    sc = addon.sidecar_from_json(out.read_text())
+    check("exported sidecar validates + n/a step", sc["animation"]["base"]["step_height"] is None)
+addon.unregister()
+print("BLENDER ALL PASS" if not fails else "BLENDER FAILURES %s" % fails)
+sys.exit(1 if fails else 0)

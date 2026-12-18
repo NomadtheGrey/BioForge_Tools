@@ -28,6 +28,9 @@ ADDONS = {
     "bioforge-weird-homestead-addon.zip": (
         "addons/weird-homestead/make_weird_homestead.py",
         "bioforge_weird_homestead.py"),
+    "bioforge-weird-critter-addon.zip": (
+        "addons/weird-critter/make_weird_critter.py",
+        "bioforge_weird_critter.py"),
     "bioforge-genre-reroll-addon.zip": (
         "addons/genre-reroll/make_genre_reroll.py",
         "bioforge_genre_reroll.py"),
