@@ -47,6 +47,21 @@ check("sidecar exported", out.is_file())
 if out.is_file():
     sc = addon.sidecar_from_json(out.read_text())
     check("exported sidecar validates + n/a step", sc["animation"]["base"]["step_height"] is None)
+# sensory panel props: checkboxes reversible, sliders present
+for name in ("sense_vision", "sense_hearing", "sense_ground", "sense_smell",
+             "sense_light", "regard", "reaction_s", "attention_s",
+             "vision_cone_deg", "ground_disc_m", "twitch", "startle"):
+    check("prop " + name, hasattr(props, name))
+props.sense_vision = False
+check("vision checkbox off", props.sense_vision is False)
+props.sense_vision = True
+props.regard = 0.9; props.twitch = 0.8
+bpy.ops.weird_critter.export_sidecar()
+sc = addon.sidecar_from_json(out.read_text())
+check("exported sensory/regard/twitch",
+      abs(sc["sensory"]["base"]["regard"] - 0.9) < 1e-6
+      and abs(sc["animation"]["base"]["twitch"] - 0.8) < 1e-6
+      and sc["schema"] == "bioforge-critter-sidecar/2")
 addon.unregister()
 print("BLENDER ALL PASS" if not fails else "BLENDER FAILURES %s" % fails)
 sys.exit(1 if fails else 0)

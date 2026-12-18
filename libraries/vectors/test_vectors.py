@@ -102,5 +102,60 @@ check("13 feels", len(bv.FEELS) == 13)
 for role in ("lag_part", "wing", "eyestalk", "hose", "garden"):
     check("role " + role, role in bv.ANIM_ROLES)
 
+# v1.1: twitch/startle animation, regard + sensory vector
+check("twitch/startle fields", "twitch" in bv.ANIM_FIELDS and "startle" in bv.ANIM_FIELDS)
+check("regard sensory", "regard" in bv.SENSORY_FIELDS)
+check("sense checkboxes", bv.SENSES == ("vision", "hearing", "ground", "smell", "light"))
+for f in ("vision_cone_deg", "vision_facing_deg", "hearing_wall_muffle",
+          "ground_disc_m", "ground_thickness_m", "ground_ring",
+          "smell_drift_m", "smell_wind", "light_sensitivity",
+          "light_preference", "reaction_s", "attention_s"):
+    check("sensory field " + f, f in bv.SENSORY_FIELDS)
+clamped, flags = bv.clamp_sensory({"regard": 1.4, "vision_cone_deg": 400})
+check("sensory clamp + flag", clamped["regard"] == 1.0 and clamped["vision_cone_deg"] == 360.0 and flags)
+resolved, _ = bv.resolve_sensory(dict(bv.DEFAULT_SENSORY), senses_on={"vision": False})
+check("disabled vision resolves n/a, regard live",
+      resolved["vision_m"] is None and resolved["regard"] == bv.DEFAULT_SENSORY["regard"])
+resolved, _ = bv.resolve_sensory(dict(bv.DEFAULT_SENSORY),
+    {"states": {"sleep": {"regard": -0.3, "attention_s": 20}}}, state="sleep")
+check("sensory state deltas", abs(resolved["regard"] - 0.1) < 1e-9 and resolved["attention_s"] == 24.0)
+resolved, flags = bv.resolve_sensory(dict(bv.DEFAULT_SENSORY),
+    {"states": {"hop": None}}, state="hop")
+check("sensory state n/a", resolved is None and flags)
+# schema /1 backward compat: reads, upgrades, validates as /2
+v1 = {"schema": "bioforge-critter-sidecar/1", "vectors_version": "1.0.0",
+      "critter_id": "old", "body_class": "soft", "gait": "hop",
+      "body": {"size_m": 0.5}, "feel": {"soft": 0.8},
+      "animation": {"base": dict(bv.DEFAULT_ANIM), "overrides": {}},
+      "parts": [], "flags": []}
+import json as _json
+up = bv.sidecar_from_json(_json.dumps(v1))
+check("v1 upgrades to /2 sensory defaults",
+      up["schema"] == bv.SCHEMA and up["sensory"]["base"]["regard"] == 0.4
+      and up["animation"]["base"]["twitch"] == bv.DEFAULT_ANIM["twitch"]
+      and bv.validate_sidecar(up) == [])
+# batch2 sensory plug-in (critter-guy draft record shape)
+record = {"vision_cone_deg": 90, "vision_m": 20, "hearing_m": 8,
+          "ground_disc_m": 5, "smell": 0.4, "regard": 0.9,
+          "reaction_s": 0.12, "twitch": 0.3, "startle": 0.15,
+          "tier": "showpiece", "verdict": "leave alone"}
+plugged, flags = bv.apply_batch2_sensory(
+    bv.make_sidecar("dartfisher", "part_built", {"size_m": 0.9}, {}, {}), record)
+check("batch2 plug validates", bv.validate_sidecar(plugged) == [] and not flags)
+check("batch2 plug values",
+      plugged["animation"]["base"]["twitch"] == 0.3
+      and plugged["sensory"]["base"]["regard"] == 0.9
+      and plugged["sensory"]["base"]["vision_cone_deg"] == 90.0
+      and plugged["weirdness_tier"] == "showpiece")
+# shipped batch2 sample: all 30 plugged sidecars validate
+import pathlib as _pl
+sample = _pl.Path(__file__).resolve().parents[2] / "samples" / "critters" / "batch2_sensory_plugin.json"
+if sample.is_file():
+    rows = _json.loads(sample.read_text())
+    check("batch2 sample 30 validate",
+          len(rows) == 30 and all(bv.validate_sidecar(r) == [] for r in rows))
+    check("batch2 sample tiers", {r["weirdness_tier"] for r in rows}
+          <= set(bv.WEIRDNESS_TIERS))
+
 print("ALL PASS" if not FAILS else "FAILURES: %s" % FAILS)
 raise SystemExit(1 if FAILS else 0)

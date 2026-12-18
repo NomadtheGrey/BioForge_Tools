@@ -4,11 +4,20 @@
 # dependency on this file at runtime. Edit HERE, then re-sync the copy
 # and check BF_VECTORS_VERSION matches before delivery.
 #
-# Three parallel vectors ride on every critter, independent so breeding
+# Parallel vectors ride on every critter, independent so breeding
 # can cross each without tangling the others:
 #   body vector  -- size in meters, asymmetry, part proportions
 #   feel vector  -- prominence 0..1 of each of the 13 canonical feels
-#   animation vector -- animator tricks as numbers (squash, lag, wobble...)
+#   animation vector -- animator tricks as numbers (squash, lag, wobble,
+#     twitch = secondary micro-motion, startle = held freeze before bolt)
+#   sensory vector -- regard (how much it watches you) + senses with
+#     shapes: vision cone, hearing sphere, ground disc, smell drift,
+#     light; checkboxes per sense, reaction delay, attention span.
+#     Not omniscient: blind spots and mistakes are the design. Applies
+#     flora+fauna; "plant" is stationary behavior, not a kingdom.
+# v1.1.0 (2026-12-18, critter-guy recommendations, Adam commissioned):
+# twitch/startle/regard + sensory vector + weirdness tier; sidecar
+# schema /2, /1 sidecars still read and upgrade with defaults.
 #
 # Rules pinned 2026-12-18 (critter slider design + batch-1 traps):
 #   * Overrides are DELTAS from base, per state and per phase portion.
@@ -33,8 +42,9 @@
 import json
 import math
 
-BF_VECTORS_VERSION = "1.0.0"
-SCHEMA = "bioforge-critter-sidecar/1"
+BF_VECTORS_VERSION = "1.1.0"
+SCHEMA = "bioforge-critter-sidecar/2"
+SUPPORTED_SCHEMAS = ("bioforge-critter-sidecar/1", SCHEMA)
 
 # n/a sentinel. In JSON it is null; "n/a" strings are accepted on read.
 NA = None
@@ -63,7 +73,8 @@ BODY_CLASSES = ("template", "part_built", "soft", "generated")
 # Animation vector, fixed order: the assigned 9, then the bench three.
 ANIM_FIELDS = ("squash", "stretch", "anticipation", "lag", "wobble",
                "ease", "breathing", "lean", "blink",
-               "bobble", "gait_tempo", "step_height")
+               "bobble", "gait_tempo", "step_height",
+               "twitch", "startle")
 ANIM_RANGES = {f: (0.0, 1.0) for f in ANIM_FIELDS}
 ANIM_RANGES["gait_tempo"] = (0.2, 2.5)  # multiplier, not m/s
 
@@ -80,7 +91,8 @@ BODY_RANGES = {"size_m": (0.05, 5.0), "asymmetry": (0.0, 1.0),
 CLASS_ANIM_BANDS = {
     # Rigid template rigs barely squash; step height is real.
     "template": {"squash": (0.0, 0.5), "stretch": (0.0, 0.5),
-                 "wobble": (0.0, 0.4), "bobble": (0.0, 0.5)},
+                 "wobble": (0.0, 0.4), "bobble": (0.0, 0.5),
+                 "twitch": (0.0, 0.7)},
     # Rigid parts + pivots: squash is whole-body scale, capped.
     "part_built": {"squash": (0.0, 0.8), "stretch": (0.0, 0.8)},
     # Soft/blob: full squash/wobble, but no legs => no step height.
@@ -118,7 +130,53 @@ DEFAULT_PHASE_FRACTIONS = {
 DEFAULT_ANIM = {"squash": 0.3, "stretch": 0.3, "anticipation": 0.4,
                 "lag": 0.5, "wobble": 0.4, "ease": 0.7,
                 "breathing": 0.5, "lean": 0.4, "blink": 0.5,
-                "bobble": 0.4, "gait_tempo": 1.0, "step_height": 0.4}
+                "bobble": 0.4, "gait_tempo": 1.0, "step_height": 0.4,
+                "twitch": 0.4, "startle": 0.4}
+
+# --- sensory vector ------------------------------------------------------
+# Checkboxes per sense; sliders per shape. A disabled sense keeps its
+# stored sliders (reversible toggle) but resolves n/a -- distinct from
+# enabled-at-0. Regard/reaction/attention are shared, always live.
+SENSES = ("vision", "hearing", "ground", "smell", "light")
+SENSORY_FIELDS = ("regard", "reaction_s", "attention_s",
+                  "vision_cone_deg", "vision_m", "vision_facing_deg",
+                  "hearing_m", "hearing_wall_muffle",
+                  "ground_disc_m", "ground_thickness_m", "ground_ring",
+                  "smell", "smell_drift_m", "smell_wind",
+                  "light_sensitivity", "light_preference")
+SENSORY_RANGES = {
+    "regard": (0.0, 1.0), "reaction_s": (0.02, 3.0),
+    "attention_s": (0.1, 60.0),
+    "vision_cone_deg": (10.0, 360.0), "vision_m": (0.0, 60.0),
+    "vision_facing_deg": (-180.0, 180.0),  # 0 predator-forward, +-90 prey-side
+    "hearing_m": (0.0, 60.0), "hearing_wall_muffle": (0.0, 1.0),
+    "ground_disc_m": (0.0, 40.0), "ground_thickness_m": (0.05, 3.0),
+    "ground_ring": (0.0, 1.0),
+    "smell": (0.0, 1.0), "smell_drift_m": (0.0, 60.0),
+    "smell_wind": (0.0, 1.0),
+    "light_sensitivity": (0.0, 1.0),
+    "light_preference": (-1.0, 1.0),  # -1 night .. +1 day
+}
+# Which sliders belong to which checkbox (shared fields belong to none).
+SENSE_FIELDS = {
+    "vision": ("vision_cone_deg", "vision_m", "vision_facing_deg"),
+    "hearing": ("hearing_m", "hearing_wall_muffle"),
+    "ground": ("ground_disc_m", "ground_thickness_m", "ground_ring"),
+    "smell": ("smell", "smell_drift_m", "smell_wind"),
+    "light": ("light_sensitivity", "light_preference"),
+}
+DEFAULT_SENSORY = {"regard": 0.4, "reaction_s": 0.3, "attention_s": 4.0,
+                   "vision_cone_deg": 180.0, "vision_m": 12.0,
+                   "vision_facing_deg": 0.0, "hearing_m": 10.0,
+                   "hearing_wall_muffle": 0.5, "ground_disc_m": 4.0,
+                   "ground_thickness_m": 0.4, "ground_ring": 0.5,
+                   "smell": 0.4, "smell_drift_m": 10.0, "smell_wind": 0.5,
+                   "light_sensitivity": 0.5, "light_preference": 0.0}
+DEFAULT_SENSES_ON = {sense: True for sense in SENSES}
+
+# Weirdness budget tiers (critter guy, 2026-12-18): rationed contrast,
+# one lead channel; anchor = Earth-readable on purpose, never accident.
+WEIRDNESS_TIERS = ("anchor", "ordinary", "showpiece", "spitball")
 
 
 def _clamp(value, lo, hi):
@@ -237,8 +295,107 @@ def resolve_anim(base, overrides, state, t, body_class="part_built",
     return clamp_anim(resolved, body_class)
 
 
+def clamp_sensory(values):
+    """Clamp a sensory vector into field ranges. Returns (clamped, flags).
+    n/a stays n/a; nothing changes silently."""
+    out, flags = {}, []
+    for field in SENSORY_FIELDS:
+        if field not in (values or {}):
+            continue
+        value = values[field]
+        if is_na(value):
+            out[field] = NA
+            continue
+        lo, hi = SENSORY_RANGES[field]
+        clamped = _clamp(float(value), lo, hi)
+        if clamped != float(value):
+            flags.append("%s clamped %.3g -> %.3g" % (field, value, clamped))
+        out[field] = clamped
+    return out, flags
+
+
+def cross_copy_sensory(values, senses_on=None):
+    """Copy/paste or breeding cross for the sensory vector: ranges clamp
+    and flag; checkboxes ride along unchanged (a sense is a sense)."""
+    clamped, flags = clamp_sensory(values)
+    return clamped, flags
+
+
+def resolve_sensory(base, overrides=None, state=None, senses_on=None):
+    """Resolved sensory vector. State overrides are deltas from base
+    (or NA = state does not exist). Fields of a disabled sense resolve
+    n/a; stored sliders are kept so the toggle is reversible."""
+    overrides = overrides or {}
+    state_delta = (overrides.get("states") or {}).get(state) if state else None
+    if state and is_na(state_delta) and state in (overrides.get("states") or {}):
+        return None, ["state %s is n/a for this critter" % state]
+    on = {**DEFAULT_SENSES_ON, **(senses_on or {})}
+    resolved = {}
+    for field in SENSORY_FIELDS:
+        value = (base or {}).get(field, DEFAULT_SENSORY[field])
+        if is_na(value):
+            resolved[field] = NA
+            continue
+        total = float(value)
+        if state_delta and field in state_delta \
+                and not is_na(state_delta[field]):
+            total += float(state_delta[field])
+        resolved[field] = total
+    resolved, flags = clamp_sensory(resolved)
+    for sense, fields in SENSE_FIELDS.items():
+        if not on.get(sense, True):
+            for field in fields:
+                resolved[field] = NA
+    return resolved, flags
+
+
+def apply_batch2_sensory(sidecar, record):
+    """Plug a critter-guy sensory-batch2 draft record into a sidecar:
+    twitch/startle -> animation base, regard/reaction/senses -> sensory,
+    tier/verdict -> weirdness fields. Returns (sidecar, flags)."""
+    out = json.loads(json.dumps(sidecar))  # deep copy, never mutate input
+    flags = []
+    anim = out.setdefault("animation", {}).setdefault("base", {})
+    for field in ("twitch", "startle"):
+        if field in record:
+            anim[field] = record[field]
+    anim_clamped, anim_flags = clamp_anim(
+        {**DEFAULT_ANIM, **anim}, out.get("body_class", "part_built"))
+    out["animation"]["base"] = anim_clamped
+    flags += anim_flags
+    sensory = dict((out.get("sensory") or {}).get("base") or {})
+    mapping = {"vision_cone_deg": "vision_cone_deg", "vision_m": "vision_m",
+               "hearing_m": "hearing_m", "ground_disc_m": "ground_disc_m",
+               "smell": "smell", "regard": "regard",
+               "reaction_s": "reaction_s"}
+    for src, dst in mapping.items():
+        if src in record:
+            sensory[dst] = record[src]
+    sensory_clamped, sensory_flags = clamp_sensory(
+        {**DEFAULT_SENSORY, **sensory})
+    flags += sensory_flags
+    senses_on = {**DEFAULT_SENSES_ON,
+                 **((out.get("sensory") or {}).get("senses_on") or {})}
+    # A drafted 0 radius means the sense barely exists; keep checkbox on
+    # (0 is a value, n/a/disabled is a different statement).
+    out["sensory"] = {"base": sensory_clamped, "senses_on": senses_on,
+                      "overrides": (out.get("sensory") or {}).get(
+                          "overrides") or {}}
+    if record.get("tier") in WEIRDNESS_TIERS:
+        out["weirdness_tier"] = record["tier"]
+    if record.get("verdict"):
+        out["verdict"] = record["verdict"]
+    out["schema"] = SCHEMA
+    out["vectors_version"] = BF_VECTORS_VERSION
+    out["flags"] = list(out.get("flags") or []) + flags
+    return out, flags
+
+
+
 def make_sidecar(critter_id, body_class, body, feel, anim_base,
-                 overrides=None, parts=None, gait=""):
+                 overrides=None, parts=None, gait="", sensory=None,
+                 senses_on=None, sensory_overrides=None,
+                 weirdness_tier=None, verdict=""):
     """Assemble a sidecar dict. Size in meters is required."""
     if body_class not in BODY_CLASSES:
         raise ValueError("unknown body class %r" % (body_class,))
@@ -246,6 +403,11 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
         raise ValueError("size_m is required in every sidecar")
     anim, flags = clamp_anim({**DEFAULT_ANIM, **(anim_base or {})},
                              body_class)
+    sensory_base, sensory_flags = clamp_sensory(
+        {**DEFAULT_SENSORY, **(sensory or {})})
+    flags = flags + sensory_flags
+    if weirdness_tier is not None and weirdness_tier not in WEIRDNESS_TIERS:
+        raise ValueError("unknown weirdness tier %r" % (weirdness_tier,))
     return {
         "schema": SCHEMA,
         "vectors_version": BF_VECTORS_VERSION,
@@ -255,6 +417,11 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
         "body": dict(body),
         "feel": {f: float((feel or {}).get(f, 0.0)) for f in FEELS},
         "animation": {"base": anim, "overrides": overrides or {}},
+        "sensory": {"base": sensory_base,
+                    "senses_on": {**DEFAULT_SENSES_ON, **(senses_on or {})},
+                    "overrides": sensory_overrides or {}},
+        "weirdness_tier": weirdness_tier,
+        "verdict": verdict,
         "parts": parts or [],
         "flags": flags,
     }
@@ -263,8 +430,23 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
 def validate_sidecar(sidecar):
     """Return a list of problems; empty means the sidecar is sound."""
     problems = []
-    if sidecar.get("schema") != SCHEMA:
-        problems.append("schema is not %s" % SCHEMA)
+    if sidecar.get("schema") not in SUPPORTED_SCHEMAS:
+        problems.append("schema %r not in %s"
+                        % (sidecar.get("schema"), SUPPORTED_SCHEMAS))
+    tier = sidecar.get("weirdness_tier")
+    if tier is not None and tier not in WEIRDNESS_TIERS:
+        problems.append("unknown weirdness_tier %r" % tier)
+    sensory = (sidecar.get("sensory") or {}).get("base") or {}
+    for field, value in sensory.items():
+        if field not in SENSORY_FIELDS:
+            problems.append("unknown sensory field %r" % field)
+        elif not is_na(value):
+            lo, hi = SENSORY_RANGES[field]
+            if not lo <= value <= hi:
+                problems.append("%s %r outside %s..%s" % (field, value, lo, hi))
+    for sense in (sidecar.get("sensory") or {}).get("senses_on") or {}:
+        if sense not in SENSES:
+            problems.append("unknown sense checkbox %r" % sense)
     if sidecar.get("body_class") not in BODY_CLASSES:
         problems.append("unknown body_class %r" % sidecar.get("body_class"))
     body = sidecar.get("body") or {}
@@ -309,9 +491,30 @@ def sidecar_to_json(sidecar):
     return json.dumps(sidecar, indent=2, sort_keys=True) + "\n"
 
 
+def upgrade_sidecar(sidecar):
+    """Schema /1 -> /2 in place-copy: twitch/startle/regard/sensory get
+    defaults, tier/verdict appear empty. /2 passes through unchanged."""
+    if sidecar.get("schema") == SCHEMA:
+        return sidecar
+    out = json.loads(json.dumps(sidecar))
+    anim = out.setdefault("animation", {}).setdefault("base", {})
+    for field in ("twitch", "startle"):
+        anim.setdefault(field, DEFAULT_ANIM[field])
+    out.setdefault("sensory", {"base": dict(DEFAULT_SENSORY),
+                               "senses_on": dict(DEFAULT_SENSES_ON),
+                               "overrides": {}})
+    out.setdefault("weirdness_tier", None)
+    out.setdefault("verdict", "")
+    out["schema"] = SCHEMA
+    out["vectors_version"] = BF_VECTORS_VERSION
+    out["flags"] = list(out.get("flags") or []) + [
+        "upgraded sidecar /1 -> /2: sensory defaults added"]
+    return out
+
+
 def sidecar_from_json(text):
     sidecar = json.loads(text)
     problems = validate_sidecar(sidecar)
     if problems:
         raise ValueError("invalid sidecar: " + "; ".join(problems))
-    return sidecar
+    return upgrade_sidecar(sidecar)

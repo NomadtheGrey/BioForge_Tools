@@ -3,8 +3,9 @@
 # not 194 bespoke ones: pick a proof body plan (two unconnected spheres,
 # pogo, template quadruped), poke plain-word sliders for body, feel and
 # animation preview, export a sidecar JSON carrying the three parallel
-# vectors (body / feel / animation) for the Godot bench and the game.
+# vectors (body / feel / animation / sensory) for the Godot bench and the game.
 #
+# v0.2.0: Twitch/Startle/Regard + sensory panel (critter-guy recs).
 # v0.1.0 skeleton (Adam commissioned 2026-12-18): proof critters only,
 # no existing critter model is modified. Sliders update live after the
 # first Build. Colored/materials on first build. Every generated object
@@ -17,7 +18,7 @@
 bl_info = {
     "name": "BioForge Weird Critter",
     "author": "Marlowe for Adam Bailey",
-    "version": (0, 1, 0),
+    "version": (0, 2, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Critter",
     "description": "Proof critters with body/feel/animation sliders + sidecar vectors",
@@ -33,7 +34,7 @@ except ImportError:  # plain-python tests import the spec half only
     bpy = None
 
 COLL = "Weird Critter"
-ADDON_VERSION = "0.1.0"
+ADDON_VERSION = "0.2.0"
 
 # === BIOFORGE VECTORS BEGIN (synced from bioforge_vectors.py; edit there) ===
 # bioforge_vectors.py -- canonical shared BioForge critter vector library.
@@ -42,11 +43,20 @@ ADDON_VERSION = "0.1.0"
 # dependency on this file at runtime. Edit HERE, then re-sync the copy
 # and check BF_VECTORS_VERSION matches before delivery.
 #
-# Three parallel vectors ride on every critter, independent so breeding
+# Parallel vectors ride on every critter, independent so breeding
 # can cross each without tangling the others:
 #   body vector  -- size in meters, asymmetry, part proportions
 #   feel vector  -- prominence 0..1 of each of the 13 canonical feels
-#   animation vector -- animator tricks as numbers (squash, lag, wobble...)
+#   animation vector -- animator tricks as numbers (squash, lag, wobble,
+#     twitch = secondary micro-motion, startle = held freeze before bolt)
+#   sensory vector -- regard (how much it watches you) + senses with
+#     shapes: vision cone, hearing sphere, ground disc, smell drift,
+#     light; checkboxes per sense, reaction delay, attention span.
+#     Not omniscient: blind spots and mistakes are the design. Applies
+#     flora+fauna; "plant" is stationary behavior, not a kingdom.
+# v1.1.0 (2026-12-18, critter-guy recommendations, Adam commissioned):
+# twitch/startle/regard + sensory vector + weirdness tier; sidecar
+# schema /2, /1 sidecars still read and upgrade with defaults.
 #
 # Rules pinned 2026-12-18 (critter slider design + batch-1 traps):
 #   * Overrides are DELTAS from base, per state and per phase portion.
@@ -71,8 +81,9 @@ ADDON_VERSION = "0.1.0"
 import json
 import math
 
-BF_VECTORS_VERSION = "1.0.0"
-SCHEMA = "bioforge-critter-sidecar/1"
+BF_VECTORS_VERSION = "1.1.0"
+SCHEMA = "bioforge-critter-sidecar/2"
+SUPPORTED_SCHEMAS = ("bioforge-critter-sidecar/1", SCHEMA)
 
 # n/a sentinel. In JSON it is null; "n/a" strings are accepted on read.
 NA = None
@@ -101,7 +112,8 @@ BODY_CLASSES = ("template", "part_built", "soft", "generated")
 # Animation vector, fixed order: the assigned 9, then the bench three.
 ANIM_FIELDS = ("squash", "stretch", "anticipation", "lag", "wobble",
                "ease", "breathing", "lean", "blink",
-               "bobble", "gait_tempo", "step_height")
+               "bobble", "gait_tempo", "step_height",
+               "twitch", "startle")
 ANIM_RANGES = {f: (0.0, 1.0) for f in ANIM_FIELDS}
 ANIM_RANGES["gait_tempo"] = (0.2, 2.5)  # multiplier, not m/s
 
@@ -118,7 +130,8 @@ BODY_RANGES = {"size_m": (0.05, 5.0), "asymmetry": (0.0, 1.0),
 CLASS_ANIM_BANDS = {
     # Rigid template rigs barely squash; step height is real.
     "template": {"squash": (0.0, 0.5), "stretch": (0.0, 0.5),
-                 "wobble": (0.0, 0.4), "bobble": (0.0, 0.5)},
+                 "wobble": (0.0, 0.4), "bobble": (0.0, 0.5),
+                 "twitch": (0.0, 0.7)},
     # Rigid parts + pivots: squash is whole-body scale, capped.
     "part_built": {"squash": (0.0, 0.8), "stretch": (0.0, 0.8)},
     # Soft/blob: full squash/wobble, but no legs => no step height.
@@ -156,7 +169,53 @@ DEFAULT_PHASE_FRACTIONS = {
 DEFAULT_ANIM = {"squash": 0.3, "stretch": 0.3, "anticipation": 0.4,
                 "lag": 0.5, "wobble": 0.4, "ease": 0.7,
                 "breathing": 0.5, "lean": 0.4, "blink": 0.5,
-                "bobble": 0.4, "gait_tempo": 1.0, "step_height": 0.4}
+                "bobble": 0.4, "gait_tempo": 1.0, "step_height": 0.4,
+                "twitch": 0.4, "startle": 0.4}
+
+# --- sensory vector ------------------------------------------------------
+# Checkboxes per sense; sliders per shape. A disabled sense keeps its
+# stored sliders (reversible toggle) but resolves n/a -- distinct from
+# enabled-at-0. Regard/reaction/attention are shared, always live.
+SENSES = ("vision", "hearing", "ground", "smell", "light")
+SENSORY_FIELDS = ("regard", "reaction_s", "attention_s",
+                  "vision_cone_deg", "vision_m", "vision_facing_deg",
+                  "hearing_m", "hearing_wall_muffle",
+                  "ground_disc_m", "ground_thickness_m", "ground_ring",
+                  "smell", "smell_drift_m", "smell_wind",
+                  "light_sensitivity", "light_preference")
+SENSORY_RANGES = {
+    "regard": (0.0, 1.0), "reaction_s": (0.02, 3.0),
+    "attention_s": (0.1, 60.0),
+    "vision_cone_deg": (10.0, 360.0), "vision_m": (0.0, 60.0),
+    "vision_facing_deg": (-180.0, 180.0),  # 0 predator-forward, +-90 prey-side
+    "hearing_m": (0.0, 60.0), "hearing_wall_muffle": (0.0, 1.0),
+    "ground_disc_m": (0.0, 40.0), "ground_thickness_m": (0.05, 3.0),
+    "ground_ring": (0.0, 1.0),
+    "smell": (0.0, 1.0), "smell_drift_m": (0.0, 60.0),
+    "smell_wind": (0.0, 1.0),
+    "light_sensitivity": (0.0, 1.0),
+    "light_preference": (-1.0, 1.0),  # -1 night .. +1 day
+}
+# Which sliders belong to which checkbox (shared fields belong to none).
+SENSE_FIELDS = {
+    "vision": ("vision_cone_deg", "vision_m", "vision_facing_deg"),
+    "hearing": ("hearing_m", "hearing_wall_muffle"),
+    "ground": ("ground_disc_m", "ground_thickness_m", "ground_ring"),
+    "smell": ("smell", "smell_drift_m", "smell_wind"),
+    "light": ("light_sensitivity", "light_preference"),
+}
+DEFAULT_SENSORY = {"regard": 0.4, "reaction_s": 0.3, "attention_s": 4.0,
+                   "vision_cone_deg": 180.0, "vision_m": 12.0,
+                   "vision_facing_deg": 0.0, "hearing_m": 10.0,
+                   "hearing_wall_muffle": 0.5, "ground_disc_m": 4.0,
+                   "ground_thickness_m": 0.4, "ground_ring": 0.5,
+                   "smell": 0.4, "smell_drift_m": 10.0, "smell_wind": 0.5,
+                   "light_sensitivity": 0.5, "light_preference": 0.0}
+DEFAULT_SENSES_ON = {sense: True for sense in SENSES}
+
+# Weirdness budget tiers (critter guy, 2026-12-18): rationed contrast,
+# one lead channel; anchor = Earth-readable on purpose, never accident.
+WEIRDNESS_TIERS = ("anchor", "ordinary", "showpiece", "spitball")
 
 
 def _clamp(value, lo, hi):
@@ -275,8 +334,107 @@ def resolve_anim(base, overrides, state, t, body_class="part_built",
     return clamp_anim(resolved, body_class)
 
 
+def clamp_sensory(values):
+    """Clamp a sensory vector into field ranges. Returns (clamped, flags).
+    n/a stays n/a; nothing changes silently."""
+    out, flags = {}, []
+    for field in SENSORY_FIELDS:
+        if field not in (values or {}):
+            continue
+        value = values[field]
+        if is_na(value):
+            out[field] = NA
+            continue
+        lo, hi = SENSORY_RANGES[field]
+        clamped = _clamp(float(value), lo, hi)
+        if clamped != float(value):
+            flags.append("%s clamped %.3g -> %.3g" % (field, value, clamped))
+        out[field] = clamped
+    return out, flags
+
+
+def cross_copy_sensory(values, senses_on=None):
+    """Copy/paste or breeding cross for the sensory vector: ranges clamp
+    and flag; checkboxes ride along unchanged (a sense is a sense)."""
+    clamped, flags = clamp_sensory(values)
+    return clamped, flags
+
+
+def resolve_sensory(base, overrides=None, state=None, senses_on=None):
+    """Resolved sensory vector. State overrides are deltas from base
+    (or NA = state does not exist). Fields of a disabled sense resolve
+    n/a; stored sliders are kept so the toggle is reversible."""
+    overrides = overrides or {}
+    state_delta = (overrides.get("states") or {}).get(state) if state else None
+    if state and is_na(state_delta) and state in (overrides.get("states") or {}):
+        return None, ["state %s is n/a for this critter" % state]
+    on = {**DEFAULT_SENSES_ON, **(senses_on or {})}
+    resolved = {}
+    for field in SENSORY_FIELDS:
+        value = (base or {}).get(field, DEFAULT_SENSORY[field])
+        if is_na(value):
+            resolved[field] = NA
+            continue
+        total = float(value)
+        if state_delta and field in state_delta \
+                and not is_na(state_delta[field]):
+            total += float(state_delta[field])
+        resolved[field] = total
+    resolved, flags = clamp_sensory(resolved)
+    for sense, fields in SENSE_FIELDS.items():
+        if not on.get(sense, True):
+            for field in fields:
+                resolved[field] = NA
+    return resolved, flags
+
+
+def apply_batch2_sensory(sidecar, record):
+    """Plug a critter-guy sensory-batch2 draft record into a sidecar:
+    twitch/startle -> animation base, regard/reaction/senses -> sensory,
+    tier/verdict -> weirdness fields. Returns (sidecar, flags)."""
+    out = json.loads(json.dumps(sidecar))  # deep copy, never mutate input
+    flags = []
+    anim = out.setdefault("animation", {}).setdefault("base", {})
+    for field in ("twitch", "startle"):
+        if field in record:
+            anim[field] = record[field]
+    anim_clamped, anim_flags = clamp_anim(
+        {**DEFAULT_ANIM, **anim}, out.get("body_class", "part_built"))
+    out["animation"]["base"] = anim_clamped
+    flags += anim_flags
+    sensory = dict((out.get("sensory") or {}).get("base") or {})
+    mapping = {"vision_cone_deg": "vision_cone_deg", "vision_m": "vision_m",
+               "hearing_m": "hearing_m", "ground_disc_m": "ground_disc_m",
+               "smell": "smell", "regard": "regard",
+               "reaction_s": "reaction_s"}
+    for src, dst in mapping.items():
+        if src in record:
+            sensory[dst] = record[src]
+    sensory_clamped, sensory_flags = clamp_sensory(
+        {**DEFAULT_SENSORY, **sensory})
+    flags += sensory_flags
+    senses_on = {**DEFAULT_SENSES_ON,
+                 **((out.get("sensory") or {}).get("senses_on") or {})}
+    # A drafted 0 radius means the sense barely exists; keep checkbox on
+    # (0 is a value, n/a/disabled is a different statement).
+    out["sensory"] = {"base": sensory_clamped, "senses_on": senses_on,
+                      "overrides": (out.get("sensory") or {}).get(
+                          "overrides") or {}}
+    if record.get("tier") in WEIRDNESS_TIERS:
+        out["weirdness_tier"] = record["tier"]
+    if record.get("verdict"):
+        out["verdict"] = record["verdict"]
+    out["schema"] = SCHEMA
+    out["vectors_version"] = BF_VECTORS_VERSION
+    out["flags"] = list(out.get("flags") or []) + flags
+    return out, flags
+
+
+
 def make_sidecar(critter_id, body_class, body, feel, anim_base,
-                 overrides=None, parts=None, gait=""):
+                 overrides=None, parts=None, gait="", sensory=None,
+                 senses_on=None, sensory_overrides=None,
+                 weirdness_tier=None, verdict=""):
     """Assemble a sidecar dict. Size in meters is required."""
     if body_class not in BODY_CLASSES:
         raise ValueError("unknown body class %r" % (body_class,))
@@ -284,6 +442,11 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
         raise ValueError("size_m is required in every sidecar")
     anim, flags = clamp_anim({**DEFAULT_ANIM, **(anim_base or {})},
                              body_class)
+    sensory_base, sensory_flags = clamp_sensory(
+        {**DEFAULT_SENSORY, **(sensory or {})})
+    flags = flags + sensory_flags
+    if weirdness_tier is not None and weirdness_tier not in WEIRDNESS_TIERS:
+        raise ValueError("unknown weirdness tier %r" % (weirdness_tier,))
     return {
         "schema": SCHEMA,
         "vectors_version": BF_VECTORS_VERSION,
@@ -293,6 +456,11 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
         "body": dict(body),
         "feel": {f: float((feel or {}).get(f, 0.0)) for f in FEELS},
         "animation": {"base": anim, "overrides": overrides or {}},
+        "sensory": {"base": sensory_base,
+                    "senses_on": {**DEFAULT_SENSES_ON, **(senses_on or {})},
+                    "overrides": sensory_overrides or {}},
+        "weirdness_tier": weirdness_tier,
+        "verdict": verdict,
         "parts": parts or [],
         "flags": flags,
     }
@@ -301,8 +469,23 @@ def make_sidecar(critter_id, body_class, body, feel, anim_base,
 def validate_sidecar(sidecar):
     """Return a list of problems; empty means the sidecar is sound."""
     problems = []
-    if sidecar.get("schema") != SCHEMA:
-        problems.append("schema is not %s" % SCHEMA)
+    if sidecar.get("schema") not in SUPPORTED_SCHEMAS:
+        problems.append("schema %r not in %s"
+                        % (sidecar.get("schema"), SUPPORTED_SCHEMAS))
+    tier = sidecar.get("weirdness_tier")
+    if tier is not None and tier not in WEIRDNESS_TIERS:
+        problems.append("unknown weirdness_tier %r" % tier)
+    sensory = (sidecar.get("sensory") or {}).get("base") or {}
+    for field, value in sensory.items():
+        if field not in SENSORY_FIELDS:
+            problems.append("unknown sensory field %r" % field)
+        elif not is_na(value):
+            lo, hi = SENSORY_RANGES[field]
+            if not lo <= value <= hi:
+                problems.append("%s %r outside %s..%s" % (field, value, lo, hi))
+    for sense in (sidecar.get("sensory") or {}).get("senses_on") or {}:
+        if sense not in SENSES:
+            problems.append("unknown sense checkbox %r" % sense)
     if sidecar.get("body_class") not in BODY_CLASSES:
         problems.append("unknown body_class %r" % sidecar.get("body_class"))
     body = sidecar.get("body") or {}
@@ -347,12 +530,33 @@ def sidecar_to_json(sidecar):
     return json.dumps(sidecar, indent=2, sort_keys=True) + "\n"
 
 
+def upgrade_sidecar(sidecar):
+    """Schema /1 -> /2 in place-copy: twitch/startle/regard/sensory get
+    defaults, tier/verdict appear empty. /2 passes through unchanged."""
+    if sidecar.get("schema") == SCHEMA:
+        return sidecar
+    out = json.loads(json.dumps(sidecar))
+    anim = out.setdefault("animation", {}).setdefault("base", {})
+    for field in ("twitch", "startle"):
+        anim.setdefault(field, DEFAULT_ANIM[field])
+    out.setdefault("sensory", {"base": dict(DEFAULT_SENSORY),
+                               "senses_on": dict(DEFAULT_SENSES_ON),
+                               "overrides": {}})
+    out.setdefault("weirdness_tier", None)
+    out.setdefault("verdict", "")
+    out["schema"] = SCHEMA
+    out["vectors_version"] = BF_VECTORS_VERSION
+    out["flags"] = list(out.get("flags") or []) + [
+        "upgraded sidecar /1 -> /2: sensory defaults added"]
+    return out
+
+
 def sidecar_from_json(text):
     sidecar = json.loads(text)
     problems = validate_sidecar(sidecar)
     if problems:
         raise ValueError("invalid sidecar: " + "; ".join(problems))
-    return sidecar
+    return upgrade_sidecar(sidecar)
 # === BIOFORGE VECTORS END ===
 
 # --- proof critter defaults (DRAFT numbers until Adam's pin) ------------
@@ -360,9 +564,15 @@ KINDS = {
     "spheres": {"label": "Two Spheres", "body_class": "part_built",
                 "gait": "bobble-drift", "size_m": 0.6},
     "pogo": {"label": "Pogo", "body_class": "part_built",
-             "gait": "boing", "size_m": 0.9},
+             "gait": "boing", "size_m": 0.9,
+             "sensory": {"regard": 0.5, "vision_cone_deg": 140.0,
+                         "twitch": 0.8, "startle": 0.7}},
     "quadruped": {"label": "Template Quadruped", "body_class": "template",
-                  "gait": "graze-step", "size_m": 1.1},
+                  "gait": "graze-step", "size_m": 1.1,
+                  "sensory": {"regard": 0.35, "vision_cone_deg": 280.0,
+                              "vision_facing_deg": 90.0, "smell": 0.8,
+                              "ground_disc_m": 8.0, "twitch": 0.45,
+                              "startle": 0.55}},
 }
 
 DEFAULT_PARAMS = {
@@ -378,6 +588,16 @@ DEFAULT_PARAMS = {
     "squash": 0.7, "stretch": 0.5, "anticipation": 0.6, "lag": 0.7,
     "wobble": 0.8, "ease": 0.7, "breathing": 0.6, "lean": 0.4,
     "blink": 0.5, "bobble": 0.8, "gait_tempo": 1.0, "step_height": 0.4,
+    "twitch": 0.5, "startle": 0.6,
+    # sensory vector: checkboxes + shape sliders (plain words in panel)
+    "sense_vision": True, "sense_hearing": True, "sense_ground": True,
+    "sense_smell": True, "sense_light": True,
+    "regard": 0.65, "reaction_s": 0.25, "attention_s": 6.0,
+    "vision_cone_deg": 270.0, "vision_m": 10.0, "vision_facing_deg": 0.0,
+    "hearing_m": 8.0, "hearing_wall_muffle": 0.5,
+    "ground_disc_m": 3.0, "ground_thickness_m": 0.4, "ground_ring": 0.5,
+    "smell": 0.3, "smell_drift_m": 8.0, "smell_wind": 0.5,
+    "light_sensitivity": 0.5, "light_preference": 0.0,
     "state": "hop", "phase_t": 0.0,
     "show_silhouette": True,
 }
@@ -512,6 +732,23 @@ def anim_vector(params):
             for f in ANIM_FIELDS}
 
 
+def sensory_for(params):
+    """(sensory base, senses_on) from sliders; kind flavor only fills
+    fields the caller did not set explicitly."""
+    p = {**DEFAULT_PARAMS, **params}
+    flavor = KINDS[p["kind"]].get("sensory") or {}
+    base = {}
+    for field in SENSORY_FIELDS:
+        if field in params:
+            base[field] = float(params[field])
+        elif field in flavor:
+            base[field] = float(flavor[field])
+        else:
+            base[field] = float(p[field])
+    senses_on = {sense: bool(p["sense_" + sense]) for sense in SENSES}
+    return base, senses_on
+
+
 def sidecar_for(params):
     """Sidecar dict for the current sliders (deltas stored, n/a kept)."""
     p = {**DEFAULT_PARAMS, **params}
@@ -521,6 +758,11 @@ def sidecar_for(params):
         step = None  # no legs: step height is n/a, not 0
     anim = anim_vector(p)
     anim["step_height"] = step
+    flavor = KINDS[p["kind"]].get("sensory") or {}
+    for field in ("twitch", "startle"):
+        if field not in params and field in flavor:
+            anim[field] = float(flavor[field])
+    sensory_base, senses_on = sensory_for(params)
     overrides = {
         "states": {"hop": {"squash": 0.15, "bobble": 0.1},
                    "sleep": {"breathing": -0.2, "blink": 0.4}},
@@ -538,7 +780,8 @@ def sidecar_for(params):
         {"size_m": float(p["size_m"]), "asymmetry": float(p["asymmetry"]),
          "eye_count": int(p["eye_count"]), "seed": int(p["seed"])},
         {p["feel"]: 0.8, "glow": float(p["glow"])},
-        anim, overrides=overrides, parts=parts, gait=meta["gait"])
+        anim, overrides=overrides, parts=parts, gait=meta["gait"],
+        sensory=sensory_base, senses_on=senses_on)
 
 
 def pose_at(params, t=None):
@@ -565,8 +808,18 @@ def pose_at(params, t=None):
     lean = resolved["lean"] * 0.18 * math.sin(cycle)
     lag_sway = resolved["lag"] * 0.06 * float(p["size_m"]) \
         * math.sin(cycle - 0.9)  # lag parts trail the body beat
-    return {"z_lift": bobble, "z_scale": z_scale, "xy_scale": xy_scale,
-            "lean": lean, "lag_sway": lag_sway, "resolved": resolved}
+    # twitch: fast small secondary motion on lag parts (ear/nose/crest)
+    twitch_offset = resolved["twitch"] * 0.012 * float(p["size_m"]) \
+        * math.sin(cycle * 9.0)
+    # startle: held freeze early in hurt/anticipation, then release
+    freeze = 0.0
+    if p["state"] in ("hurt", "attack"):
+        freeze = resolved["startle"] * max(0.0, 1.0 - t / 0.35)
+    return {"z_lift": bobble * (1.0 - freeze), "z_scale": z_scale,
+            "xy_scale": xy_scale, "lean": lean,
+            "lag_sway": lag_sway + twitch_offset,
+            "twitch_offset": twitch_offset, "freeze": freeze,
+            "resolved": resolved}
 
 
 # === Blender half (skipped in plain-python tests) =======================
@@ -644,6 +897,49 @@ if bpy is not None:
                                   min=0.2, max=2.5, update=_pose)
         step_height: FloatProperty(name="Step height", default=0.4,
                                    min=0.0, max=1.0, update=_pose)
+        twitch: FloatProperty(name="Twitch (ear/nose flicks)", default=0.5,
+                              min=0.0, max=1.0, update=_pose)
+        startle: FloatProperty(name="Startle (freeze before bolt)",
+                               default=0.6, min=0.0, max=1.0, update=_pose)
+        # sensory: checkboxes first, shape sliders under each
+        sense_vision: BoolProperty(name="Vision", default=True)
+        sense_hearing: BoolProperty(name="Hearing", default=True)
+        sense_ground: BoolProperty(name="Ground sensing", default=True)
+        sense_smell: BoolProperty(name="Smell", default=True)
+        sense_light: BoolProperty(name="Light sense", default=True)
+        regard: FloatProperty(name="Regard (watches you)", default=0.65,
+                              min=0.0, max=1.0)
+        reaction_s: FloatProperty(name="Reaction delay (s)", default=0.25,
+                                  min=0.02, max=3.0)
+        attention_s: FloatProperty(name="Attention span (s)", default=6.0,
+                                   min=0.1, max=60.0)
+        vision_cone_deg: FloatProperty(name="Vision cone (deg)",
+                                       default=270.0, min=10.0, max=360.0)
+        vision_m: FloatProperty(name="Vision range (m)", default=10.0,
+                                min=0.0, max=60.0)
+        vision_facing_deg: FloatProperty(
+            name="Vision facing (0 fwd, 90 side)", default=0.0,
+            min=-180.0, max=180.0)
+        hearing_m: FloatProperty(name="Hearing sphere (m)", default=8.0,
+                                 min=0.0, max=60.0)
+        hearing_wall_muffle: FloatProperty(name="Wall muffle", default=0.5,
+                                           min=0.0, max=1.0)
+        ground_disc_m: FloatProperty(name="Ground disc (m)", default=3.0,
+                                     min=0.0, max=40.0)
+        ground_thickness_m: FloatProperty(name="Ground disc thickness (m)",
+                                          default=0.4, min=0.05, max=3.0)
+        ground_ring: FloatProperty(name="Landing ring feel", default=0.5,
+                                   min=0.0, max=1.0)
+        smell: FloatProperty(name="Smell strength", default=0.3,
+                             min=0.0, max=1.0)
+        smell_drift_m: FloatProperty(name="Smell drift (m)", default=8.0,
+                                     min=0.0, max=60.0)
+        smell_wind: FloatProperty(name="Wind sensitivity", default=0.5,
+                                  min=0.0, max=1.0)
+        light_sensitivity: FloatProperty(name="Light sensitivity",
+                                         default=0.5, min=0.0, max=1.0)
+        light_preference: FloatProperty(name="Night (-1) to day (+1)",
+                                        default=0.0, min=-1.0, max=1.0)
         state: EnumProperty(name="Animation",
                             items=[(s, s.capitalize(), "") for s in STATES],
                             default="hop", update=_pose)
@@ -862,10 +1158,37 @@ if bpy is not None:
                 layout.prop(props, name)
             layout.label(text="Scrub Phase in Material Preview shading.")
 
+    class WEIRDCITTER_PT_sensory(_Panel):
+        bl_idname = "WEIRDCITTER_PT_sensory"
+        bl_label = "Sensory"
+        bl_parent_id = "WEIRDCITTER_PT_main"
+
+        def draw(self, context):
+            layout, props = self.layout, context.scene.weird_critter
+            for name in ("regard", "reaction_s", "attention_s"):
+                layout.prop(props, name)
+            for sense, fields in (
+                    ("sense_vision", ("vision_cone_deg", "vision_m",
+                                      "vision_facing_deg")),
+                    ("sense_hearing", ("hearing_m", "hearing_wall_muffle")),
+                    ("sense_ground", ("ground_disc_m",
+                                      "ground_thickness_m", "ground_ring")),
+                    ("sense_smell", ("smell", "smell_drift_m",
+                                     "smell_wind")),
+                    ("sense_light", ("light_sensitivity",
+                                     "light_preference"))):
+                layout.prop(props, sense)
+                col = layout.column()
+                col.enabled = getattr(props, sense)
+                for name in fields:
+                    col.prop(props, name)
+            layout.label(text="Off = sense n/a; sliders kept.")
+
     CLASSES = (WeirdCritterProps, WEIRDCITTER_OT_build,
                WEIRDCITTER_OT_clear, WEIRDCITTER_OT_export_sidecar,
                WEIRDCITTER_PT_main, WEIRDCITTER_PT_body,
-               WEIRDCITTER_PT_feel, WEIRDCITTER_PT_anim)
+               WEIRDCITTER_PT_feel, WEIRDCITTER_PT_anim,
+               WEIRDCITTER_PT_sensory)
 
     def register():
         for cls in CLASSES:

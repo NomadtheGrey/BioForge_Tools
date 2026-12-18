@@ -1,4 +1,4 @@
-# BioForge Weird Critter (v0.1.0 skeleton)
+# BioForge Weird Critter (v0.2.0)
 
 One bolt-on addon for every critter — not 194 bespoke ones. Pick a
 proof body plan, poke plain-word sliders, export the sidecar JSON the
@@ -21,16 +21,23 @@ Build Critter once; sliders then update live. Colored on first build.
 - **Animation Preview**: pick an animation (idle/move/hop/attack/
   hurt/sleep), scrub **Phase** in Material Preview shading and watch
   squash (volume preserved), bobble (body travel — not wobble, shape
-  jiggle), lag, lean perform. Step height reads n/a on legless plans.
+  jiggle), lag, lean, **Twitch** (ear/nose flicks) and **Startle**
+  (freeze before bolt, early hurt/attack) perform. Step height reads
+  n/a on legless plans.
+- **Sensory**: **Regard** (watches you), reaction delay, attention
+  span; checkboxes Vision/Hearing/Ground/Smell/Light with shape
+  sliders under each (cone deg/range/facing, sphere + wall muffle,
+  disc radius/thickness/landing ring, drift/wind, light pref).
+  Off = sense n/a in the sidecar resolve; sliders kept.
 - **Export Sidecar JSON** writes `~/BioForge Critters/proof_<kind>.json`
-  carrying body/feel/animation vectors, deltas-from-base overrides,
+  carrying body/feel/animation/sensory vectors, deltas-from-base overrides,
   phase fractions, and part tags.
 
 Every generated object tags `bf_component` / `bf_feel` / `bf_recipe` /
 `bf_anim` (body, head, limb, tail, eye, lag_part, spring…) + `bf_lag`.
 The silhouette tags `reference` and stays out of theming.
 
-## Honest misses (v0.1)
+## Honest misses (v0.2)
 
 - Proof plans only; gait-dozen assignments plug in next, roster later.
 - Feel colors are viewport stand-ins; materials-library snap-on not

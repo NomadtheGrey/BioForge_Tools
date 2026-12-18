@@ -34,7 +34,7 @@ canonical = (ROOT / "libraries" / "vectors"
 embedded = (HERE / "make_weird_critter.py").read_text()
 check("embedded vectors verbatim canonical",
       canonical.rstrip() in embedded)
-check("vectors version stamped", addon.BF_VECTORS_VERSION == "1.0.0")
+check("vectors version stamped", addon.BF_VECTORS_VERSION == "1.1.0")
 
 for kind in ("spheres", "pogo", "quadruped"):
     parts = addon.critter_spec({"kind": kind})
@@ -101,6 +101,30 @@ for kind in ("spheres", "pogo", "quadruped"):
     roles |= {p["bf_anim"] for p in addon.critter_spec({"kind": kind})}
 for role in ("lag_part", "spring", "tail", "eye", "limb", "head", "body"):
     check("role present " + role, role in roles)
+
+# v0.2: twitch/startle/regard + sensory checkboxes/sliders
+for kind in ("spheres", "pogo", "quadruped"):
+    sc = addon.sidecar_for({"kind": kind})
+    check(kind + " schema /2 sensory",
+          sc["schema"] == "bioforge-critter-sidecar/2"
+          and set(sc["sensory"]["senses_on"]) == set(addon.SENSES)
+          and "regard" in sc["sensory"]["base"]
+          and "twitch" in sc["animation"]["base"]
+          and "startle" in sc["animation"]["base"])
+sc = addon.sidecar_for({"sense_vision": False, "regard": 0.9})
+check("vision checkbox off in sidecar",
+      sc["sensory"]["senses_on"]["vision"] is False
+      and sc["sensory"]["base"]["regard"] == 0.9)
+base, on = addon.sensory_for({"vision_cone_deg": 90.0})
+check("sensory slider extreme", base["vision_cone_deg"] == 90.0)
+check("quadruped prey-side facing flavor",
+      addon.sensory_for({"kind": "quadruped"})[0]["vision_facing_deg"] == 90.0)
+tw = [addon.pose_at({"twitch": 1.0}, t=i / 40.0)["twitch_offset"] for i in range(41)]
+check("twitch micro-motion moves", max(tw) - min(tw) > 0.001)
+fr = addon.pose_at({"state": "hurt", "startle": 1.0}, t=0.02)
+check("startle freeze early hurt", fr["freeze"] > 0.5)
+fr2 = addon.pose_at({"state": "hurt", "startle": 1.0}, t=0.9)
+check("startle releases", fr2["freeze"] == 0.0)
 
 print("ALL PASS" if not FAILS else "FAILURES: %s" % FAILS)
 raise SystemExit(1 if FAILS else 0)

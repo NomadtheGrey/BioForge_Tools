@@ -10,8 +10,10 @@
       "lag": 0.7,
       "lean": 0.4,
       "squash": 0.7,
+      "startle": 0.7,
       "step_height": null,
       "stretch": 0.5,
+      "twitch": 0.8,
       "wobble": 0.8
     },
     "overrides": {
@@ -83,7 +85,7 @@
     "asymmetry": 0.3,
     "eye_count": 2,
     "seed": 7,
-    "size_m": 0.9
+    "size_m": 0.6
   },
   "body_class": "part_built",
   "critter_id": "proof_pogo",
@@ -183,6 +185,36 @@
       "lag": 0.1
     }
   ],
-  "schema": "bioforge-critter-sidecar/1",
-  "vectors_version": "1.0.0"
+  "schema": "bioforge-critter-sidecar/2",
+  "sensory": {
+    "base": {
+      "attention_s": 6.0,
+      "ground_disc_m": 3.0,
+      "ground_ring": 0.5,
+      "ground_thickness_m": 0.4,
+      "hearing_m": 8.0,
+      "hearing_wall_muffle": 0.5,
+      "light_preference": 0.0,
+      "light_sensitivity": 0.5,
+      "reaction_s": 0.25,
+      "regard": 0.5,
+      "smell": 0.3,
+      "smell_drift_m": 8.0,
+      "smell_wind": 0.5,
+      "vision_cone_deg": 140.0,
+      "vision_facing_deg": 0.0,
+      "vision_m": 10.0
+    },
+    "overrides": {},
+    "senses_on": {
+      "ground": true,
+      "hearing": true,
+      "light": true,
+      "smell": true,
+      "vision": true
+    }
+  },
+  "vectors_version": "1.1.0",
+  "verdict": "",
+  "weirdness_tier": null
 }

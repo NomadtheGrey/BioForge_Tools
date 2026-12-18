@@ -1,0 +1,2913 @@
+[
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.5,
+        "blink": 0.7,
+        "bobble": 0.5,
+        "breathing": 0.6,
+        "ease": 0.75,
+        "gait_tempo": 1.1,
+        "lag": 0.5,
+        "lean": 0.5,
+        "squash": 0.35,
+        "startle": 0.7,
+        "step_height": 0.5,
+        "stretch": 0.4,
+        "twitch": 0.6,
+        "wobble": 0.4
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.25
+    },
+    "body_class": "generated",
+    "critter_id": "ash_lark",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.7,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier anchor DRAFT",
+      "verdict leave alone (anchor)"
+    ],
+    "gait": "hop-flutter",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.5
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 2.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.25,
+        "regard": 0.3,
+        "smell": 0.3,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 300.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 12.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone (anchor)",
+    "weirdness_tier": "anchor"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.4,
+        "blink": 0.45,
+        "bobble": 0.3,
+        "breathing": 0.65,
+        "ease": 0.6,
+        "gait_tempo": 0.75,
+        "lag": 0.6,
+        "lean": 0.5,
+        "squash": 0.2,
+        "startle": 0.3,
+        "step_height": 0.5,
+        "stretch": 0.15,
+        "twitch": 0.4,
+        "wobble": 0.3
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 1.5
+    },
+    "body_class": "template",
+    "critter_id": "bog_cow",
+    "feel": {
+      "barky": 0.6,
+      "crunchy": 0.0,
+      "drippy": 0.4,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.5,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "slog-graze",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "barky",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.6
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 6.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 8.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.6,
+        "regard": 0.35,
+        "smell": 0.7,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 280.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 10.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.6,
+        "blink": 0.3,
+        "bobble": 0.3,
+        "breathing": 0.5,
+        "ease": 0.7,
+        "gait_tempo": 0.85,
+        "lag": 0.75,
+        "lean": 0.55,
+        "squash": 0.15,
+        "startle": 0.25,
+        "step_height": 0.55,
+        "stretch": 0.2,
+        "twitch": 0.35,
+        "wobble": 0.35
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 1.6
+    },
+    "body_class": "part_built",
+    "critter_id": "brambleback",
+    "feel": {
+      "barky": 0.8,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.6,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier showpiece DRAFT",
+      "verdict leave alone"
+    ],
+    "gait": "prowl-lumber",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "barky",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.75
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 8.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 12.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.35,
+        "regard": 0.75,
+        "smell": 0.8,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 120.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 18.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone",
+    "weirdness_tier": "showpiece"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.6,
+        "blink": 0.2,
+        "bobble": 0.6,
+        "breathing": 0.7,
+        "ease": 0.85,
+        "gait_tempo": 1.2,
+        "lag": 0.7,
+        "lean": 0.7,
+        "squash": 0.3,
+        "startle": 0.85,
+        "step_height": null,
+        "stretch": 0.5,
+        "twitch": 0.7,
+        "wobble": 0.5
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.2
+    },
+    "body_class": "generated",
+    "critter_id": "brook_minnow",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.7,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.6,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "dart-hover",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "glossy",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.7
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 0.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 4.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.15,
+        "regard": 0.25,
+        "smell": 0.5,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 300.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 6.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.55,
+        "blink": 0.75,
+        "bobble": 0.55,
+        "breathing": 0.65,
+        "ease": 0.8,
+        "gait_tempo": 1.15,
+        "lag": 0.55,
+        "lean": 0.5,
+        "squash": 0.35,
+        "startle": 0.8,
+        "step_height": 0.5,
+        "stretch": 0.4,
+        "twitch": 0.8,
+        "wobble": 0.45
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.22
+    },
+    "body_class": "generated",
+    "critter_id": "cinder_finch",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.3,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.6,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict enhance"
+    ],
+    "gait": "hop-flutter",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.55
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 2.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.2,
+        "regard": 0.4,
+        "smell": 0.3,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 300.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 14.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "enhance",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.9,
+        "blink": 0.35,
+        "bobble": 0.35,
+        "breathing": 0.45,
+        "ease": 0.9,
+        "gait_tempo": 1.1,
+        "lag": 0.6,
+        "lean": 0.75,
+        "squash": 0.2,
+        "startle": 0.15,
+        "step_height": 0.7,
+        "stretch": 0.6,
+        "twitch": 0.3,
+        "wobble": 0.25
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.9
+    },
+    "body_class": "part_built",
+    "critter_id": "dartfisher",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.6,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.6,
+      "sinewy": 0.5,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier showpiece DRAFT",
+      "verdict leave alone"
+    ],
+    "gait": "stalk-dart",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "glossy",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.6
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 5.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 8.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.12,
+        "regard": 0.9,
+        "smell": 0.4,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 90.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 20.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone",
+    "weirdness_tier": "showpiece"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.6,
+        "blink": 0.15,
+        "bobble": 0.4,
+        "breathing": 0.45,
+        "ease": 0.75,
+        "gait_tempo": 1.05,
+        "lag": 0.7,
+        "lean": 0.6,
+        "squash": 0.25,
+        "startle": 0.6,
+        "step_height": 0.5,
+        "stretch": 0.35,
+        "twitch": 0.5,
+        "wobble": 0.4
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.45
+    },
+    "body_class": "part_built",
+    "critter_id": "diver_beetle",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.6,
+      "glow": 0.0,
+      "hard": 0.7,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "scuttle-dive",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "hard",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.7
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 4.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 6.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.2,
+        "regard": 0.4,
+        "smell": 0.6,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 270.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 8.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.65,
+        "blink": 0.5,
+        "bobble": 0.35,
+        "breathing": 0.55,
+        "ease": 0.85,
+        "gait_tempo": 1.1,
+        "lag": 0.65,
+        "lean": 0.65,
+        "squash": 0.3,
+        "startle": 0.9,
+        "step_height": 0.45,
+        "stretch": 0.4,
+        "twitch": 0.65,
+        "wobble": 0.35
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.5
+    },
+    "body_class": "generated",
+    "critter_id": "dust_lizard",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.6,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.4,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict enhance"
+    ],
+    "gait": "scurry-freeze",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "crunchy",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.65
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 7.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 7.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.18,
+        "regard": 0.45,
+        "smell": 0.5,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 320.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 10.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "enhance",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.55,
+        "blink": 0.7,
+        "bobble": 0.55,
+        "breathing": 0.6,
+        "ease": 0.8,
+        "gait_tempo": 1.1,
+        "lag": 0.6,
+        "lean": 0.55,
+        "squash": 0.35,
+        "startle": 0.75,
+        "step_height": 0.5,
+        "stretch": 0.4,
+        "twitch": 0.75,
+        "wobble": 0.45
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.24
+    },
+    "body_class": "generated",
+    "critter_id": "fen_finch",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.3,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.6,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict enhance"
+    ],
+    "gait": "hop-flutter",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.6
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 3.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.2,
+        "regard": 0.45,
+        "smell": 0.35,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 300.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 13.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "enhance",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.6,
+        "blink": 0.8,
+        "bobble": 0.5,
+        "breathing": 0.55,
+        "ease": 0.8,
+        "gait_tempo": 1.0,
+        "lag": 0.6,
+        "lean": 0.6,
+        "squash": 0.3,
+        "startle": 0.5,
+        "step_height": 0.6,
+        "stretch": 0.4,
+        "twitch": 0.7,
+        "wobble": 0.4
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.55
+    },
+    "body_class": "generated",
+    "critter_id": "field_crow",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.4,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.5,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "strut-hop",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.6
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 4.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 15.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.18,
+        "regard": 0.85,
+        "smell": 0.4,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 280.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 25.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.5,
+        "blink": 0.3,
+        "bobble": 0.7,
+        "breathing": 0.6,
+        "ease": 0.9,
+        "gait_tempo": 0.7,
+        "lag": 0.9,
+        "lean": 0.7,
+        "squash": 0.45,
+        "startle": 0.2,
+        "step_height": null,
+        "stretch": 0.55,
+        "twitch": 0.25,
+        "wobble": 0.65
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 3.2
+    },
+    "body_class": "generated",
+    "critter_id": "grass_leviathan",
+    "feel": {
+      "barky": 0.8,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.6,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier showpiece DRAFT",
+      "verdict leave alone"
+    ],
+    "gait": "serpent-glide",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "barky",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.9
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 14.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.7,
+        "regard": 0.55,
+        "smell": 0.8,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 200.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 15.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone",
+    "weirdness_tier": "showpiece"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.55,
+        "blink": 0.7,
+        "bobble": 0.4,
+        "breathing": 0.85,
+        "ease": 0.85,
+        "gait_tempo": 1.2,
+        "lag": 0.7,
+        "lean": 0.55,
+        "squash": 0.3,
+        "startle": 0.85,
+        "step_height": 0.35,
+        "stretch": 0.4,
+        "twitch": 0.95,
+        "wobble": 0.4
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.3
+    },
+    "body_class": "generated",
+    "critter_id": "harvest_shrew",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.4,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.6,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict enhance"
+    ],
+    "gait": "scurry-sniff",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.7
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 5.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 9.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.15,
+        "regard": 0.35,
+        "smell": 0.95,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 260.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 6.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "enhance",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.55,
+        "blink": 0.75,
+        "bobble": 0.6,
+        "breathing": 0.65,
+        "ease": 0.8,
+        "gait_tempo": 1.15,
+        "lag": 0.6,
+        "lean": 0.5,
+        "squash": 0.4,
+        "startle": 0.8,
+        "step_height": 0.5,
+        "stretch": 0.4,
+        "twitch": 0.8,
+        "wobble": 0.55
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.22
+    },
+    "body_class": "generated",
+    "critter_id": "hayfinch",
+    "feel": {
+      "barky": 0.3,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.7,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict enhance"
+    ],
+    "gait": "hop-flutter",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.6
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 2.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.2,
+        "regard": 0.35,
+        "smell": 0.4,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 300.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 12.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "enhance",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.5,
+        "blink": 0.7,
+        "bobble": 0.5,
+        "breathing": 0.6,
+        "ease": 0.75,
+        "gait_tempo": 1.05,
+        "lag": 0.5,
+        "lean": 0.45,
+        "squash": 0.35,
+        "startle": 0.75,
+        "step_height": 0.45,
+        "stretch": 0.35,
+        "twitch": 0.65,
+        "wobble": 0.4
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.22
+    },
+    "body_class": "generated",
+    "critter_id": "hedge_sparrow",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.8,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier anchor DRAFT",
+      "verdict leave alone (anchor)"
+    ],
+    "gait": "hop-peck",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.5
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 2.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.22,
+        "regard": 0.3,
+        "smell": 0.3,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 300.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 12.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone (anchor)",
+    "weirdness_tier": "anchor"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.45,
+        "blink": 0.4,
+        "bobble": 0.45,
+        "breathing": 0.55,
+        "ease": 0.85,
+        "gait_tempo": 0.75,
+        "lag": 0.9,
+        "lean": 0.6,
+        "squash": 0.15,
+        "startle": 0.4,
+        "step_height": 0.8,
+        "stretch": 0.35,
+        "twitch": 0.35,
+        "wobble": 0.5
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 2.4
+    },
+    "body_class": "part_built",
+    "critter_id": "long_grazer",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.4,
+      "pokey": 0.0,
+      "sinewy": 0.6,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier showpiece DRAFT",
+      "verdict leave alone"
+    ],
+    "gait": "stilt-graze",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "sinewy",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.9
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 10.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 12.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.55,
+        "regard": 0.5,
+        "smell": 0.7,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 270.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 22.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone",
+    "weirdness_tier": "showpiece"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.45,
+        "blink": 0.4,
+        "bobble": 0.3,
+        "breathing": 0.6,
+        "ease": 0.6,
+        "gait_tempo": 0.8,
+        "lag": 0.65,
+        "lean": 0.55,
+        "squash": 0.2,
+        "startle": 0.35,
+        "step_height": 0.5,
+        "stretch": 0.15,
+        "twitch": 0.4,
+        "wobble": 0.35
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 1.9
+    },
+    "body_class": "template",
+    "critter_id": "meadow_bull",
+    "feel": {
+      "barky": 0.6,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.4,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.6,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "lumber-graze",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "barky",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.65
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 9.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.5,
+        "regard": 0.5,
+        "smell": 0.75,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 270.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 14.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.35,
+        "blink": 0.45,
+        "bobble": 0.25,
+        "breathing": 0.5,
+        "ease": 0.7,
+        "gait_tempo": 0.6,
+        "lag": 0.5,
+        "lean": 0.4,
+        "squash": 0.2,
+        "startle": 0.5,
+        "step_height": 0.4,
+        "stretch": 0.15,
+        "twitch": 0.25,
+        "wobble": 0.3
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.9
+    },
+    "body_class": "part_built",
+    "critter_id": "mud_turtle",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.4,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.8,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier anchor DRAFT",
+      "verdict leave alone (anchor)"
+    ],
+    "gait": "plod-paddle",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "hard",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.5
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 8.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 5.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.8,
+        "regard": 0.3,
+        "smell": 0.6,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 300.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 8.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone (anchor)",
+    "weirdness_tier": "anchor"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.55,
+        "blink": 0.5,
+        "bobble": 0.55,
+        "breathing": 0.6,
+        "ease": 0.85,
+        "gait_tempo": 0.95,
+        "lag": 0.85,
+        "lean": 0.6,
+        "squash": 0.3,
+        "startle": 0.65,
+        "step_height": 0.7,
+        "stretch": 0.45,
+        "twitch": 0.5,
+        "wobble": 0.5
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 1.3
+    },
+    "body_class": "generated",
+    "critter_id": "pale_grazer",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.4,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.6,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "prance-graze",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "sinewy",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.85
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 7.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 12.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.3,
+        "regard": 0.55,
+        "smell": 0.7,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 280.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 18.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.75,
+        "blink": 0.85,
+        "bobble": 0.55,
+        "breathing": 0.8,
+        "ease": 0.85,
+        "gait_tempo": 1.05,
+        "lag": 0.95,
+        "lean": 0.6,
+        "squash": 0.55,
+        "startle": 0.9,
+        "step_height": 0.7,
+        "stretch": 0.7,
+        "twitch": 0.9,
+        "wobble": 0.5
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.65
+    },
+    "body_class": "part_built",
+    "critter_id": "pale_hare",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.8,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict come back to (portrait only, no body in art)"
+    ],
+    "gait": "bound-pause",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.95
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 6.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 14.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.15,
+        "regard": 0.4,
+        "smell": 0.8,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 330.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 16.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "come back to (portrait only, no body in art)",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.6,
+        "blink": 0.6,
+        "bobble": 0.5,
+        "breathing": 0.55,
+        "ease": 0.85,
+        "gait_tempo": 0.95,
+        "lag": 0.7,
+        "lean": 0.65,
+        "squash": 0.25,
+        "startle": 0.3,
+        "step_height": 0.65,
+        "stretch": 0.3,
+        "twitch": 0.6,
+        "wobble": 0.4
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 1.7
+    },
+    "body_class": "template",
+    "critter_id": "pan_piper",
+    "feel": {
+      "barky": 0.6,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.4,
+      "sinewy": 0.6,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "wobble clamped 0.45 -> 0.4 for template",
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier spitball DRAFT",
+      "verdict leave alone / Adam eye"
+    ],
+    "gait": "biped-pipe-dance",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "barky",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.7
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 5.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 18.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.25,
+        "regard": 1.0,
+        "smell": 0.6,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 180.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 20.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone / Adam eye",
+    "weirdness_tier": "spitball"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.5,
+        "blink": 0.65,
+        "bobble": 0.4,
+        "breathing": 0.8,
+        "ease": 0.8,
+        "gait_tempo": 1.1,
+        "lag": 0.65,
+        "lean": 0.5,
+        "squash": 0.3,
+        "startle": 0.85,
+        "step_height": 0.35,
+        "stretch": 0.35,
+        "twitch": 0.85,
+        "wobble": 0.4
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.32
+    },
+    "body_class": "generated",
+    "critter_id": "plain_vole",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.8,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier anchor DRAFT",
+      "verdict leave alone (anchor)"
+    ],
+    "gait": "scurry-sniff",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.65
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 5.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 9.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.18,
+        "regard": 0.3,
+        "smell": 0.9,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 280.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 7.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone (anchor)",
+    "weirdness_tier": "anchor"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.7,
+        "blink": 0.4,
+        "bobble": 0.65,
+        "breathing": 0.6,
+        "ease": 0.9,
+        "gait_tempo": 1.3,
+        "lag": 0.75,
+        "lean": 0.85,
+        "squash": 0.3,
+        "startle": 0.6,
+        "step_height": 0.3,
+        "stretch": 0.6,
+        "twitch": 0.6,
+        "wobble": 0.45
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.4
+    },
+    "body_class": "generated",
+    "critter_id": "plainswift",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.4,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.5,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "swoop-dart",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "sinewy",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.75
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 1.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.1,
+        "regard": 0.5,
+        "smell": 0.3,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 240.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 30.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.7,
+        "blink": 0.6,
+        "bobble": 0.7,
+        "breathing": 0.6,
+        "ease": 0.8,
+        "gait_tempo": 1.0,
+        "lag": 0.65,
+        "lean": 0.65,
+        "squash": 0.45,
+        "startle": 0.65,
+        "step_height": 0.55,
+        "stretch": 0.45,
+        "twitch": 0.6,
+        "wobble": 0.6
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.7
+    },
+    "body_class": "generated",
+    "critter_id": "plunge_duck",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.4,
+      "glorpy": 0.0,
+      "glossy": 0.5,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.6,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "waddle-plunge",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.65
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 4.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.2,
+        "regard": 0.45,
+        "smell": 0.45,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 290.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 16.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.55,
+        "blink": 0.25,
+        "bobble": 0.55,
+        "breathing": 0.55,
+        "ease": 0.8,
+        "gait_tempo": 0.95,
+        "lag": 0.9,
+        "lean": 0.7,
+        "squash": 0.3,
+        "startle": 0.5,
+        "step_height": 0.5,
+        "stretch": 0.35,
+        "twitch": 0.55,
+        "wobble": 0.65
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.8
+    },
+    "body_class": "part_built",
+    "critter_id": "rainback",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.8,
+      "glorpy": 0.5,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.4,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier showpiece DRAFT",
+      "verdict leave alone"
+    ],
+    "gait": "scuttle-drip",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "drippy",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.9
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 9.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 8.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.35,
+        "regard": 0.5,
+        "smell": 0.7,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 260.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 10.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone",
+    "weirdness_tier": "showpiece"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.65,
+        "blink": 0.6,
+        "bobble": 0.5,
+        "breathing": 0.55,
+        "ease": 0.85,
+        "gait_tempo": 0.9,
+        "lag": 0.8,
+        "lean": 0.7,
+        "squash": 0.3,
+        "startle": 0.55,
+        "step_height": 0.75,
+        "stretch": 0.45,
+        "twitch": 0.6,
+        "wobble": 0.5
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.95
+    },
+    "body_class": "generated",
+    "critter_id": "reedbird",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.5,
+      "slippery": 0.0,
+      "soft": 0.6,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "stilt-peck",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.8
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 6.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 11.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.22,
+        "regard": 0.65,
+        "smell": 0.5,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 280.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 18.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.6,
+        "blink": 0.45,
+        "bobble": 0.4,
+        "breathing": 0.55,
+        "ease": 0.8,
+        "gait_tempo": 0.9,
+        "lag": 0.8,
+        "lean": 0.6,
+        "squash": 0.2,
+        "startle": 0.45,
+        "step_height": 0.65,
+        "stretch": 0.35,
+        "twitch": 0.5,
+        "wobble": 0.4
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 1.25
+    },
+    "body_class": "part_built",
+    "critter_id": "row_grazer",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.6,
+      "pokey": 0.0,
+      "sinewy": 0.5,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier showpiece DRAFT",
+      "verdict enhance"
+    ],
+    "gait": "stalk-graze",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "hard",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.8
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 8.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 11.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.35,
+        "regard": 0.65,
+        "smell": 0.85,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 200.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 16.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "enhance",
+    "weirdness_tier": "showpiece"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.65,
+        "blink": 0.55,
+        "bobble": 0.4,
+        "breathing": 0.6,
+        "ease": 0.8,
+        "gait_tempo": 1.0,
+        "lag": 0.7,
+        "lean": 0.65,
+        "squash": 0.25,
+        "startle": 0.3,
+        "step_height": 0.65,
+        "stretch": 0.4,
+        "twitch": 0.45,
+        "wobble": 0.35
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 1.35
+    },
+    "body_class": "template",
+    "critter_id": "spore_wolf",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.0,
+      "glow": 0.0,
+      "hard": 0.4,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.6,
+      "sticky": 0.0,
+      "stinky": 0.4
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "lope-prowl",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.7
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 9.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 16.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.2,
+        "regard": 0.8,
+        "smell": 0.95,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 140.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 22.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.6,
+        "blink": 0.75,
+        "bobble": 0.6,
+        "breathing": 0.65,
+        "ease": 0.85,
+        "gait_tempo": 1.2,
+        "lag": 0.6,
+        "lean": 0.6,
+        "squash": 0.35,
+        "startle": 0.8,
+        "step_height": 0.5,
+        "stretch": 0.45,
+        "twitch": 0.8,
+        "wobble": 0.5
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.3
+    },
+    "body_class": "generated",
+    "critter_id": "storm_thrush",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.3,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.7,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict enhance"
+    ],
+    "gait": "hop-flutter",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.6
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 3.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 12.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.15,
+        "regard": 0.5,
+        "smell": 0.35,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 300.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 15.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "enhance",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.6,
+        "blink": 0.55,
+        "bobble": 0.4,
+        "breathing": 0.55,
+        "ease": 0.85,
+        "gait_tempo": 1.05,
+        "lag": 0.7,
+        "lean": 0.65,
+        "squash": 0.3,
+        "startle": 0.85,
+        "step_height": 0.5,
+        "stretch": 0.4,
+        "twitch": 0.7,
+        "wobble": 0.45
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.55
+    },
+    "body_class": "generated",
+    "critter_id": "sun_lizard",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.5,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.7,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.0,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier ordinary DRAFT",
+      "verdict breathe life"
+    ],
+    "gait": "scurry-bask",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "pokey",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.7
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 7.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 7.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.18,
+        "regard": 0.5,
+        "smell": 0.5,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 320.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 12.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "breathe life",
+    "weirdness_tier": "ordinary"
+  },
+  {
+    "animation": {
+      "base": {
+        "anticipation": 0.55,
+        "blink": 0.8,
+        "bobble": 0.45,
+        "breathing": 0.85,
+        "ease": 0.85,
+        "gait_tempo": 1.15,
+        "lag": 0.7,
+        "lean": 0.55,
+        "squash": 0.35,
+        "startle": 0.85,
+        "step_height": 0.35,
+        "stretch": 0.4,
+        "twitch": 0.95,
+        "wobble": 0.45
+      },
+      "overrides": {}
+    },
+    "body": {
+      "asymmetry": 0.2,
+      "size_m": 0.3
+    },
+    "body_class": "generated",
+    "critter_id": "thaw_mouse",
+    "feel": {
+      "barky": 0.0,
+      "crunchy": 0.0,
+      "drippy": 0.0,
+      "glorpy": 0.0,
+      "glossy": 0.3,
+      "glow": 0.0,
+      "hard": 0.0,
+      "pokey": 0.0,
+      "sinewy": 0.0,
+      "slippery": 0.0,
+      "soft": 0.8,
+      "sticky": 0.0,
+      "stinky": 0.0
+    },
+    "flags": [
+      "size_m provisional DRAFT",
+      "feel DRAFT from art",
+      "weirdness tier anchor DRAFT",
+      "verdict leave alone (anchor)"
+    ],
+    "gait": "scurry-sniff",
+    "parts": [
+      {
+        "bf_anim": "body",
+        "bf_component": "body",
+        "bf_feel": "soft",
+        "bf_recipe": "moss",
+        "lag": 0.0
+      },
+      {
+        "bf_anim": "lag_part",
+        "bf_component": "lag_parts",
+        "bf_feel": "soft",
+        "bf_recipe": "fiber",
+        "lag": 0.7
+      }
+    ],
+    "schema": "bioforge-critter-sidecar/2",
+    "sensory": {
+      "base": {
+        "attention_s": 4.0,
+        "ground_disc_m": 5.0,
+        "ground_ring": 0.5,
+        "ground_thickness_m": 0.4,
+        "hearing_m": 10.0,
+        "hearing_wall_muffle": 0.5,
+        "light_preference": 0.0,
+        "light_sensitivity": 0.5,
+        "reaction_s": 0.15,
+        "regard": 0.35,
+        "smell": 0.9,
+        "smell_drift_m": 10.0,
+        "smell_wind": 0.5,
+        "vision_cone_deg": 280.0,
+        "vision_facing_deg": 0.0,
+        "vision_m": 8.0
+      },
+      "overrides": {},
+      "senses_on": {
+        "ground": true,
+        "hearing": true,
+        "light": true,
+        "smell": true,
+        "vision": true
+      }
+    },
+    "vectors_version": "1.1.0",
+    "verdict": "leave alone (anchor)",
+    "weirdness_tier": "anchor"
+  }
+]
