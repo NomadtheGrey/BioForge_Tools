@@ -33,6 +33,11 @@
 # read the same measured wrist profile from that hand instead of a
 # fixed cone. Wrist width / thickness, cuff padding and cuff flare
 # are plain-word sliders; cuff is a hollow loft, open at the forearm.
+# v1.6.1: Palm fade softness slider (Adam 2026-12-20 pinky seam):
+# the Palm bare vein fade is a wide smoothstep instead of a hard
+# side-on cutoff, so carve/rim colour no longer bake a seam line
+# down the pinky side. Amber/rust is the keeper colour poke; player
+# colour presets live in the Godot Options screen.
 # v1.4: runtime materials v2 -- recipe .json folder picked in the addon
 # preferences (or ~/BioForge Materials) overrides the embedded recipes
 # with no zip rebuild; Reload Materials button; smart Materials
@@ -41,7 +46,7 @@
 bl_info = {
     "name": "BioForge Weird Gauntlet",
     "author": "Marlowe for Adam Bailey (hand: J-Toastie, CC-BY 3.0)",
-    "version": (1, 6, 0),
+    "version": (1, 6, 1),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Gauntlet",
     "description": "Parametric living gauntlet: hand toggle, finger cutoff, "
@@ -1812,7 +1817,7 @@ def _bake_vein_col(ob, p, mask):
     mask = np.asarray(mask, dtype=np.float64)
     n = len(mask)
     bark = np.array(p.mat_bark_color[:3], dtype=np.float64)
-    rim = np.array((0.02, 0.05, 0.02))
+    rim = bark * 0.30 + np.array(p.mat_vein_color[:3], dtype=np.float64) * 0.08
     core = np.array(p.mat_vein_color[:3], dtype=np.float64) * 0.55
     col = np.tile(bark, (n, 1))
     rim_m = np.clip(mask * 1.6, 0, 1)[:, None]
@@ -1860,7 +1865,11 @@ def apply_veins(ob, p, segs):
                 phase[upd] = ph[rows, idx][upd]
                 mask = np.maximum(mask, m.max(1))
     if p.palm_bare:
-        mask = mask * np.clip((no[:, 2] - 0.02) / 0.25, 0, 1)
+        # Wide smoothstep, not a cliff: a hard side-on cutoff baked
+        # a visible seam down the pinky side (Adam 2026-12-20).
+        softness = max(float(getattr(p, "palm_fade_softness", 0.6)), 0.01)
+        fade = np.clip((no[:, 2] - 0.02) / softness, 0, 1)
+        mask = mask * (fade * fade * (3.0 - 2.0 * fade))
     mask = np.clip(mask * p.vein_amount, 0, 1)
     # carve channel + slight raised shoulder
     carve = (mask * 0.016 * p.vein_relief)
@@ -2202,6 +2211,18 @@ def build(p):
     # bone wrist ribs: surface-following arcs (v1.2, no wrist spearing)
     for i in range(p.rib_count):
         bone_rib_arc(p, (shell, cuff), i, bone_mat, verts)
+    # Last word on vein emission: later material creation can
+    # refresh the shell back to the vein recipe's green glow
+    # (2026-12-20 amber poke arrived green-washed). The dial
+    # the player/preset chose wins, at Blood glow strength.
+    for mat in (shell_mat, cuff_mat):
+        bsdf = next((n for n in mat.node_tree.nodes
+                     if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is not None:
+            bsdf.inputs["Emission Color"].default_value = (
+                *(c * 0.10 for c in p.mat_vein_color[:3]), 1)
+            bsdf.inputs["Emission Strength"].default_value = \
+                0.95 * p.blood_glow if p.vein_glow_on else 0.0
     tag_generated_safety_net()
     force_material_preview()
     ensure_playing()
@@ -2256,6 +2277,10 @@ _OWN_PROPS = {
     "vein_glow_on": B(name="Vein glow", default=True, update=schedule_rebuild),
     "vein_pulse": B(name="Pulse by branch depth", default=True, update=schedule_rebuild),
     "palm_bare": B(name="Palm bare", default=True, update=schedule_rebuild),
+    "palm_fade_softness": F(name="Palm fade softness", default=0.6,
+                        min=0.05, max=1.2,
+                        description="How gradually veins fade toward the palm; wider removes the pinky seam",
+                        update=schedule_rebuild),
     "vein_amount": F(name="Vein amount", default=0.85, min=0.0, max=2.0,
                        update=schedule_rebuild),
     "vein_density": F(name="Twig density", default=1.0, min=0.1, max=2.5,
@@ -2358,7 +2383,7 @@ class WEIRDGAUNTLET_PT_veins(_Panel):
         self.draw_props(self.layout, p,
                         ("trunk_count", "vein_wander", "vein_trunks",
                          "vein_twigs", "vein_glow_on", "vein_pulse",
-                         "palm_bare", "vein_amount", "vein_density",
+                         "palm_bare", "palm_fade_softness", "vein_amount", "vein_density",
                          "vein_relief", "branch_depth", "blood_glow",
                          "pulse_speed", "seed"))
         self.layout.operator("weird_gauntlet.play_pulse", icon='PLAY')

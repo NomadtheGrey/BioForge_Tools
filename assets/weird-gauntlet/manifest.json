@@ -1,8 +1,9 @@
 {
   "addon_module": "../../addons/weird-gauntlet/make_weird_gauntlet.py",
   "addon_name": "BioForge Weird Gauntlet",
-  "addon_version_expected": "1.6.0",
+  "addon_version_expected": "1.6.1",
   "build_function": "build",
+  "color_scheme": "amber_rust",
   "exclude_components": [
     "hand"
   ],
@@ -21,9 +22,9 @@
   "export_flag": "weird_gauntlet",
   "material_dials": {
     "mat_bark_color": [
-      0.16,
-      0.1,
-      0.06
+      0.13,
+      0.08,
+      0.05
     ],
     "mat_bone_color": [
       0.55,
@@ -31,26 +32,27 @@
       0.42
     ],
     "mat_leaf_color": [
-      0.1,
-      0.2,
-      0.08
+      0.42,
+      0.16,
+      0.09
     ],
     "mat_vein_color": [
-      0.08,
-      0.45,
-      0.14
+      0.85,
+      0.38,
+      0.08
     ]
   },
   "materials_version_expected": "2.3.0",
-  "notes": "Direction C keeper (Adam 2026-12-20 hollow no-arm), wrist fix same day: shell is a copy of the original J-Toastie hand and cuff/scales/ribs now read the same measured wrist profile from that hand (old fixed cuff cone 0.99x0.86 vs hand wrist 0.68x0.49). Hollow open cuff loft. DRAFT numbers: wrist width 0.94, wrist thickness 0.90, cuff padding 0.025, cuff flare 1.05; hand off/excluded, finger cutoff low, dark bark dials.",
+  "notes": "Direction C keeper (Adam 2026-12-20 hollow no-arm), wrist fix same day. Amber/rust colour poke same day: amber veins show better, rust scales, blood glow lowered so veins do not flood shell. Pinky seam fix: Palm fade softness 0.9 wide smoothstep. Player can choose amber/teal/violet/green presets in Godot Options. DRAFT numbers.",
   "piece": "weird-gauntlet",
   "scene_attr": "weird_gauntlet",
   "sliders": {
-    "blood_glow": 1.2,
+    "blood_glow": 0.6,
     "cuff_flare": 1.05,
     "cuff_length": 1.25,
     "cuff_padding": 0.025,
     "finger_cutoff": 0.15,
+    "palm_fade_softness": 0.9,
     "rib_count": 5,
     "rib_lift": 0.03,
     "rib_size": 1.15,
