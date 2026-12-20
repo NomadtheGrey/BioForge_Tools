@@ -1,7 +1,7 @@
 {
   "addon_module": "../../addons/weird-gauntlet/make_weird_gauntlet.py",
   "addon_name": "BioForge Weird Gauntlet",
-  "addon_version_expected": "1.5.3",
+  "addon_version_expected": "1.6.0",
   "build_function": "build",
   "exclude_components": [
     "hand"
@@ -42,12 +42,14 @@
     ]
   },
   "materials_version_expected": "2.3.0",
-  "notes": "Direction C keeper (Adam 2026-12-20: hollow no-arm reference). DRAFT numbers, not a taste pin: hand off and excluded from export, finger cutoff low for open caps, longer cuff, dark bark/plate material dials, plate scale rows up, bone ribs up, vein glow up.",
+  "notes": "Direction C keeper (Adam 2026-12-20 hollow no-arm), wrist fix same day: shell is a copy of the original J-Toastie hand and cuff/scales/ribs now read the same measured wrist profile from that hand (old fixed cuff cone 0.99x0.86 vs hand wrist 0.68x0.49). Hollow open cuff loft. DRAFT numbers: wrist width 0.94, wrist thickness 0.90, cuff padding 0.025, cuff flare 1.05; hand off/excluded, finger cutoff low, dark bark dials.",
   "piece": "weird-gauntlet",
   "scene_attr": "weird_gauntlet",
   "sliders": {
     "blood_glow": 1.2,
+    "cuff_flare": 1.05,
     "cuff_length": 1.25,
+    "cuff_padding": 0.025,
     "finger_cutoff": 0.15,
     "rib_count": 5,
     "rib_lift": 0.03,
@@ -64,7 +66,9 @@
     "show_hand": false,
     "trunk_count": 7,
     "vein_amount": 0.55,
-    "vein_wander": 1.15
+    "vein_wander": 1.15,
+    "wrist_thickness": 0.9,
+    "wrist_width": 0.94
   },
   "verdict": "keeper"
 }

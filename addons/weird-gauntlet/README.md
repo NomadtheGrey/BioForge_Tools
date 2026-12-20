@@ -1,4 +1,4 @@
-# BioForge Weird Gauntlet — Blender add-on (v1.5.0)
+# BioForge Weird Gauntlet — Blender add-on (v1.6.0)
 
 Sibling to Weird Iris Portal. Parametric living gauntlet with sliders.
 
@@ -18,7 +18,12 @@ Sibling to Weird Iris Portal. Parametric living gauntlet with sliders.
 
 - **Hand + Shell** — Show hand toggle, finger cutoff (how much fingertip
   sticks out of the open caps), shell inflate, back-of-hand chunk,
-  cuff length.
+  cuff length, **wrist width**, **wrist thickness**, cuff padding,
+  cuff flare (forearm). The shell is a copy of the original hand;
+  cuff, scales and bone ribs all read the same measured wrist
+  profile from that hand (v1.6, Adam 2026-12-20), so the wrist
+  sliders move every wrist piece together. The cuff is a hollow
+  loft, open at the forearm end — no fixed cone, no capped log.
 - **Veins + Pulse** — first dial: **Veins from wrist** (1–16, how many
   root-like trunks emerge from the wrist bundle), then **Vein wander
   (windy)**. Toggles: wrist trunk bundle, branching twigs, vein glow,
@@ -150,6 +155,11 @@ so it installs as one file. Credit J-Toastie wherever the gauntlet ships.
   undefined-components/safety-net/rebuild/re-enable test
 
 ## Honest misses
+
+- v1.6: wrist profile is measured from hand slices (2–98 percentile)
+  and lofted as ellipses; the cuff follows the hand's taper/flare
+  but is not a literal copy of forearm skin. Numbers DRAFT until
+  Adam's pin. GUI panel unclicked headless.
 
 - v1.5: `hand`, `cuff` and `mount` have no defined feel in the
   canonical library yet (heuristic sinewy/barky/hard assigned,
