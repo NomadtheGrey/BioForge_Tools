@@ -1,7 +1,7 @@
 {
   "addon_module": "../../addons/weird-gauntlet/make_weird_gauntlet.py",
   "addon_name": "BioForge Weird Gauntlet",
-  "addon_version_expected": "1.6.1",
+  "addon_version_expected": "1.6.2",
   "build_function": "build",
   "color_scheme": "amber_rust",
   "exclude_components": [
@@ -43,7 +43,7 @@
     ]
   },
   "materials_version_expected": "2.3.0",
-  "notes": "Direction C keeper (Adam 2026-12-20 hollow no-arm), wrist fix same day. Amber/rust colour poke same day: amber veins show better, rust scales, blood glow lowered so veins do not flood shell. Pinky seam fix: Palm fade softness 0.9 wide smoothstep. Player can choose amber/teal/violet/green presets in Godot Options. DRAFT numbers.",
+  "notes": "Direction C keeper (Adam 2026-12-20 hollow no-arm), wrist fix same day. Amber/rust colour poke same day: amber veins show better, rust scales, blood glow lowered so veins do not flood shell. Pinky seam sewn v1.6.2: source hand duplicate seam verts welded (498 positions, closed manifold) so shell inflate cannot crack the hand edge; Palm fade softness 0.9 kept for the colour line. Player can choose amber/teal/violet/green presets in Godot Options. DRAFT numbers.",
   "piece": "weird-gauntlet",
   "scene_attr": "weird_gauntlet",
   "sliders": {

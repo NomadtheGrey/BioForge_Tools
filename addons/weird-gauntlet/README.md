@@ -1,4 +1,4 @@
-# BioForge Weird Gauntlet — Blender add-on (v1.6.1)
+# BioForge Weird Gauntlet — Blender add-on (v1.6.2)
 
 Sibling to Weird Iris Portal. Parametric living gauntlet with sliders.
 

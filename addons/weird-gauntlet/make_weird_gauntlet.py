@@ -33,6 +33,10 @@
 # read the same measured wrist profile from that hand instead of a
 # fixed cone. Wrist width / thickness, cuff padding and cuff flare
 # are plain-word sliders; cuff is a hollow loft, open at the forearm.
+# v1.6.2: hand seam sewn (Adam 2026-12-20): source hand duplicates
+# welded in hand_mesh_data, so shell inflate no longer cracks the
+# pinky edge open. The v1.6.1 fade softened the colour line; this
+# closes the actual geometry gap underneath it.
 # v1.6.1: Palm fade softness slider (Adam 2026-12-20 pinky seam):
 # the Palm bare vein fade is a wide smoothstep instead of a hard
 # side-on cutoff, so carve/rim colour no longer bake a seam line
@@ -46,7 +50,7 @@
 bl_info = {
     "name": "BioForge Weird Gauntlet",
     "author": "Marlowe for Adam Bailey (hand: J-Toastie, CC-BY 3.0)",
-    "version": (1, 6, 1),
+    "version": (1, 6, 2),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Gauntlet",
     "description": "Parametric living gauntlet: hand toggle, finger cutoff, "
@@ -1542,7 +1546,26 @@ HAND_B85 = (
 # ---------------- hand data ----------------
 def hand_mesh_data():
     verts, faces = json.loads(zlib.decompress(base64.b85decode(HAND_B85)))
-    return [tuple(v) for v in verts], [tuple(f) for f in faces]
+    # Sew the hand back together (Adam 2026-12-20, seam along the
+    # pinky edge): the source mesh carries 498 duplicate positions
+    # (split UV/normal seams, 1052 boundary edges), and inflating the
+    # shell along per-vertex normals pulled those duplicates apart
+    # into a visible crack where top and palm normals diverge.
+    # Weld duplicates by position and remap faces: one closed
+    # manifold (1520 verts, 0 boundary edges), one normal per point,
+    # so shell inflate / carve / smooth can never split it again.
+    remap = {}; welded = []; index_of = []
+    for v in verts:
+        key = tuple(round(c, 5) for c in v)
+        if key not in remap:
+            remap[key] = len(welded); welded.append(tuple(v))
+        index_of.append(remap[key])
+    sewn = []
+    for f in faces:
+        g = tuple(index_of[i] for i in f)
+        if len(set(g)) == len(g):
+            sewn.append(g)
+    return welded, sewn
 
 def mesh_object(name, verts, faces, mat=None):
     me = bpy.data.meshes.new(name)
