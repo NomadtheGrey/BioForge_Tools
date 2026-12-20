@@ -1128,7 +1128,7 @@ def bf_draw_materials(layout, props, recipes=None, owner="", context=None,
 # === BIOFORGE MATERIALS END ===
 
 BF_OWNER = "weird_goggles"
-GOGGLES_VERSION = "0.1.0"
+GOGGLES_VERSION = "0.1.1"
 
 # piece key -> (collection, component, feels, recipe, material name)
 PIECES = {
@@ -1345,6 +1345,29 @@ def _material(p, piece, recipe=None, name=None):
                             owner=BF_OWNER, vertex_color=True)
 
 
+def _resin_glass(p, mat):
+    """Real see-through resin (Adam 2026-12-20: lenses looked opaque).
+    Transmission alone does not survive the GLB/Godot route, so the
+    Lens clarity slider drives Principled Alpha + blend mode, which
+    glTF exports as alphaMode BLEND with baseColorFactor alpha."""
+    alpha = 1.0 - 0.65 * max(0.0, min(1.0, p.lens_clarity))
+    mat.diffuse_color = (*mat.diffuse_color[:3], alpha)
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = 'BLEND'
+    if hasattr(mat, "surface_render_method"):
+        try:
+            mat.surface_render_method = 'BLENDED'
+        except Exception:
+            pass
+    if mat.use_nodes:
+        bsdf = next((n for n in mat.node_tree.nodes
+                     if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is not None and "Alpha" in bsdf.inputs:
+            bsdf.inputs["Alpha"].default_value = alpha
+    mat["bf_lens_alpha"] = alpha
+    return mat
+
+
 def build_cups(p, coll, root, d):
     mat = _material(p, "cups")
     rim_mat = _material(p, "cups", recipe="carapace",
@@ -1393,7 +1416,7 @@ def build_cups(p, coll, root, d):
 
 
 def build_lenses(p, coll, root, d):
-    mat = _material(p, "lenses")
+    mat = _resin_glass(p, _material(p, "lenses"))
     shade = _variation(p.seed + 7, 0.08)
     for side in (-1, 1):
         cx = side * d["eye_x"]
@@ -1552,8 +1575,8 @@ def build_loupe(p, coll, root, d):
     1 = A as drawn, 2-3 = B stack. Flip pose is the Loupe flip
     slider; hinge empty rotation carries it into the export."""
     mat = _material(p, "loupe")
-    lens_mat = _material(p, "loupe", recipe="resin",
-                         name="Goggles_LoupeLens")
+    lens_mat = _resin_glass(p, _material(p, "loupe", recipe="resin",
+                                         name="Goggles_LoupeLens"))
     shade = _variation(p.seed + 11, 0.12)
     hinge = _empty("Goggles_LoupeHinge", coll, root, "loupe",
                    location=_hinge_pos(p, d))
@@ -1590,9 +1613,12 @@ def build_loupe(p, coll, root, d):
         _mesh_obj(f"Goggles_LoupeRing_{i + 1}", verts, faces, coll,
                   hinge, mat, "loupe", shade=shade,
                   component="loupe_ring", feel="hard", recipe="bone")
-        profile = [(0.0012, cy - 0.004), (lr * 0.6, cy - 0.003),
-                   (lr * 0.92, cy - 0.0005), (lr * 0.92, cy + 0.002),
-                   (0.0012, cy + 0.0025)]
+        # Flat magnifier, not an egg (Adam 2026-12-20): thin disc,
+        # slight convex front only, seated inside the bone ring.
+        t = 0.0006 + 0.0018 * p.loupe_dome
+        profile = [(0.0012, cy - t), (lr * 0.55, cy - t * 0.82),
+                   (lr * 0.90, cy - t * 0.35), (lr * 0.94, cy + 0.0004),
+                   (lr * 0.90, cy + t * 0.55), (0.0012, cy + t * 0.70)]
         verts, faces = loft_y(0, profile, segments=36, squash_z=1.0)
         verts = [(x, y, z + cz) for (x, y, z) in verts]
         _mesh_obj(f"Goggles_LoupeLens_{i + 1}", verts, faces, coll,
@@ -1729,6 +1755,8 @@ class WeirdGogglesProps(bpy.types.PropertyGroup):
         # 2 lenses
         "lens_dome": _f("Lens dome (bulge)", 1.0, 0.2, 2.0, "lenses"),
         "lens_glow": _f("Lens glow", 0.4, 0.0, 1.0, "lenses"),
+        "lens_clarity": _f("Lens clarity (see-through)", 0.65, 0.0, 1.0,
+                           "lenses"),
         # 3 bridge
         "bridge_arch": _f("Bridge arch", 1.0, 0.0, 2.0, "bridge"),
         "bridge_thickness": _f("Bridge thickness", 1.0, 0.5, 2.0,
@@ -1756,6 +1784,8 @@ class WeirdGogglesProps(bpy.types.PropertyGroup):
         "loupe_count": _i("Loupe count (upgrade growth)", 1, 0, 3,
                           "loupe"),
         "loupe_size": _f("Loupe size", 1.0, 0.7, 1.4, "loupe"),
+        "loupe_dome": _f("Loupe dome (flat to bulgy)", 0.35, 0.0, 1.0,
+                         "loupe"),
         "arm_length": _f("Loupe arm length", 1.0, 0.7, 1.4, "loupe"),
         "hinge_lift": _f("Hinge lift above rim", 1.0, 0.3, 2.0,
                          "loupe"),
@@ -1852,7 +1882,7 @@ _PANELS = [
                  ("cup_depth", "cup_wall", "cup_flare", "rib_count",
                   "rib_lift")),
     _piece_panel("WEIRDGOGGLES_PT_lenses", "2 Amber lenses",
-                 ("lens_dome", "lens_glow")),
+                 ("lens_dome", "lens_glow", "lens_clarity")),
     _piece_panel("WEIRDGOGGLES_PT_bridge", "3 Bone bridge",
                  ("bridge_arch", "bridge_thickness", "nose_pad_size")),
     _piece_panel("WEIRDGOGGLES_PT_strap", "4 Vine strap",
@@ -1864,7 +1894,7 @@ _PANELS = [
                  ("trim_thickness", "trim_wander", "vein_count",
                   "glow_brightness", "pulse_speed")),
     _piece_panel("WEIRDGOGGLES_PT_loupe", "7 Loupe stack (B upgrade)",
-                 ("loupe_count", "loupe_size", "arm_length",
+                 ("loupe_count", "loupe_size", "loupe_dome", "arm_length",
                   "hinge_lift", "loupe_on_right", "loupe_flip")),
 ]
 

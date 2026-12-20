@@ -1,4 +1,4 @@
-# Headless proof for Weird Goggles v0.1.0.
+# Headless proof for Weird Goggles v0.1.1.
 # ~/workspace/tools/blender-4.2/blender -b --factory-startup -noaudio \
 #   --python addons/weird-goggles/test_goggles_blender.py
 import bpy, importlib.util, math, os, sys
@@ -85,6 +85,16 @@ check(bpy.data.objects.get("Goggles_LoupeKnuckles") is not None,
       "count 0: hinge socket remains")
 p.loupe_count = 2
 p.loupe_flip = 0.7
+
+# Adjust 2026-12-20: flat loupe (not egg) + see-through resin alpha
+loupe_lens = bpy.data.objects["Goggles_LoupeLens_1"]
+check(loupe_lens.dimensions.y < 0.004,
+      f"loupe lens flat, thickness {loupe_lens.dimensions.y:.4f} m")
+for mname in ("Goggles_LensResin", "Goggles_LoupeLens"):
+    mat = bpy.data.materials[mname]
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    check(bsdf.inputs["Alpha"].default_value < 0.7,
+          f"{mname} alpha see-through {bsdf.inputs['Alpha'].default_value:.2f}")
 
 print("ALL PASS" if not fails else f"FAILURES {fails}")
 sys.exit(1 if fails else 0)

@@ -1,4 +1,4 @@
-# BioForge Weird Goggles — Blender add-on (v0.1.0 proof)
+# BioForge Weird Goggles — Blender add-on (v0.1.1)
 
 Adam keeper 2026-12-20: **A starter → B loupe upgrade.** A = classic
 round twin cups, amber resin lenses, bark/bone/vine, one raised
@@ -24,12 +24,12 @@ Apply Modifiers OFF) — no accordion hunting.
 | # | Piece (collection) | Sliders | bf_component | bf_feel |
 |---|---|---|---|---|
 | 1 | Eye cups (`Goggles_Cups`) | Cup depth, Rim thickness, Cup flare, Bark rib count, Rib lift | eye_cup / cup_rim / cup_rib | barky, glossy |
-| 2 | Amber lenses (`Goggles_Lenses`) | Lens dome, Lens glow | lens | glossy, glow |
+| 2 | Amber lenses (`Goggles_Lenses`) | Lens dome, Lens glow, Lens clarity (see-through) | lens | glossy, glow |
 | 3 | Bone bridge (`Goggles_Bridge`) | Bridge arch, Bridge thickness, Nose pad size | bridge / nose_pad | hard, soft |
 | 4 | Vine strap (`Goggles_Strap`) | Strap strands, Strap thickness, Strap tightness, Strap drop | strap | sinewy, soft |
 | 5 | Lashings (`Goggles_Lashings`) | Lashings per side, Rope thickness, Knot size | lashing / lashing_knot | sinewy |
 | 6 | Glow trim (`Goggles_GlowTrim`) | Glow trim thickness, Trim wander, Vein waves, Glow brightness, Pulse speed | glow_trim | glow, glorpy |
-| 7 | Loupe stack (`Goggles_Loupe`) | Loupe count, Loupe size, Loupe arm length, Hinge lift, Loupe on right eye, Loupe flip | loupe_arm / loupe_ring / loupe_lens / loupe_hinge | hard, glossy |
+| 7 | Loupe stack (`Goggles_Loupe`) | Loupe count, Loupe size, Loupe dome (flat to bulgy), Loupe arm length, Hinge lift, Loupe on right eye, Loupe flip | loupe_arm / loupe_ring / loupe_lens / loupe_hinge | hard, glossy |
 
 `bf_feel` carries the primary feel, `bf_feels` the full comma list.
 Materials library v2.3.0 embedded (sync via
@@ -40,7 +40,7 @@ export-safe pattern. No sample guy, ever.
 Glow pulse / lens glow are Godot feel_office's job — Blender authors,
 Godot performs (`bf_glow_brightness`, `bf_pulse_speed` tags ride along).
 
-Known misses (v0.1.0 proof): no collision (not game-ready), cup is an
+Known misses (v0.1.1): no collision (not game-ready), cup is an
 open loft surface (inner wall, no true thickness), strap is a woven
 tube ellipse not a fitted head band, GUI install on Adam's Blender
 unclicked — headless proof is Blender 4.2 + Godot bench.

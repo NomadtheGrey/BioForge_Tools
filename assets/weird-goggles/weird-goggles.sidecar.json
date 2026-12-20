@@ -6,7 +6,7 @@
     "version": "0.1.0",
     "materials_version": "2.3.0",
     "source_file": "../../addons/weird-goggles/make_weird_goggles.py",
-    "source_sha256": "711f8b8f5a8e4e79dd3f386adbb21fd6cb0ab2b02d2302346c36de82c9022bdc"
+    "source_sha256": "81c90da12f3fc1836054d1659cc72895556903d84d13834bc9520732918bc11a"
   },
   "sliders_applied": {
     "arm_length": {
@@ -44,6 +44,11 @@
       "value": 3,
       "default": 3
     },
+    "lens_clarity": {
+      "plain_word": "Lens clarity (see-through)",
+      "value": 0.6499999761581421,
+      "default": 0.6499999761581421
+    },
     "lens_dome": {
       "plain_word": "Lens dome (bulge)",
       "value": 1.0,
@@ -63,6 +68,11 @@
       "plain_word": "Loupe count (upgrade growth)",
       "value": 2,
       "default": 1
+    },
+    "loupe_dome": {
+      "plain_word": "Loupe dome (flat to bulgy)",
+      "value": 0.3499999940395355,
+      "default": 0.3499999940395355
     },
     "loupe_flip": {
       "plain_word": "Loupe flip (down to raised)",
@@ -715,7 +725,7 @@
       "bf_feel": "glossy",
       "bf_recipe": "resin",
       "bf_owner": "weird_goggles",
-      "verts": 180,
+      "verts": 216,
       "color_attrs": [
         "Col"
       ],
@@ -724,19 +734,19 @@
       ],
       "bbox_blender_zup_m": {
         "min_m": [
-          -0.0193,
-          -0.014,
-          -0.0713
+          -0.0197,
+          -0.0112,
+          -0.0717
         ],
         "max_m": [
-          0.0193,
-          -0.0075,
-          -0.0327
+          0.0197,
+          -0.0091,
+          -0.0323
         ],
         "size_m": [
-          0.0386,
-          0.0065,
-          0.0386
+          0.0395,
+          0.0021,
+          0.0395
         ]
       }
     },
@@ -747,7 +757,7 @@
       "bf_feel": "glossy",
       "bf_recipe": "resin",
       "bf_owner": "weird_goggles",
-      "verts": 180,
+      "verts": 216,
       "color_attrs": [
         "Col"
       ],
@@ -756,19 +766,19 @@
       ],
       "bbox_blender_zup_m": {
         "min_m": [
-          -0.0162,
-          -0.023,
-          -0.0622
+          -0.0166,
+          -0.0202,
+          -0.0626
         ],
         "max_m": [
-          0.0162,
-          -0.0165,
-          -0.0298
+          0.0166,
+          -0.0181,
+          -0.0294
         ],
         "size_m": [
-          0.0325,
-          0.0065,
-          0.0325
+          0.0332,
+          0.0021,
+          0.0332
         ]
       }
     },
@@ -1016,7 +1026,7 @@
   },
   "glb": {
     "file": "weird-goggles.glb",
-    "bytes": 332032,
-    "sha256": "3e3954c3f6a82dd29b15840cb50b6c5b3e68534997d2eda2e70253c630d75d55"
+    "bytes": 335268,
+    "sha256": "a8485c92e373fb00faaaa60e5719a4706d2b39d27b701ce6b90f724bbf910e64"
   }
 }
