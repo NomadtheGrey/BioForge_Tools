@@ -1,7 +1,7 @@
 {
  "addon_module": "../../addons/weird-goggles/make_weird_goggles.py",
  "addon_name": "BioForge Weird Goggles",
- "addon_version_expected": "0.1.1",
+ "addon_version_expected": "0.1.2",
  "build_function": "build",
  "export": {
   "export_all_vertex_colors": true,
@@ -29,8 +29,8 @@
   ],
   "mat_carapace_color": [
    0.16,
-   0.1,
-   0.07
+   0.03,
+   0.01
   ],
   "mat_resin_color": [
    0.85,
@@ -49,7 +49,7 @@
   ]
  },
  "materials_version_expected": "2.3.0",
- "notes": "Adam keeper 2026-12-20: A starter (round twin cups, amber resin, bark/bone/vine, one raised loupe) -> B loupe upgrade. This poke shows the B growth: right lens bigger 1.15, loupe count 2 stacked on the bone hinge, flip 0.7 raised. A starter is right_lens_bigger 1.0 + loupe_count 1. Amber vein trim to match gauntlet amber/rust direction. True wearable scale face width 0.15 m. DRAFT numbers. Adjust 2026-12-20 (Adam): loupes looked like eggs, lenses opaque -> flat loupe profile (loupe_dome 0.35) + real alpha resin (lens_clarity 0.65).",
+ "notes": "Adam keeper 2026-12-20: A starter (round twin cups, amber resin, bark/bone/vine, one raised loupe) -> B loupe upgrade. This poke shows the B growth: right lens bigger 1.15, loupe count 2 stacked on the bone hinge, flip 0.7 raised. A starter is right_lens_bigger 1.0 + loupe_count 1. Amber vein trim to match gauntlet amber/rust direction. True wearable scale face width 0.15 m. DRAFT numbers. Adjust 2026-12-20 (Adam): loupes looked like eggs, lenses opaque -> flat loupe profile (loupe_dome 0.35) + real alpha resin (lens_clarity 0.65). Adjust 2 2026-12-20 (Adam): loupes still eggs -> near-flat lens (loupe_dome 0.12), ring flattened to a band (loupe_ring_flat 0.42) and coloured dark rust carapace via mat_carapace_color (linear dial, dark on purpose), no more pale bone donut.",
  "piece": "weird-goggles",
  "scene_attr": "weird_goggles",
  "sliders": {
@@ -65,9 +65,10 @@
   "lens_glow": 0.4,
   "lens_size": 1.0,
   "loupe_count": 2,
-  "loupe_dome": 0.35,
+  "loupe_dome": 0.12,
   "loupe_flip": 0.7,
   "loupe_on_right": true,
+  "loupe_ring_flat": 0.42,
   "loupe_size": 1.0,
   "rib_count": 12,
   "right_lens_bigger": 1.15,

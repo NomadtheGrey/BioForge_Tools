@@ -1,4 +1,4 @@
-# Headless proof for Weird Goggles v0.1.1.
+# Headless proof for Weird Goggles v0.1.2.
 # ~/workspace/tools/blender-4.2/blender -b --factory-startup -noaudio \
 #   --python addons/weird-goggles/test_goggles_blender.py
 import bpy, importlib.util, math, os, sys
@@ -88,13 +88,22 @@ p.loupe_flip = 0.7
 
 # Adjust 2026-12-20: flat loupe (not egg) + see-through resin alpha
 loupe_lens = bpy.data.objects["Goggles_LoupeLens_1"]
-check(loupe_lens.dimensions.y < 0.004,
+check(loupe_lens.dimensions.y < 0.0016,
       f"loupe lens flat, thickness {loupe_lens.dimensions.y:.4f} m")
 for mname in ("Goggles_LensResin", "Goggles_LoupeLens"):
     mat = bpy.data.materials[mname]
     bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     check(bsdf.inputs["Alpha"].default_value < 0.7,
           f"{mname} alpha see-through {bsdf.inputs['Alpha'].default_value:.2f}")
+
+# Ring colour + flat band (Adam 2026-12-20: still eggs, colour the ring)
+ring = bpy.data.objects["Goggles_LoupeRing_1"]
+check(ring.get("bf_recipe") == "carapace",
+      f"loupe ring coloured carapace, recipe {ring.get('bf_recipe')}")
+check(ring.dimensions.y < ring.dimensions.x * 0.09,
+      f"loupe ring flat band depth {ring.dimensions.y:.4f} m vs width {ring.dimensions.x:.4f} m")
+check(ring.data.materials[0].name.startswith("Goggles_LoupeRing"),
+      f"loupe ring own material {ring.data.materials[0].name}")
 
 print("ALL PASS" if not fails else f"FAILURES {fails}")
 sys.exit(1 if fails else 0)

@@ -6,7 +6,7 @@
     "version": "0.1.0",
     "materials_version": "2.3.0",
     "source_file": "../../addons/weird-goggles/make_weird_goggles.py",
-    "source_sha256": "81c90da12f3fc1836054d1659cc72895556903d84d13834bc9520732918bc11a"
+    "source_sha256": "ff46033774e380091ac8b978462e6bcfbd6eddbce3f2cb1d697456519817879a"
   },
   "sliders_applied": {
     "arm_length": {
@@ -71,8 +71,8 @@
     },
     "loupe_dome": {
       "plain_word": "Loupe dome (flat to bulgy)",
-      "value": 0.3499999940395355,
-      "default": 0.3499999940395355
+      "value": 0.11999999731779099,
+      "default": 0.15000000596046448
     },
     "loupe_flip": {
       "plain_word": "Loupe flip (down to raised)",
@@ -83,6 +83,11 @@
       "plain_word": "Loupe on right eye",
       "value": true,
       "default": true
+    },
+    "loupe_ring_flat": {
+      "plain_word": "Loupe ring flatness (band to donut)",
+      "value": 0.41999998688697815,
+      "default": 0.41999998688697815
     },
     "loupe_size": {
       "plain_word": "Loupe size",
@@ -146,8 +151,8 @@
       "plain_word": "Carapace (glossy shell) colour",
       "value": [
         0.1599999964237213,
-        0.10000000149011612,
-        0.07000000029802322
+        0.029999999329447746,
+        0.009999999776482582
       ],
       "default": 0.0
     },
@@ -297,7 +302,7 @@
       "bf_feel": "glossy",
       "bf_recipe": "carapace",
       "bf_owner": "weird_goggles",
-      "verts": 362,
+      "verts": 452,
       "color_attrs": [
         "Col"
       ],
@@ -306,19 +311,19 @@
       ],
       "bbox_blender_zup_m": {
         "min_m": [
-          -0.0677,
+          -0.0676,
           -0.0245,
-          -0.0308
+          -0.0306
         ],
         "max_m": [
-          -0.0028,
+          -0.0029,
           -0.0175,
-          0.0308
+          0.0306
         ],
         "size_m": [
-          0.065,
+          0.0646,
           0.007,
-          0.0615
+          0.0612
         ]
       }
     },
@@ -329,7 +334,7 @@
       "bf_feel": "glossy",
       "bf_recipe": "carapace",
       "bf_owner": "weird_goggles",
-      "verts": 362,
+      "verts": 452,
       "color_attrs": [
         "Col"
       ],
@@ -338,19 +343,19 @@
       ],
       "bbox_blender_zup_m": {
         "min_m": [
-          -0.0016,
+          -0.0014,
           -0.0245,
-          -0.0348
+          -0.0347
         ],
         "max_m": [
-          0.0721,
+          0.0719,
           -0.0175,
-          0.0348
+          0.0347
         ],
         "size_m": [
-          0.0737,
+          0.0733,
           0.007,
-          0.0697
+          0.0694
         ]
       }
     },
@@ -425,7 +430,7 @@
       "bf_feel": "glow",
       "bf_recipe": "vein",
       "bf_owner": "weird_goggles",
-      "verts": 458,
+      "verts": 572,
       "color_attrs": [
         "Col"
       ],
@@ -436,17 +441,17 @@
         "min_m": [
           -0.0675,
           -0.0258,
-          -0.0309
+          -0.0308
         ],
         "max_m": [
           -0.003,
           -0.0232,
-          0.0293
+          0.0292
         ],
         "size_m": [
-          0.0646,
+          0.0644,
           0.0026,
-          0.0601
+          0.06
         ]
       }
     },
@@ -457,7 +462,7 @@
       "bf_feel": "glow",
       "bf_recipe": "vein",
       "bf_owner": "weird_goggles",
-      "verts": 458,
+      "verts": 572,
       "color_attrs": [
         "Col"
       ],
@@ -466,19 +471,19 @@
       ],
       "bbox_blender_zup_m": {
         "min_m": [
-          -0.002,
+          -0.0019,
           -0.0258,
-          -0.0342
+          -0.0341
         ],
         "max_m": [
-          0.0715,
+          0.0714,
           -0.0232,
-          0.0351
+          0.035
         ],
         "size_m": [
-          0.0734,
+          0.0733,
           0.0026,
-          0.0693
+          0.0691
         ]
       }
     },
@@ -735,17 +740,17 @@
       "bbox_blender_zup_m": {
         "min_m": [
           -0.0197,
-          -0.0112,
+          -0.0105,
           -0.0717
         ],
         "max_m": [
           0.0197,
-          -0.0091,
+          -0.0096,
           -0.0323
         ],
         "size_m": [
           0.0395,
-          0.0021,
+          0.0009,
           0.0395
         ]
       }
@@ -767,17 +772,17 @@
       "bbox_blender_zup_m": {
         "min_m": [
           -0.0166,
-          -0.0202,
+          -0.0195,
           -0.0626
         ],
         "max_m": [
           0.0166,
-          -0.0181,
+          -0.0186,
           -0.0294
         ],
         "size_m": [
           0.0332,
-          0.0021,
+          0.0009,
           0.0332
         ]
       }
@@ -786,31 +791,31 @@
       "name": "Goggles_LoupeRing_1",
       "type": "MESH",
       "bf_component": "loupe_ring",
-      "bf_feel": "hard",
-      "bf_recipe": "bone",
+      "bf_feel": "glossy",
+      "bf_recipe": "carapace",
       "bf_owner": "weird_goggles",
-      "verts": 330,
+      "verts": 452,
       "color_attrs": [
         "Col"
       ],
       "materials": [
-        "Goggles_LoupeBone"
+        "Goggles_LoupeRing"
       ],
       "bbox_blender_zup_m": {
         "min_m": [
-          -0.024,
-          -0.013,
-          -0.076
+          -0.0235,
+          -0.0111,
+          -0.0755
         ],
         "max_m": [
-          0.024,
-          -0.007,
-          -0.028
+          0.0235,
+          -0.0089,
+          -0.0285
         ],
         "size_m": [
-          0.048,
-          0.006,
-          0.048
+          0.0469,
+          0.0022,
+          0.0469
         ]
       }
     },
@@ -818,31 +823,31 @@
       "name": "Goggles_LoupeRing_2",
       "type": "MESH",
       "bf_component": "loupe_ring",
-      "bf_feel": "hard",
-      "bf_recipe": "bone",
+      "bf_feel": "glossy",
+      "bf_recipe": "carapace",
       "bf_owner": "weird_goggles",
-      "verts": 330,
+      "verts": 452,
       "color_attrs": [
         "Col"
       ],
       "materials": [
-        "Goggles_LoupeBone"
+        "Goggles_LoupeRing"
       ],
       "bbox_blender_zup_m": {
         "min_m": [
-          -0.0206,
-          -0.022,
-          -0.0666
+          -0.0201,
+          -0.0201,
+          -0.0661
         ],
         "max_m": [
-          0.0206,
-          -0.016,
-          -0.0254
+          0.0201,
+          -0.0179,
+          -0.0259
         ],
         "size_m": [
-          0.0413,
-          0.006,
-          0.0413
+          0.0402,
+          0.0022,
+          0.0402
         ]
       }
     },
@@ -999,17 +1004,17 @@
     "min_m": [
       -0.0828,
       -0.03,
-      -0.076
+      -0.0755
     ],
     "max_m": [
       0.0828,
       0.1392,
-      0.0351
+      0.035
     ],
     "size_m": [
       0.1656,
       0.1692,
-      0.1111
+      0.1105
     ]
   },
   "export_settings": {
@@ -1026,7 +1031,7 @@
   },
   "glb": {
     "file": "weird-goggles.glb",
-    "bytes": 335268,
-    "sha256": "a8485c92e373fb00faaaa60e5719a4706d2b39d27b701ce6b90f724bbf910e64"
+    "bytes": 364624,
+    "sha256": "df4b1fbce3a20cd86a93deef5709a3f0ef762582d270176053d0d8a387135e7a"
   }
 }

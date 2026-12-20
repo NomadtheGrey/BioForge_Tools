@@ -1128,7 +1128,7 @@ def bf_draw_materials(layout, props, recipes=None, owner="", context=None,
 # === BIOFORGE MATERIALS END ===
 
 BF_OWNER = "weird_goggles"
-GOGGLES_VERSION = "0.1.1"
+GOGGLES_VERSION = "0.1.2"
 
 # piece key -> (collection, component, feels, recipe, material name)
 PIECES = {
@@ -1310,15 +1310,20 @@ def loft_y(cx, profile, segments=40, squash_z=0.94, wobble=0.0, seed=0):
 
 
 def ring_xz(cx, cy, radius, tube_r, segments=44, squash_z=0.94,
-            wander=0.0, wander_count=7, seed=0):
-    """Torus-like ring in the XZ plane (around the lens axis)."""
+            wander=0.0, wander_count=7, seed=0, flat_y=1.0):
+    """Ring in the XZ plane (around the lens axis). flat_y < 1 squashes
+    the round tube into a flat band front-to-back, so a loupe ring reads
+    as a made rim, not a pale donut/egg-white (Adam 2026-12-20)."""
     pts = []
     for i in range(segments + 1):
         a = 2 * math.pi * i / segments
         rr = radius * (1.0 + wander * math.sin(a * wander_count + seed))
         pts.append((cx + rr * math.cos(a), cy,
                     rr * squash_z * math.sin(a)))
-    return tube(pts, tube_r, sides=8)
+    verts, faces = tube(pts, tube_r, sides=10)
+    if flat_y != 1.0:
+        verts = [(x, cy + (y - cy) * flat_y, z) for (x, y, z) in verts]
+    return verts, faces
 
 
 def ellipsoid(center, radii, segments=20, rings=14):
@@ -1575,6 +1580,12 @@ def build_loupe(p, coll, root, d):
     1 = A as drawn, 2-3 = B stack. Flip pose is the Loupe flip
     slider; hinge empty rotation carries it into the export."""
     mat = _material(p, "loupe")
+    # Ring gets its own coloured material (Adam 2026-12-20: "the ring
+    # around the lens, let's give it some color"): rust carapace, not
+    # pale bone, so ring / amber lens / bark cup all read apart and the
+    # loupe stops looking like a fried egg.
+    ring_mat = _material(p, "loupe", recipe="carapace",
+                         name="Goggles_LoupeRing")
     lens_mat = _resin_glass(p, _material(p, "loupe", recipe="resin",
                                          name="Goggles_LoupeLens"))
     shade = _variation(p.seed + 11, 0.12)
@@ -1607,15 +1618,16 @@ def build_loupe(p, coll, root, d):
         _mesh_obj(f"Goggles_LoupeArm_{i + 1}", verts, faces, coll,
                   hinge, mat, "loupe", shade=shade)
         # ring + resin lens, built in hinge-local coords
-        verts, faces = ring_xz(0, cy, lr, 0.0030, segments=40,
-                               squash_z=1.0)
+        verts, faces = ring_xz(0, cy, lr, 0.0026, segments=44,
+                               squash_z=1.0, flat_y=p.loupe_ring_flat)
         verts = [(x, y, z + cz) for (x, y, z) in verts]
         _mesh_obj(f"Goggles_LoupeRing_{i + 1}", verts, faces, coll,
-                  hinge, mat, "loupe", shade=shade,
-                  component="loupe_ring", feel="hard", recipe="bone")
-        # Flat magnifier, not an egg (Adam 2026-12-20): thin disc,
-        # slight convex front only, seated inside the bone ring.
-        t = 0.0006 + 0.0018 * p.loupe_dome
+                  hinge, ring_mat, "loupe", shade=shade,
+                  component="loupe_ring", feel="glossy",
+                  recipe="carapace")
+        # Flat magnifier, not an egg (Adam 2026-12-20, twice): near-flat
+        # disc, barely convex front, seated inside the coloured ring.
+        t = 0.00035 + 0.0011 * p.loupe_dome
         profile = [(0.0012, cy - t), (lr * 0.55, cy - t * 0.82),
                    (lr * 0.90, cy - t * 0.35), (lr * 0.94, cy + 0.0004),
                    (lr * 0.90, cy + t * 0.55), (0.0012, cy + t * 0.70)]
@@ -1784,8 +1796,10 @@ class WeirdGogglesProps(bpy.types.PropertyGroup):
         "loupe_count": _i("Loupe count (upgrade growth)", 1, 0, 3,
                           "loupe"),
         "loupe_size": _f("Loupe size", 1.0, 0.7, 1.4, "loupe"),
-        "loupe_dome": _f("Loupe dome (flat to bulgy)", 0.35, 0.0, 1.0,
+        "loupe_dome": _f("Loupe dome (flat to bulgy)", 0.15, 0.0, 1.0,
                          "loupe"),
+        "loupe_ring_flat": _f("Loupe ring flatness (band to donut)",
+                              0.42, 0.15, 1.0, "loupe"),
         "arm_length": _f("Loupe arm length", 1.0, 0.7, 1.4, "loupe"),
         "hinge_lift": _f("Hinge lift above rim", 1.0, 0.3, 2.0,
                          "loupe"),
@@ -1894,8 +1908,9 @@ _PANELS = [
                  ("trim_thickness", "trim_wander", "vein_count",
                   "glow_brightness", "pulse_speed")),
     _piece_panel("WEIRDGOGGLES_PT_loupe", "7 Loupe stack (B upgrade)",
-                 ("loupe_count", "loupe_size", "loupe_dome", "arm_length",
-                  "hinge_lift", "loupe_on_right", "loupe_flip")),
+                 ("loupe_count", "loupe_size", "loupe_dome",
+                  "loupe_ring_flat", "arm_length", "hinge_lift",
+                  "loupe_on_right", "loupe_flip")),
 ]
 
 
