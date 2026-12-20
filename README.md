@@ -22,6 +22,7 @@ Spoon-feeding is just good interface design with honesty.
 | `addons/weird-homestead/` | 2.5 m root floor slab, chitin-glass wall, Iris Door (wall included) and briar fence tiles that snap and tile, with a 1.7 m human scale reference. |
 | `addons/weird-critter/` | Proof critters (two unconnected spheres, pogo, template quadruped) with body/feel/animation sliders; exports sidecar vector JSON for the Godot bench. |
 | `addons/weird-storage-pod/` | Piecewise grown storage pod #4: branch supports, woven nest, clam shells, stomach sac, resin seal, lashings, glow core. Eight pieces, sliders per piece, pod_open lid+sac. |
+| `addons/weird-goggles/` | Piecewise grown goggles: bark cups, amber resin lenses, bone bridge, vine strap, lashings, glow trim, flip-loupe stack (A starter -> B KNOW-ladder upgrade). Seven pieces, sliders per piece. |
 | `addons/genre-reroll/` | Pretty / Horror / Grotesque theming bolt-on. Reroll a seed, lock a feel, step back/forward. Works on any tagged piece. |
 
 ## Install

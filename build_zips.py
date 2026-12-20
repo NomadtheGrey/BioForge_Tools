@@ -34,6 +34,9 @@ ADDONS = {
     "bioforge-weird-storage-pod-addon.zip": (
         "addons/weird-storage-pod/make_weird_storage_pod.py",
         "bioforge_weird_storage_pod.py"),
+    "bioforge-weird-goggles-addon.zip": (
+        "addons/weird-goggles/make_weird_goggles.py",
+        "bioforge_weird_goggles.py"),
     "bioforge-genre-reroll-addon.zip": (
         "addons/genre-reroll/make_genre_reroll.py",
         "bioforge_genre_reroll.py"),
