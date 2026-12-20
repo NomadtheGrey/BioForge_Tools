@@ -28,6 +28,20 @@
 # baked final colour via VertexColor direct, constant dim emission;
 # Godot no longer gets a grey shell / green wash. Export ticks:
 # Custom Properties + Vertex Colors.
+# v1.6: wrist is piecewise and hand-derived (Adam 2026-12-20): the
+# shell is a copy of the original hand, and cuff / scales / ribs all
+# read the same measured wrist profile from that hand instead of a
+# fixed cone. Wrist width / thickness, cuff padding and cuff flare
+# are plain-word sliders; cuff is a hollow loft, open at the forearm.
+# v1.6.2: hand seam sewn (Adam 2026-12-20): source hand duplicates
+# welded in hand_mesh_data, so shell inflate no longer cracks the
+# pinky edge open. The v1.6.1 fade softened the colour line; this
+# closes the actual geometry gap underneath it.
+# v1.6.1: Palm fade softness slider (Adam 2026-12-20 pinky seam):
+# the Palm bare vein fade is a wide smoothstep instead of a hard
+# side-on cutoff, so carve/rim colour no longer bake a seam line
+# down the pinky side. Amber/rust is the keeper colour poke; player
+# colour presets live in the Godot Options screen.
 # v1.4: runtime materials v2 -- recipe .json folder picked in the addon
 # preferences (or ~/BioForge Materials) overrides the embedded recipes
 # with no zip rebuild; Reload Materials button; smart Materials
@@ -36,7 +50,7 @@
 bl_info = {
     "name": "BioForge Weird Gauntlet",
     "author": "Marlowe for Adam Bailey (hand: J-Toastie, CC-BY 3.0)",
-    "version": (1, 5, 3),
+    "version": (1, 6, 2),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Gauntlet",
     "description": "Parametric living gauntlet: hand toggle, finger cutoff, "
@@ -1532,7 +1546,26 @@ HAND_B85 = (
 # ---------------- hand data ----------------
 def hand_mesh_data():
     verts, faces = json.loads(zlib.decompress(base64.b85decode(HAND_B85)))
-    return [tuple(v) for v in verts], [tuple(f) for f in faces]
+    # Sew the hand back together (Adam 2026-12-20, seam along the
+    # pinky edge): the source mesh carries 498 duplicate positions
+    # (split UV/normal seams, 1052 boundary edges), and inflating the
+    # shell along per-vertex normals pulled those duplicates apart
+    # into a visible crack where top and palm normals diverge.
+    # Weld duplicates by position and remap faces: one closed
+    # manifold (1520 verts, 0 boundary edges), one normal per point,
+    # so shell inflate / carve / smooth can never split it again.
+    remap = {}; welded = []; index_of = []
+    for v in verts:
+        key = tuple(round(c, 5) for c in v)
+        if key not in remap:
+            remap[key] = len(welded); welded.append(tuple(v))
+        index_of.append(remap[key])
+    sewn = []
+    for f in faces:
+        g = tuple(index_of[i] for i in f)
+        if len(set(g)) == len(g):
+            sewn.append(g)
+    return welded, sewn
 
 def mesh_object(name, verts, faces, mat=None):
     me = bpy.data.meshes.new(name)
@@ -1807,7 +1840,7 @@ def _bake_vein_col(ob, p, mask):
     mask = np.asarray(mask, dtype=np.float64)
     n = len(mask)
     bark = np.array(p.mat_bark_color[:3], dtype=np.float64)
-    rim = np.array((0.02, 0.05, 0.02))
+    rim = bark * 0.30 + np.array(p.mat_vein_color[:3], dtype=np.float64) * 0.08
     core = np.array(p.mat_vein_color[:3], dtype=np.float64) * 0.55
     col = np.tile(bark, (n, 1))
     rim_m = np.clip(mask * 1.6, 0, 1)[:, None]
@@ -1855,7 +1888,11 @@ def apply_veins(ob, p, segs):
                 phase[upd] = ph[rows, idx][upd]
                 mask = np.maximum(mask, m.max(1))
     if p.palm_bare:
-        mask = mask * np.clip((no[:, 2] - 0.02) / 0.25, 0, 1)
+        # Wide smoothstep, not a cliff: a hard side-on cutoff baked
+        # a visible seam down the pinky side (Adam 2026-12-20).
+        softness = max(float(getattr(p, "palm_fade_softness", 0.6)), 0.01)
+        fade = np.clip((no[:, 2] - 0.02) / softness, 0, 1)
+        mask = mask * (fade * fade * (3.0 - 2.0 * fade))
     mask = np.clip(mask * p.vein_amount, 0, 1)
     # carve channel + slight raised shoulder
     carve = (mask * 0.016 * p.vein_relief)
@@ -1893,6 +1930,98 @@ def leaf_mesh():
     return verts, faces
 
 
+
+# ---------------- wrist profile: one hand-derived datum ----------------
+# Adam's route: copy the original hand, modify the copy, add pieces to
+# it. The shell already is that copy; v1.6 makes every added wrist
+# piece read the SAME measured profile from the hand mesh, so wrist
+# width is one piecewise datum instead of each part guessing (the old
+# fixed cuff cone measured 0.99 x 0.86 against a 0.68 x 0.49 wrist).
+def _smooth01(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+def _hand_slice(verts, x, half=0.07):
+    """Measured centre + radii of the hand at x (robust percentiles)."""
+    pts = [v for v in verts if abs(v[0] - x) <= half]
+    if len(pts) < 8:
+        pts = sorted(verts, key=lambda v: abs(v[0] - x))[:24]
+    out = []
+    for axis in (1, 2):
+        vals = sorted(v[axis] for v in pts)
+        lo = vals[int(0.02 * (len(vals) - 1))]
+        hi = vals[int(0.98 * (len(vals) - 1))]
+        out.append(((lo + hi) / 2, max(0.05, (hi - lo) / 2)))
+    return out[0][0], out[1][0], out[0][1], out[1][1]  # cy, cz, ry, rz
+
+def wrist_profile(p, verts, x):
+    """Outer wrist/forearm profile at x: hand slice + shell room.
+
+    Inside the hand's span this follows the measured taper; past the
+    hand it eases toward the cuff-flare slider (forearm, not a log).
+    Returns (cy, cz, ry, rz) in model units.
+    """
+    cy, cz, ry, rz = _hand_slice(verts, min(x, 1.12))
+    if x > 1.12:
+        t = _smooth01((x - 1.12) / max(0.25, p.cuff_length))
+        grow = 1.0 + (p.cuff_flare - 1.0) * t
+        ry *= grow; rz *= grow
+    ry = (ry + p.shell_inflate + p.cuff_padding) * p.wrist_width
+    rz = (rz + p.shell_inflate * 0.75 + p.cuff_padding) * p.wrist_thickness
+    return cy, cz, ry, rz
+
+def _wrist_shaped(p, verts, point):
+    """Blend a copied-hand vertex toward the wrist sliders.
+
+    Palm/fingers (x <= 0.35) stay exactly the original hand; the
+    wrist end takes wrist_width / wrist_thickness around the hand's
+    own measured centre, so shell and inner hand stay fitted.
+    """
+    x, y, z = point
+    blend = _smooth01((x - 0.35) / 0.45)
+    if blend <= 0:
+        return point
+    cy, cz, _, _ = _hand_slice(verts, min(x, 1.12))
+    wy = 1.0 + (p.wrist_width - 1.0) * blend
+    wz = 1.0 + (p.wrist_thickness - 1.0) * blend
+    return (x, cy + (y - cy) * wy, cz + (z - cz) * wz)
+
+def hollow_cuff(p, verts, cuff_mat):
+    """Lofted open cuff following wrist_profile, inner wall + rim."""
+    x0, x1 = 0.68, 0.82 + p.cuff_length
+    rings, segs = 30, 48
+    wall = 0.035
+    outer, inner = [], []
+    for i in range(rings):
+        t = i / (rings - 1)
+        x = x0 + (x1 - x0) * t
+        cy, cz, ry, rz = wrist_profile(p, verts, x)
+        # slight organic unevenness, deterministic from the seed
+        wob = 1.0 + 0.012 * math.sin(t * 17.0 + p.seed % 13)
+        for k in range(segs):
+            a = 2 * math.pi * k / segs
+            outer.append((x, cy + math.cos(a) * ry * wob,
+                             cz + math.sin(a) * rz * wob))
+            inner.append((x, cy + math.cos(a) * max(0.03, ry - wall),
+                             cz + math.sin(a) * max(0.03, rz - wall)))
+    verts_out = outer + inner
+    faces = []
+    def O(i, k): return i * segs + (k % segs)
+    def I(i, k): return rings * segs + i * segs + (k % segs)
+    for i in range(rings - 1):
+        for k in range(segs):
+            faces.append((O(i,k), O(i,k+1), O(i+1,k+1), O(i+1,k)))
+            faces.append((I(i,k), I(i+1,k), I(i+1,k+1), I(i,k+1)))
+    for k in range(segs):  # forearm rim + tucked start rim: truly hollow
+        faces.append((O(rings-1,k), I(rings-1,k), I(rings-1,k+1), O(rings-1,k+1)))
+        faces.append((O(0,k), O(0,k+1), I(0,k+1), I(0,k)))
+    cuff = mesh_object("GauntletCuff", verts_out, faces, cuff_mat)
+    cuff["weird_gauntlet"] = True
+    bf_tag_object(cuff, "bark", owner=BF_OWNER, component="cuff")
+    for pol in cuff.data.polygons:
+        pol.use_smooth = True
+    return cuff
+
 # ---------------- bone ribs: surface-following arcs ----------------
 # v1.2: ribs used to be full tilted tori at fixed oval size; the wrist
 # cross-section changes under them, so they speared through shell/hand.
@@ -1900,10 +2029,7 @@ def leaf_mesh():
 # builds an oval arc over the back of the wrist offset outward by
 # rib_lift + tube radius, tapers, and tucks its ends into anchored
 # mounts at the sides. No full torus, nothing through the wrist.
-RIB_CY, RIB_CZ = -0.02, 0.08      # wrist axis centre (y, z)
-RIB_EY, RIB_EZ = 1.15, 0.82       # ellipse squash, matches cuff scale
-
-def _surface_profile(objs, x, bins=64, half=0.10):
+def _surface_profile(objs, x, centre, radii, bins=64, half=0.10):
     """Max normalised radius per angle bin from real surface verts."""
     prof = [0.0] * bins
     for ob in objs:
@@ -1912,7 +2038,8 @@ def _surface_profile(objs, x, bins=64, half=0.10):
             w = mw @ v.co
             if abs(w.x - x) > half:
                 continue
-            dy, dz = (w.y - RIB_CY) / RIB_EY, (w.z - RIB_CZ) / RIB_EZ
+            dy = (w.y - centre[0]) / radii[0]
+            dz = (w.z - centre[1]) / radii[1]
             r = math.hypot(dy, dz)
             if r < 0.05:
                 continue
@@ -1922,7 +2049,7 @@ def _surface_profile(objs, x, bins=64, half=0.10):
     # fill empty bins from neighbours, then circular-smooth
     known = [i for i, r in enumerate(prof) if r > 0]
     if not known:
-        return [0.40] * bins
+        return [1.0] * bins
     for i in range(bins):
         if prof[i] == 0:
             prof[i] = prof[min(known, key=lambda k: min(abs(k-i), bins-abs(k-i)))]
@@ -1936,10 +2063,15 @@ def _prof_at(prof, a):
     i, f = int(t) % bins, t - int(t)
     return prof[i] * (1-f) + prof[(i+1) % bins] * f
 
-def bone_rib_arc(p, objs, i, bone_mat):
-    """One tapered arc rib hugging the surface; returns (rib, mounts)."""
+def bone_rib_arc(p, objs, i, bone_mat, hand_verts):
+    """One tapered arc rib hugging the surface; returns (rib, mounts).
+
+    Centre/radii come from the same hand-derived wrist_profile as the
+    cuff and scales -- one datum for every wrist piece.
+    """
     x = 0.60 + i * 0.17
-    prof = _surface_profile(objs, x)
+    cy, cz, ry, rz = wrist_profile(p, hand_verts, x)
+    prof = _surface_profile(objs, x, (cy, cz), (ry, rz))
     tube = 0.035 * p.rib_size
     a0, a1 = math.radians(-8), math.radians(188)   # over the back, ends at sides
     steps, sides = 56, 10
@@ -1955,15 +2087,15 @@ def bone_rib_arc(p, objs, i, bone_mat):
         R = _prof_at(prof, a) + lift
         # slight diagonal sweep so ribs read lashed, not machined
         cx = x + 0.045 * math.sin(a - math.pi/2) * (1 if i % 2 == 0 else -1)
-        centres.append(Vector((cx, RIB_CY + RIB_EY * R * math.cos(a),
-                                   RIB_CZ + RIB_EZ * R * math.sin(a))))
+        centres.append(Vector((cx, cy + ry * R * math.cos(a),
+                                   cz + rz * R * math.sin(a))))
         radii.append(tube * taper)
     verts, faces = [], []
     for s_i, (c, tr) in enumerate(zip(centres, radii)):
         t = s_i / steps
         a = a0 + (a1 - a0) * t
         tan = (centres[min(s_i+1, steps)] - centres[max(s_i-1, 0)]).normalized()
-        nrm = Vector((0, math.cos(a)/RIB_EY, math.sin(a)/RIB_EZ)).normalized()
+        nrm = Vector((0, math.cos(a)/ry, math.sin(a)/rz)).normalized()
         binm = tan.cross(nrm).normalized()
         nrm = binm.cross(tan).normalized()
         for k in range(sides):
@@ -1988,7 +2120,7 @@ def bone_rib_arc(p, objs, i, bone_mat):
     mounts = []
     for j, a in enumerate((a0, a1, math.radians(52), math.radians(128))):
         R = _prof_at(prof, a) + (0.012 if j < 2 else p.rib_lift + tube*0.8)
-        loc = (x, RIB_CY + RIB_EY*R*math.cos(a), RIB_CZ + RIB_EZ*R*math.sin(a))
+        loc = (x, cy + ry*R*math.cos(a), cz + rz*R*math.sin(a))
         bpy.ops.mesh.primitive_uv_sphere_add(
             segments=14, ring_count=10,
             radius=(0.062 if j < 2 else 0.052) * p.rib_size, location=loc)
@@ -2037,7 +2169,11 @@ def build(p):
     _sbsdf.inputs["Emission Strength"].default_value = 0.06 * p.blood_glow
     bone_mat = bf_make_material("GauntletBone", "bone", p, owner=BF_OWNER)
     verts, faces = hand_mesh_data()
-    hand = mesh_object("InnerHand", verts, faces, skin_mat)
+    # Inner hand is the original, wrist-shaped by the same sliders so
+    # it stays fitted inside the shell copy below.
+    hand = mesh_object("InnerHand",
+                       [_wrist_shaped(p, verts, v) for v in verts],
+                       faces, skin_mat)
     bf_tag_object(hand, "skin", owner=BF_OWNER, component="hand")
     hand.hide_viewport = hand.hide_render = not p.show_hand
     # shell: inflate along normals, chunk on back of hand
@@ -2047,7 +2183,8 @@ def build(p):
         d = p.shell_inflate
         if nz > 0.3 and -0.4 < x < 1.0:
             d += p.shell_chunk * nz
-        sverts.append((x + nx*d, y + ny*d, z + nz*d))
+        sverts.append(_wrist_shaped(p, verts,
+                                    (x + nx*d, y + ny*d, z + nz*d)))
     shell = mesh_object("GauntletShell", sverts, faces, shell_mat)
     bf_tag_object(shell, "vein", owner=BF_OWNER, component="shell")
     bpy.context.view_layer.objects.active = shell
@@ -2072,22 +2209,9 @@ def build(p):
     sol.thickness = 0.02; sol.offset = -1.0
     bpy.ops.object.modifier_apply(modifier=sol.name)
     shell.select_set(False)
-    # cuff cone up forearm
-    bpy.ops.mesh.primitive_cone_add(
-        vertices=48, radius1=0.43, radius2=0.35, depth=p.cuff_length,
-        location=(0.95 + p.cuff_length/2, -0.02, 0.08),
-        rotation=(0, math.radians(90), 0))
-    cuff = bpy.context.active_object; cuff.name = "GauntletCuff"
-    cuff["weird_gauntlet"] = True
-    bf_tag_object(cuff, "bark", owner=BF_OWNER, component="cuff")
-    cuff.scale = (1.0, 1.15, 0.82)
-    bpy.ops.object.transform_apply(scale=True)
-    bpy.context.view_layer.objects.active = cuff; cuff.select_set(True)
-    csub = cuff.modifiers.new("sub", 'SUBSURF')
-    csub.subdivision_type = 'SIMPLE'; csub.levels = 3
-    bpy.ops.object.modifier_apply(modifier=csub.name); cuff.select_set(False)
-    cuff.data.materials.append(cuff_mat)
-    for pol in cuff.data.polygons: pol.use_smooth = True
+    # cuff: hollow loft on the hand-derived wrist profile (v1.6) --
+    # no fixed cone, open at the forearm end like direction C.
+    cuff = hollow_cuff(p, verts, cuff_mat)
     # veins in material on shell + cuff
     segs = vein_segments(p)
     apply_veins(shell, p, segs)
@@ -2099,8 +2223,9 @@ def build(p):
         for k in range(p.scale_count):
             ang = math.radians(-75 + 150 * (k / max(1, p.scale_count - 1))
                                + (12 if row % 2 else 0))
-            y = -0.02 + math.sin(ang) * 0.47
-            z = 0.08 + math.cos(ang) * 0.34
+            cy, cz, ry, rz = wrist_profile(p, verts, x)
+            y = cy + math.sin(ang) * (ry + 0.01)
+            z = cz + math.cos(ang) * (rz + 0.01)
             sc = mesh_object(f"Scale_{row}_{k}", lv, lf, scale_mat)
             bf_tag_object(sc, "leaf", owner=BF_OWNER, component="scale")
             sc.location = (x, y, z)
@@ -2108,7 +2233,19 @@ def build(p):
             sc.rotation_euler = (ang, math.radians(-8 - 35 * p.scale_curl), 0)
     # bone wrist ribs: surface-following arcs (v1.2, no wrist spearing)
     for i in range(p.rib_count):
-        bone_rib_arc(p, (shell, cuff), i, bone_mat)
+        bone_rib_arc(p, (shell, cuff), i, bone_mat, verts)
+    # Last word on vein emission: later material creation can
+    # refresh the shell back to the vein recipe's green glow
+    # (2026-12-20 amber poke arrived green-washed). The dial
+    # the player/preset chose wins, at Blood glow strength.
+    for mat in (shell_mat, cuff_mat):
+        bsdf = next((n for n in mat.node_tree.nodes
+                     if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is not None:
+            bsdf.inputs["Emission Color"].default_value = (
+                *(c * 0.10 for c in p.mat_vein_color[:3]), 1)
+            bsdf.inputs["Emission Strength"].default_value = \
+                0.95 * p.blood_glow if p.vein_glow_on else 0.0
     tag_generated_safety_net()
     force_material_preview()
     ensure_playing()
@@ -2146,11 +2283,27 @@ _OWN_PROPS = {
                        update=schedule_rebuild),
     "cuff_length": F(name="Cuff length", default=1.05, min=0.4, max=2.0,
                        update=schedule_rebuild),
+    "wrist_width": F(name="Wrist width", default=1.0, min=0.65, max=1.35,
+                       description="Piecewide wrist width vs the original hand; shell, cuff, scales and ribs all follow",
+                       update=schedule_rebuild),
+    "wrist_thickness": F(name="Wrist thickness", default=1.0, min=0.65, max=1.35,
+                       description="Piecewide wrist thickness (back-to-palm) vs the original hand",
+                       update=schedule_rebuild),
+    "cuff_padding": F(name="Cuff padding", default=0.025, min=0.0, max=0.12,
+                       description="Room between wrist profile and cuff wall",
+                       update=schedule_rebuild),
+    "cuff_flare": F(name="Cuff flare (forearm)", default=1.08, min=0.8, max=1.45,
+                       description="How much the open cuff end widens past the wrist",
+                       update=schedule_rebuild),
     "vein_trunks": B(name="Wrist trunk bundle", default=True, update=schedule_rebuild),
     "vein_twigs": B(name="Branching twigs", default=True, update=schedule_rebuild),
     "vein_glow_on": B(name="Vein glow", default=True, update=schedule_rebuild),
     "vein_pulse": B(name="Pulse by branch depth", default=True, update=schedule_rebuild),
     "palm_bare": B(name="Palm bare", default=True, update=schedule_rebuild),
+    "palm_fade_softness": F(name="Palm fade softness", default=0.6,
+                        min=0.05, max=1.2,
+                        description="How gradually veins fade toward the palm; wider removes the pinky seam",
+                        update=schedule_rebuild),
     "vein_amount": F(name="Vein amount", default=0.85, min=0.0, max=2.0,
                        update=schedule_rebuild),
     "vein_density": F(name="Twig density", default=1.0, min=0.1, max=2.5,
@@ -2242,7 +2395,8 @@ class WEIRDGAUNTLET_PT_hand(_Panel):
     def draw(self, context):
         self.draw_props(self.layout, self.props(context),
                         ("show_hand", "finger_cutoff", "shell_inflate",
-                         "shell_chunk", "cuff_length"))
+                         "shell_chunk", "cuff_length", "wrist_width",
+                         "wrist_thickness", "cuff_padding", "cuff_flare"))
 
 class WEIRDGAUNTLET_PT_veins(_Panel):
     bl_idname = "WEIRDGAUNTLET_PT_veins"; bl_label = "Veins + Pulse"
@@ -2252,7 +2406,7 @@ class WEIRDGAUNTLET_PT_veins(_Panel):
         self.draw_props(self.layout, p,
                         ("trunk_count", "vein_wander", "vein_trunks",
                          "vein_twigs", "vein_glow_on", "vein_pulse",
-                         "palm_bare", "vein_amount", "vein_density",
+                         "palm_bare", "palm_fade_softness", "vein_amount", "vein_density",
                          "vein_relief", "branch_depth", "blood_glow",
                          "pulse_speed", "seed"))
         self.layout.operator("weird_gauntlet.play_pulse", icon='PLAY')

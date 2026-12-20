@@ -12,7 +12,10 @@ func _run() -> void:
 	get_root().add_child(bench)
 	await process_frame
 	await process_frame
-	var glb := ProjectSettings.globalize_path("res://bench/imports/weird-forge-bench.glb")
+	var piece := OS.get_environment("BF_PIECE")
+	if piece == "":
+		piece = "weird-forge"
+	var glb := ProjectSettings.globalize_path("res://bench/imports/" + piece + ".glb")
 	print("LOAD_GLB ", bench.load_glb(glb))
 	await process_frame
 	print("WIRED ", bench.wired_count)

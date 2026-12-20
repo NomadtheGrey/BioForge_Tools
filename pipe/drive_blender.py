@@ -46,11 +46,31 @@ if unknown:
     raise SystemExit(f"UNKNOWN SLIDERS in manifest: {unknown}")
 
 # --- build (the same function the Build operator calls)
-parts, stats = mod.build(props)
+# Addons differ: Forge returns (parts, stats); Gauntlet returns its
+# shell object. Accept both — stats are a receipt nicety, not a gate.
+built = mod.build(props)
+if isinstance(built, tuple) and len(built) == 2:
+    parts, stats = built
+else:
+    parts, stats = built, {}
 print("BUILD", stats)
 
-coll = bpy.data.collections[man["collection"]]
-objs = list(coll.objects)
+# Export set: a dedicated collection when the addon makes one (Forge),
+# else every object carrying the manifest's flag (Gauntlet builds into
+# the scene collection and stamps "weird_gauntlet" on its pieces —
+# the user's own scene objects never carry it). Manifest may also
+# exclude components (Gauntlet C direction: no inner hand in export).
+if man.get("collection"):
+    objs = list(bpy.data.collections[man["collection"]].objects)
+elif man.get("export_flag"):
+    objs = [ob for ob in bpy.data.objects if ob.get(man["export_flag"])]
+else:
+    raise SystemExit("manifest needs \"collection\" or \"export_flag\"")
+exclude = set(man.get("exclude_components", []))
+if exclude:
+    objs = [ob for ob in objs if ob.get("bf_component") not in exclude]
+if not objs:
+    raise SystemExit("export set is empty")
 for ob in bpy.data.objects:
     ob.select_set(ob in objs)
 bpy.context.view_layer.objects.active = objs[0] if objs else None
