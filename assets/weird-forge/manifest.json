@@ -1,0 +1,33 @@
+{
+  "addon_module": "../../addons/weird-forge/make_weird_forge.py",
+  "addon_name": "BioForge Weird Forge",
+  "addon_version_expected": "1.5.3",
+  "build_function": "build",
+  "collection": "Weird Forge",
+  "export": {
+    "export_all_vertex_colors": true,
+    "export_animations": false,
+    "export_apply": true,
+    "export_cameras": false,
+    "export_extras": true,
+    "export_format": "GLB",
+    "export_lights": true,
+    "export_vertex_color": "ACTIVE",
+    "export_yup": true,
+    "use_selection": true
+  },
+  "material_dials": {},
+  "materials_version_expected": "2.3.0",
+  "notes": "DRAFT numbers, not a taste pin. Split 38 degrees, extra moss and leaves, seam glow up.",
+  "piece": "weird-forge",
+  "scene_attr": "weird_forge",
+  "sliders": {
+    "blob_stage": 0.65,
+    "branch_gnarl": 1.2,
+    "leaf_count": 340,
+    "moss_coverage": 0.7,
+    "seam_glow": 1.4,
+    "seed": 20261220,
+    "split_angle": 38.0
+  }
+}
