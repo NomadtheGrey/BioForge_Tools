@@ -1,0 +1,70 @@
+{
+  "addon_module": "../../addons/weird-gauntlet/make_weird_gauntlet.py",
+  "addon_name": "BioForge Weird Gauntlet",
+  "addon_version_expected": "1.5.3",
+  "build_function": "build",
+  "exclude_components": [
+    "hand"
+  ],
+  "export": {
+    "export_all_vertex_colors": true,
+    "export_animations": false,
+    "export_apply": true,
+    "export_cameras": false,
+    "export_extras": true,
+    "export_format": "GLB",
+    "export_lights": true,
+    "export_vertex_color": "ACTIVE",
+    "export_yup": true,
+    "use_selection": true
+  },
+  "export_flag": "weird_gauntlet",
+  "material_dials": {
+    "mat_bark_color": [
+      0.16,
+      0.1,
+      0.06
+    ],
+    "mat_bone_color": [
+      0.55,
+      0.5,
+      0.42
+    ],
+    "mat_leaf_color": [
+      0.1,
+      0.2,
+      0.08
+    ],
+    "mat_vein_color": [
+      0.08,
+      0.45,
+      0.14
+    ]
+  },
+  "materials_version_expected": "2.3.0",
+  "notes": "Direction C keeper (Adam 2026-12-20: hollow no-arm reference). DRAFT numbers, not a taste pin: hand off and excluded from export, finger cutoff low for open caps, longer cuff, dark bark/plate material dials, plate scale rows up, bone ribs up, vein glow up.",
+  "piece": "weird-gauntlet",
+  "scene_attr": "weird_gauntlet",
+  "sliders": {
+    "blood_glow": 1.2,
+    "cuff_length": 1.25,
+    "finger_cutoff": 0.15,
+    "rib_count": 5,
+    "rib_lift": 0.03,
+    "rib_size": 1.15,
+    "scale_count": 9,
+    "scale_curl": 0.45,
+    "scale_length": 0.44,
+    "scale_overlap": 0.7,
+    "scale_rows": 6,
+    "scale_width": 0.38,
+    "seed": 20261220,
+    "shell_chunk": 0.09,
+    "shell_inflate": 0.1,
+    "show_hand": false,
+    "trunk_count": 7,
+    "vein_amount": 0.55,
+    "vein_wander": 1.15
+  },
+  "verdict": "keeper"
+}
