@@ -1,0 +1,1037 @@
+{
+  "schema": "bioforge-asset-sidecar/1-DRAFT",
+  "piece": "weird-goggles",
+  "addon": {
+    "name": "BioForge Weird Goggles",
+    "version": "0.1.0",
+    "materials_version": "2.3.0",
+    "source_file": "../../addons/weird-goggles/make_weird_goggles.py",
+    "source_sha256": "ff46033774e380091ac8b978462e6bcfbd6eddbce3f2cb1d697456519817879a"
+  },
+  "sliders_applied": {
+    "arm_length": {
+      "plain_word": "Loupe arm length",
+      "value": 1.0,
+      "default": 1.0
+    },
+    "bridge_arch": {
+      "plain_word": "Bridge arch",
+      "value": 1.0,
+      "default": 1.0
+    },
+    "cup_depth": {
+      "plain_word": "Cup depth (m)",
+      "value": 0.03500000014901161,
+      "default": 0.03500000014901161
+    },
+    "face_width": {
+      "plain_word": "Face width (across cups, m)",
+      "value": 0.15000000596046448,
+      "default": 0.15000000596046448
+    },
+    "glow_brightness": {
+      "plain_word": "Glow brightness",
+      "value": 0.6000000238418579,
+      "default": 0.6000000238418579
+    },
+    "hinge_lift": {
+      "plain_word": "Hinge lift above rim",
+      "value": 1.0,
+      "default": 1.0
+    },
+    "lashing_count": {
+      "plain_word": "Lashings per side",
+      "value": 3,
+      "default": 3
+    },
+    "lens_clarity": {
+      "plain_word": "Lens clarity (see-through)",
+      "value": 0.6499999761581421,
+      "default": 0.6499999761581421
+    },
+    "lens_dome": {
+      "plain_word": "Lens dome (bulge)",
+      "value": 1.0,
+      "default": 1.0
+    },
+    "lens_glow": {
+      "plain_word": "Lens glow",
+      "value": 0.4000000059604645,
+      "default": 0.4000000059604645
+    },
+    "lens_size": {
+      "plain_word": "Lens size",
+      "value": 1.0,
+      "default": 1.0
+    },
+    "loupe_count": {
+      "plain_word": "Loupe count (upgrade growth)",
+      "value": 2,
+      "default": 1
+    },
+    "loupe_dome": {
+      "plain_word": "Loupe dome (flat to bulgy)",
+      "value": 0.11999999731779099,
+      "default": 0.15000000596046448
+    },
+    "loupe_flip": {
+      "plain_word": "Loupe flip (down to raised)",
+      "value": 0.699999988079071,
+      "default": 0.6499999761581421
+    },
+    "loupe_on_right": {
+      "plain_word": "Loupe on right eye",
+      "value": true,
+      "default": true
+    },
+    "loupe_ring_flat": {
+      "plain_word": "Loupe ring flatness (band to donut)",
+      "value": 0.41999998688697815,
+      "default": 0.41999998688697815
+    },
+    "loupe_size": {
+      "plain_word": "Loupe size",
+      "value": 1.0,
+      "default": 1.0
+    },
+    "rib_count": {
+      "plain_word": "Bark rib count",
+      "value": 12,
+      "default": 12
+    },
+    "right_lens_bigger": {
+      "plain_word": "Right lens bigger (B upgrade)",
+      "value": 1.149999976158142,
+      "default": 1.0
+    },
+    "seed": {
+      "plain_word": "Seed",
+      "value": 20261220,
+      "default": 20261220
+    },
+    "strand_count": {
+      "plain_word": "Strap strands",
+      "value": 2,
+      "default": 2
+    },
+    "trim_thickness": {
+      "plain_word": "Glow trim thickness",
+      "value": 1.0,
+      "default": 1.0
+    },
+    "trim_wander": {
+      "plain_word": "Trim wander (windy)",
+      "value": 1.0,
+      "default": 1.0
+    },
+    "vein_count": {
+      "plain_word": "Vein waves around rim",
+      "value": 7,
+      "default": 7
+    },
+    "mat_bark_color": {
+      "plain_word": "Bark / rootwood colour",
+      "value": [
+        0.20000000298023224,
+        0.12999999523162842,
+        0.07999999821186066
+      ],
+      "default": 0.0
+    },
+    "mat_bone_color": {
+      "plain_word": "Bone (satin) colour",
+      "value": [
+        0.7200000286102295,
+        0.6499999761581421,
+        0.5
+      ],
+      "default": 0.0
+    },
+    "mat_carapace_color": {
+      "plain_word": "Carapace (glossy shell) colour",
+      "value": [
+        0.1599999964237213,
+        0.029999999329447746,
+        0.009999999776482582
+      ],
+      "default": 0.0
+    },
+    "mat_resin_color": {
+      "plain_word": "Resin (translucent) colour",
+      "value": [
+        0.8500000238418579,
+        0.44999998807907104,
+        0.07999999821186066
+      ],
+      "default": 0.0
+    },
+    "mat_vein_color": {
+      "plain_word": "Vein glow colour",
+      "value": [
+        0.8500000238418579,
+        0.3799999952316284,
+        0.07999999821186066
+      ],
+      "default": 0.0
+    },
+    "mat_vine_color": {
+      "plain_word": "Vine colour",
+      "value": [
+        0.23999999463558197,
+        0.30000001192092896,
+        0.12999999523162842
+      ],
+      "default": 0.0
+    }
+  },
+  "build_stats": {
+    "pieces": {
+      "cups": 7,
+      "lenses": 3,
+      "bridge": 3,
+      "strap": 2,
+      "lashings": 3,
+      "trim": 3,
+      "loupe": 9
+    },
+    "face_width_m": 0.15,
+    "lens_diameter_m": 0.0555,
+    "loupe_count": 2
+  },
+  "parts": [
+    {
+      "name": "Goggles_Bridge",
+      "type": "MESH",
+      "bf_component": "bridge",
+      "bf_feel": "hard",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_goggles",
+      "verts": 106,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_BridgeBone"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0177,
+          -0.0232,
+          -0.0042
+        ],
+        "max_m": [
+          0.0147,
+          -0.0131,
+          0.0112
+        ],
+        "size_m": [
+          0.0324,
+          0.0101,
+          0.0154
+        ]
+      }
+    },
+    {
+      "name": "Goggles_CupRibs_L",
+      "type": "MESH",
+      "bf_component": "cup_rib",
+      "bf_feel": "barky",
+      "bf_recipe": "bark",
+      "bf_owner": "weird_goggles",
+      "verts": 312,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_CupBark"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.067,
+          -0.018,
+          -0.0298
+        ],
+        "max_m": [
+          -0.0035,
+          0.0131,
+          0.0298
+        ],
+        "size_m": [
+          0.0635,
+          0.0311,
+          0.0595
+        ]
+      }
+    },
+    {
+      "name": "Goggles_CupRibs_R",
+      "type": "MESH",
+      "bf_component": "cup_rib",
+      "bf_feel": "barky",
+      "bf_recipe": "bark",
+      "bf_owner": "weird_goggles",
+      "verts": 312,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_CupBark"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0009,
+          -0.018,
+          -0.0339
+        ],
+        "max_m": [
+          0.0714,
+          0.0131,
+          0.0339
+        ],
+        "size_m": [
+          0.0723,
+          0.0312,
+          0.0678
+        ]
+      }
+    },
+    {
+      "name": "Goggles_CupRim_L",
+      "type": "MESH",
+      "bf_component": "cup_rim",
+      "bf_feel": "glossy",
+      "bf_recipe": "carapace",
+      "bf_owner": "weird_goggles",
+      "verts": 452,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_CupRim"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0676,
+          -0.0245,
+          -0.0306
+        ],
+        "max_m": [
+          -0.0029,
+          -0.0175,
+          0.0306
+        ],
+        "size_m": [
+          0.0646,
+          0.007,
+          0.0612
+        ]
+      }
+    },
+    {
+      "name": "Goggles_CupRim_R",
+      "type": "MESH",
+      "bf_component": "cup_rim",
+      "bf_feel": "glossy",
+      "bf_recipe": "carapace",
+      "bf_owner": "weird_goggles",
+      "verts": 452,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_CupRim"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0014,
+          -0.0245,
+          -0.0347
+        ],
+        "max_m": [
+          0.0719,
+          -0.0175,
+          0.0347
+        ],
+        "size_m": [
+          0.0733,
+          0.007,
+          0.0694
+        ]
+      }
+    },
+    {
+      "name": "Goggles_Cup_L",
+      "type": "MESH",
+      "bf_component": "eye_cup",
+      "bf_feel": "barky",
+      "bf_recipe": "bark",
+      "bf_owner": "weird_goggles",
+      "verts": 240,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_CupBark"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0652,
+          -0.02,
+          -0.0277
+        ],
+        "max_m": [
+          -0.0058,
+          0.015,
+          0.0281
+        ],
+        "size_m": [
+          0.0594,
+          0.035,
+          0.0558
+        ]
+      }
+    },
+    {
+      "name": "Goggles_Cup_R",
+      "type": "MESH",
+      "bf_component": "eye_cup",
+      "bf_feel": "barky",
+      "bf_recipe": "bark",
+      "bf_owner": "weird_goggles",
+      "verts": 240,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_CupBark"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          0.001,
+          -0.02,
+          -0.0325
+        ],
+        "max_m": [
+          0.0693,
+          0.015,
+          0.0317
+        ],
+        "size_m": [
+          0.0683,
+          0.035,
+          0.0642
+        ]
+      }
+    },
+    {
+      "name": "Goggles_GlowTrim_L",
+      "type": "MESH",
+      "bf_component": "glow_trim",
+      "bf_feel": "glow",
+      "bf_recipe": "vein",
+      "bf_owner": "weird_goggles",
+      "verts": 572,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_GlowTrim"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0675,
+          -0.0258,
+          -0.0308
+        ],
+        "max_m": [
+          -0.003,
+          -0.0232,
+          0.0292
+        ],
+        "size_m": [
+          0.0644,
+          0.0026,
+          0.06
+        ]
+      }
+    },
+    {
+      "name": "Goggles_GlowTrim_R",
+      "type": "MESH",
+      "bf_component": "glow_trim",
+      "bf_feel": "glow",
+      "bf_recipe": "vein",
+      "bf_owner": "weird_goggles",
+      "verts": 572,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_GlowTrim"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0019,
+          -0.0258,
+          -0.0341
+        ],
+        "max_m": [
+          0.0714,
+          -0.0232,
+          0.035
+        ],
+        "size_m": [
+          0.0733,
+          0.0026,
+          0.0691
+        ]
+      }
+    },
+    {
+      "name": "Goggles_LashingKnots",
+      "type": "MESH",
+      "bf_component": "lashing_knot",
+      "bf_feel": "sinewy",
+      "bf_recipe": "vine",
+      "bf_owner": "weird_goggles",
+      "verts": 600,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_Lashing"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0754,
+          -0.008,
+          0.0055
+        ],
+        "max_m": [
+          0.0798,
+          0.0,
+          0.0125
+        ],
+        "size_m": [
+          0.1551,
+          0.008,
+          0.007
+        ]
+      }
+    },
+    {
+      "name": "Goggles_Lashings",
+      "type": "MESH",
+      "bf_component": "lashing",
+      "bf_feel": "sinewy",
+      "bf_recipe": "vine",
+      "bf_owner": "weird_goggles",
+      "verts": 624,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_Lashing"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0782,
+          -0.0043,
+          -0.0101
+        ],
+        "max_m": [
+          0.0826,
+          0.0163,
+          0.0101
+        ],
+        "size_m": [
+          0.1607,
+          0.0206,
+          0.0201
+        ]
+      }
+    },
+    {
+      "name": "Goggles_Lens_L",
+      "type": "MESH",
+      "bf_component": "lens",
+      "bf_feel": "glossy",
+      "bf_recipe": "resin",
+      "bf_owner": "weird_goggles",
+      "verts": 308,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_LensResin"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0622,
+          -0.03,
+          -0.0253
+        ],
+        "max_m": [
+          -0.0083,
+          -0.012,
+          0.0253
+        ],
+        "size_m": [
+          0.0538,
+          0.018,
+          0.0506
+        ]
+      }
+    },
+    {
+      "name": "Goggles_Lens_R",
+      "type": "MESH",
+      "bf_component": "lens",
+      "bf_feel": "glossy",
+      "bf_recipe": "resin",
+      "bf_owner": "weird_goggles",
+      "verts": 308,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_LensResin"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          0.0043,
+          -0.03,
+          -0.0291
+        ],
+        "max_m": [
+          0.0662,
+          -0.012,
+          0.0291
+        ],
+        "size_m": [
+          0.0619,
+          0.018,
+          0.0582
+        ]
+      }
+    },
+    {
+      "name": "Goggles_LoupeArm_1",
+      "type": "MESH",
+      "bf_component": "loupe_arm",
+      "bf_feel": "hard",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_goggles",
+      "verts": 26,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_LoupeBone"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0028,
+          -0.0115,
+          -0.0342
+        ],
+        "max_m": [
+          0.0028,
+          0.0027,
+          0.0006
+        ],
+        "size_m": [
+          0.0056,
+          0.0142,
+          0.0347
+        ]
+      }
+    },
+    {
+      "name": "Goggles_LoupeArm_2",
+      "type": "MESH",
+      "bf_component": "loupe_arm",
+      "bf_feel": "hard",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_goggles",
+      "verts": 26,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_LoupeBone"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0028,
+          -0.0201,
+          -0.0316
+        ],
+        "max_m": [
+          0.0028,
+          0.0026,
+          0.0012
+        ],
+        "size_m": [
+          0.0056,
+          0.0226,
+          0.0327
+        ]
+      }
+    },
+    {
+      "name": "Goggles_LoupeHinge",
+      "type": "EMPTY",
+      "bf_component": "loupe_arm",
+      "bf_feel": "hard",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_goggles",
+      "verts": null,
+      "color_attrs": [],
+      "materials": [],
+      "bbox_blender_zup_m": null
+    },
+    {
+      "name": "Goggles_LoupeKnuckles",
+      "type": "MESH",
+      "bf_component": "loupe_hinge",
+      "bf_feel": "hard",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_goggles",
+      "verts": 54,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_LoupeBone"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.015,
+          -0.0038,
+          -0.0038
+        ],
+        "max_m": [
+          0.015,
+          0.0038,
+          0.0038
+        ],
+        "size_m": [
+          0.03,
+          0.0076,
+          0.0076
+        ]
+      }
+    },
+    {
+      "name": "Goggles_LoupeLens_1",
+      "type": "MESH",
+      "bf_component": "loupe_lens",
+      "bf_feel": "glossy",
+      "bf_recipe": "resin",
+      "bf_owner": "weird_goggles",
+      "verts": 216,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_LoupeLens"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0197,
+          -0.0105,
+          -0.0717
+        ],
+        "max_m": [
+          0.0197,
+          -0.0096,
+          -0.0323
+        ],
+        "size_m": [
+          0.0395,
+          0.0009,
+          0.0395
+        ]
+      }
+    },
+    {
+      "name": "Goggles_LoupeLens_2",
+      "type": "MESH",
+      "bf_component": "loupe_lens",
+      "bf_feel": "glossy",
+      "bf_recipe": "resin",
+      "bf_owner": "weird_goggles",
+      "verts": 216,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_LoupeLens"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0166,
+          -0.0195,
+          -0.0626
+        ],
+        "max_m": [
+          0.0166,
+          -0.0186,
+          -0.0294
+        ],
+        "size_m": [
+          0.0332,
+          0.0009,
+          0.0332
+        ]
+      }
+    },
+    {
+      "name": "Goggles_LoupeRing_1",
+      "type": "MESH",
+      "bf_component": "loupe_ring",
+      "bf_feel": "glossy",
+      "bf_recipe": "carapace",
+      "bf_owner": "weird_goggles",
+      "verts": 452,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_LoupeRing"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0235,
+          -0.0111,
+          -0.0755
+        ],
+        "max_m": [
+          0.0235,
+          -0.0089,
+          -0.0285
+        ],
+        "size_m": [
+          0.0469,
+          0.0022,
+          0.0469
+        ]
+      }
+    },
+    {
+      "name": "Goggles_LoupeRing_2",
+      "type": "MESH",
+      "bf_component": "loupe_ring",
+      "bf_feel": "glossy",
+      "bf_recipe": "carapace",
+      "bf_owner": "weird_goggles",
+      "verts": 452,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_LoupeRing"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0201,
+          -0.0201,
+          -0.0661
+        ],
+        "max_m": [
+          0.0201,
+          -0.0179,
+          -0.0259
+        ],
+        "size_m": [
+          0.0402,
+          0.0022,
+          0.0402
+        ]
+      }
+    },
+    {
+      "name": "Goggles_NosePads",
+      "type": "MESH",
+      "bf_component": "nose_pad",
+      "bf_feel": "soft",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_goggles",
+      "verts": 600,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_BridgeBone"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0196,
+          -0.004,
+          -0.0217
+        ],
+        "max_m": [
+          0.0164,
+          0.014,
+          -0.0017
+        ],
+        "size_m": [
+          0.036,
+          0.018,
+          0.02
+        ]
+      }
+    },
+    {
+      "name": "Goggles_Strap",
+      "type": "MESH",
+      "bf_component": "strap",
+      "bf_feel": "sinewy",
+      "bf_recipe": "vine",
+      "bf_owner": "weird_goggles",
+      "verts": 518,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Goggles_StrapVine"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.0828,
+          -0.0097,
+          -0.026
+        ],
+        "max_m": [
+          0.0828,
+          0.1392,
+          0.006
+        ],
+        "size_m": [
+          0.1656,
+          0.1489,
+          0.032
+        ]
+      }
+    },
+    {
+      "name": "Goggles_bridge_root",
+      "type": "EMPTY",
+      "bf_component": "bridge",
+      "bf_feel": "hard",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_goggles",
+      "verts": null,
+      "color_attrs": [],
+      "materials": [],
+      "bbox_blender_zup_m": null
+    },
+    {
+      "name": "Goggles_cups_root",
+      "type": "EMPTY",
+      "bf_component": "eye_cup",
+      "bf_feel": "barky",
+      "bf_recipe": "bark",
+      "bf_owner": "weird_goggles",
+      "verts": null,
+      "color_attrs": [],
+      "materials": [],
+      "bbox_blender_zup_m": null
+    },
+    {
+      "name": "Goggles_lashings_root",
+      "type": "EMPTY",
+      "bf_component": "lashing",
+      "bf_feel": "sinewy",
+      "bf_recipe": "vine",
+      "bf_owner": "weird_goggles",
+      "verts": null,
+      "color_attrs": [],
+      "materials": [],
+      "bbox_blender_zup_m": null
+    },
+    {
+      "name": "Goggles_lenses_root",
+      "type": "EMPTY",
+      "bf_component": "lens",
+      "bf_feel": "glossy",
+      "bf_recipe": "resin",
+      "bf_owner": "weird_goggles",
+      "verts": null,
+      "color_attrs": [],
+      "materials": [],
+      "bbox_blender_zup_m": null
+    },
+    {
+      "name": "Goggles_loupe_root",
+      "type": "EMPTY",
+      "bf_component": "loupe_arm",
+      "bf_feel": "hard",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_goggles",
+      "verts": null,
+      "color_attrs": [],
+      "materials": [],
+      "bbox_blender_zup_m": null
+    },
+    {
+      "name": "Goggles_strap_root",
+      "type": "EMPTY",
+      "bf_component": "strap",
+      "bf_feel": "sinewy",
+      "bf_recipe": "vine",
+      "bf_owner": "weird_goggles",
+      "verts": null,
+      "color_attrs": [],
+      "materials": [],
+      "bbox_blender_zup_m": null
+    },
+    {
+      "name": "Goggles_trim_root",
+      "type": "EMPTY",
+      "bf_component": "glow_trim",
+      "bf_feel": "glow",
+      "bf_recipe": "vein",
+      "bf_owner": "weird_goggles",
+      "verts": null,
+      "color_attrs": [],
+      "materials": [],
+      "bbox_blender_zup_m": null
+    }
+  ],
+  "overall_bbox_blender_zup_m": {
+    "min_m": [
+      -0.0828,
+      -0.03,
+      -0.0755
+    ],
+    "max_m": [
+      0.0828,
+      0.1392,
+      0.035
+    ],
+    "size_m": [
+      0.1656,
+      0.1692,
+      0.1105
+    ]
+  },
+  "export_settings": {
+    "export_all_vertex_colors": true,
+    "export_animations": false,
+    "export_apply": true,
+    "export_cameras": false,
+    "export_extras": true,
+    "export_format": "GLB",
+    "export_lights": true,
+    "export_vertex_color": "ACTIVE",
+    "export_yup": true,
+    "use_selection": true
+  },
+  "glb": {
+    "file": "weird-goggles.glb",
+    "bytes": 364624,
+    "sha256": "df4b1fbce3a20cd86a93deef5709a3f0ef762582d270176053d0d8a387135e7a"
+  }
+}

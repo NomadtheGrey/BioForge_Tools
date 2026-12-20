@@ -358,8 +358,10 @@ func _frame(bounds: AABB) -> void:
 	if bounds.size.length() <= 0.0:
 		return
 	_target = bounds.get_center()
-	_dist = clampf(bounds.size.length() * 1.15, 2.5, 30.0)
-	_human.position.x = bounds.position.x - 0.8
+	# Min distance low enough for worn pieces (goggles ~0.17 m):
+	# at the old 2.5 m floor they framed as a speck beside the human.
+	_dist = clampf(bounds.size.length() * 1.15, 0.35, 30.0)
+	_human.position.x = bounds.position.x - clampf(bounds.size.x * 0.6, 0.25, 0.8)
 	_update_camera()
 
 func _find_animation() -> void:
