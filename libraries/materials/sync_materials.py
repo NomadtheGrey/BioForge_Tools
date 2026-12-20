@@ -14,6 +14,7 @@ ADDONS = [
     HERE.parent.parent / "addons/weird-overgrowth/make_weird_overgrowth.py",
     HERE.parent.parent / "addons/weird-forge/make_weird_forge.py",
     HERE.parent.parent / "addons/weird-homestead/make_weird_homestead.py",
+    HERE.parent.parent / "addons/weird-storage-pod/make_weird_storage_pod.py",
 ]
 BEGIN = "# === BIOFORGE MATERIALS BEGIN (synced from bioforge_materials.py; edit there) ==="
 END = "# === BIOFORGE MATERIALS END ==="

@@ -31,6 +31,9 @@ ADDONS = {
     "bioforge-weird-critter-addon.zip": (
         "addons/weird-critter/make_weird_critter.py",
         "bioforge_weird_critter.py"),
+    "bioforge-weird-storage-pod-addon.zip": (
+        "addons/weird-storage-pod/make_weird_storage_pod.py",
+        "bioforge_weird_storage_pod.py"),
     "bioforge-genre-reroll-addon.zip": (
         "addons/genre-reroll/make_genre_reroll.py",
         "bioforge_genre_reroll.py"),
