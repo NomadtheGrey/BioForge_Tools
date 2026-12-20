@@ -1,0 +1,545 @@
+{
+  "schema": "bioforge-asset-sidecar/1-DRAFT",
+  "piece": "weird-forge",
+  "addon": {
+    "name": "BioForge Weird Forge",
+    "version": "1.5.3",
+    "materials_version": "2.3.0",
+    "source_file": "../../addons/weird-forge/make_weird_forge.py",
+    "source_sha256": "a88b521636e553b0a53d3a985307da99abb41f1482600550da2a81a155839c3c"
+  },
+  "sliders_applied": {
+    "blob_stage": {
+      "plain_word": "Growth stage",
+      "value": 0.6499999761581421,
+      "default": 0.550000011920929
+    },
+    "branch_gnarl": {
+      "plain_word": "Branch gnarl",
+      "value": 1.2000000476837158,
+      "default": 1.0
+    },
+    "leaf_count": {
+      "plain_word": "Leaf count",
+      "value": 340,
+      "default": 260
+    },
+    "moss_coverage": {
+      "plain_word": "Moss coverage",
+      "value": 0.699999988079071,
+      "default": 0.550000011920929
+    },
+    "seam_glow": {
+      "plain_word": "Seam glow",
+      "value": 1.399999976158142,
+      "default": 1.0
+    },
+    "seed": {
+      "plain_word": "Seed",
+      "value": 20261220,
+      "default": 20261216
+    },
+    "split_angle": {
+      "plain_word": "Split angle",
+      "value": 38.0,
+      "default": 22.0
+    }
+  },
+  "build_stats": "Weird Forge grown: 15 parts, moss 251, leaves 340, thorns 112, split 38\u00b0 \u2014 seam pulse playing",
+  "parts": [
+    {
+      "name": "Forge_BonePegs",
+      "type": "MESH",
+      "bf_component": "peg",
+      "bf_feel": "hard",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_forge",
+      "verts": 1238,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Bone"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -1.1457,
+          -0.8722,
+          0.5405
+        ],
+        "max_m": [
+          1.0949,
+          0.8437,
+          1.4915
+        ],
+        "size_m": [
+          2.2405,
+          1.716,
+          0.951
+        ]
+      }
+    },
+    {
+      "name": "Forge_Branches",
+      "type": "MESH",
+      "bf_component": "branch",
+      "bf_feel": "barky",
+      "bf_recipe": "bark",
+      "bf_owner": "weird_forge",
+      "verts": 6894,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Branch"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -1.135,
+          -0.9926,
+          -0.1114
+        ],
+        "max_m": [
+          1.3814,
+          0.8613,
+          2.7342
+        ],
+        "size_m": [
+          2.5164,
+          1.8539,
+          2.8456
+        ]
+      }
+    },
+    {
+      "name": "Forge_ChamberLight",
+      "type": "LIGHT",
+      "bf_component": "light",
+      "bf_feel": "glow",
+      "bf_recipe": "vein",
+      "bf_owner": "weird_forge",
+      "verts": null,
+      "color_attrs": [],
+      "materials": [],
+      "bbox_blender_zup_m": null
+    },
+    {
+      "name": "Forge_ChamberShell",
+      "type": "MESH",
+      "bf_component": "chamber",
+      "bf_feel": "glossy",
+      "bf_recipe": "carapace",
+      "bf_owner": "weird_forge",
+      "verts": 4416,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_ChamberShell"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.4436,
+          -0.4349,
+          1.0891
+        ],
+        "max_m": [
+          0.4415,
+          0.4945,
+          2.1222
+        ],
+        "size_m": [
+          0.8852,
+          0.9294,
+          1.0331
+        ]
+      }
+    },
+    {
+      "name": "Forge_GrowthBlob",
+      "type": "MESH",
+      "bf_component": "blob",
+      "bf_feel": "glorpy",
+      "bf_recipe": "membrane",
+      "bf_owner": "weird_forge",
+      "verts": 1498,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_GrowthBlob"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.1636,
+          -0.1689,
+          1.4174
+        ],
+        "max_m": [
+          0.1619,
+          0.1603,
+          1.7438
+        ],
+        "size_m": [
+          0.3255,
+          0.3292,
+          0.3264
+        ]
+      }
+    },
+    {
+      "name": "Forge_Leaves",
+      "type": "MESH",
+      "bf_component": "leaf",
+      "bf_feel": "soft",
+      "bf_recipe": "leaf",
+      "bf_owner": "weird_forge",
+      "verts": 7140,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Leaf"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -1.4423,
+          -1.3382,
+          -0.0685
+        ],
+        "max_m": [
+          1.4536,
+          1.0564,
+          2.7037
+        ],
+        "size_m": [
+          2.896,
+          2.3946,
+          2.7721
+        ]
+      }
+    },
+    {
+      "name": "Forge_MembraneBed",
+      "type": "MESH",
+      "bf_component": "membrane_bed",
+      "bf_feel": "glorpy",
+      "bf_recipe": "membrane",
+      "bf_owner": "weird_forge",
+      "verts": 952,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_MembraneBed"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.3864,
+          -0.3864,
+          1.4083
+        ],
+        "max_m": [
+          0.3864,
+          0.3864,
+          1.5467
+        ],
+        "size_m": [
+          0.7728,
+          0.7728,
+          0.1385
+        ]
+      }
+    },
+    {
+      "name": "Forge_Moss",
+      "type": "MESH",
+      "bf_component": "moss",
+      "bf_feel": "soft",
+      "bf_recipe": "moss",
+      "bf_owner": "weird_forge",
+      "verts": 8534,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Moss"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -1.307,
+          -1.1343,
+          -0.124
+        ],
+        "max_m": [
+          1.1685,
+          1.0855,
+          2.6562
+        ],
+        "size_m": [
+          2.4755,
+          2.2198,
+          2.7802
+        ]
+      }
+    },
+    {
+      "name": "Forge_Resin",
+      "type": "MESH",
+      "bf_component": "sac",
+      "bf_feel": "glorpy",
+      "bf_recipe": "resin",
+      "bf_owner": "weird_forge",
+      "verts": 2080,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Resin"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.7033,
+          -0.5028,
+          0.5932
+        ],
+        "max_m": [
+          0.6747,
+          0.4294,
+          0.8789
+        ],
+        "size_m": [
+          1.378,
+          0.9321,
+          0.2857
+        ]
+      }
+    },
+    {
+      "name": "Forge_Roots",
+      "type": "MESH",
+      "bf_component": "root",
+      "bf_feel": "barky",
+      "bf_recipe": "bark",
+      "bf_owner": "weird_forge",
+      "verts": 11592,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Root"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -1.6214,
+          -1.397,
+          -0.035
+        ],
+        "max_m": [
+          1.5656,
+          1.4643,
+          0.4917
+        ],
+        "size_m": [
+          3.187,
+          2.8612,
+          0.5267
+        ]
+      }
+    },
+    {
+      "name": "Forge_SeamGlow",
+      "type": "MESH",
+      "bf_component": "seam",
+      "bf_feel": "glow",
+      "bf_recipe": "vein",
+      "bf_owner": "weird_forge",
+      "verts": 448,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_SeamGlow"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.4299,
+          -0.4299,
+          1.4677
+        ],
+        "max_m": [
+          0.4299,
+          0.4299,
+          1.4833
+        ],
+        "size_m": [
+          0.8598,
+          0.8598,
+          0.0156
+        ]
+      }
+    },
+    {
+      "name": "Forge_Tendons",
+      "type": "MESH",
+      "bf_component": "tendon",
+      "bf_feel": "sinewy",
+      "bf_recipe": "vine",
+      "bf_owner": "weird_forge",
+      "verts": 1411,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Tendon"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.8895,
+          -0.4081,
+          1.053
+        ],
+        "max_m": [
+          0.8895,
+          0.3974,
+          1.8823
+        ],
+        "size_m": [
+          1.7791,
+          0.8055,
+          0.8293
+        ]
+      }
+    },
+    {
+      "name": "Forge_Thorns",
+      "type": "MESH",
+      "bf_component": "thorn",
+      "bf_feel": "hard",
+      "bf_recipe": "bone",
+      "bf_owner": "weird_forge",
+      "verts": 1456,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Thorn"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -1.4208,
+          -1.1482,
+          -0.0231
+        ],
+        "max_m": [
+          1.2779,
+          0.9391,
+          2.5581
+        ],
+        "size_m": [
+          2.6987,
+          2.0873,
+          2.5812
+        ]
+      }
+    },
+    {
+      "name": "Forge_Vines",
+      "type": "MESH",
+      "bf_component": "vine",
+      "bf_feel": "sinewy",
+      "bf_recipe": "vine",
+      "bf_owner": "weird_forge",
+      "verts": 5658,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Vine"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -1.1163,
+          -0.8692,
+          0.0313
+        ],
+        "max_m": [
+          1.0875,
+          0.8624,
+          2.1954
+        ],
+        "size_m": [
+          2.2039,
+          1.7316,
+          2.1641
+        ]
+      }
+    },
+    {
+      "name": "Forge_Worktop",
+      "type": "MESH",
+      "bf_component": "worktop",
+      "bf_feel": "glossy",
+      "bf_recipe": "carapace",
+      "bf_owner": "weird_forge",
+      "verts": 4580,
+      "color_attrs": [
+        "Col"
+      ],
+      "materials": [
+        "Forge_Carapace"
+      ],
+      "bbox_blender_zup_m": {
+        "min_m": [
+          -0.8681,
+          -0.6244,
+          0.8002
+        ],
+        "max_m": [
+          0.8787,
+          0.643,
+          2.1354
+        ],
+        "size_m": [
+          1.7468,
+          1.2673,
+          1.3352
+        ]
+      }
+    }
+  ],
+  "overall_bbox_blender_zup_m": {
+    "min_m": [
+      -1.6214,
+      -1.397,
+      -0.124
+    ],
+    "max_m": [
+      1.5656,
+      1.4643,
+      2.7342
+    ],
+    "size_m": [
+      3.187,
+      2.8613,
+      2.8582
+    ]
+  },
+  "export_settings": {
+    "export_all_vertex_colors": true,
+    "export_animations": false,
+    "export_apply": true,
+    "export_cameras": false,
+    "export_extras": true,
+    "export_format": "GLB",
+    "export_lights": true,
+    "export_vertex_color": "ACTIVE",
+    "export_yup": true,
+    "use_selection": true
+  },
+  "glb": {
+    "file": "weird-forge.glb",
+    "bytes": 2700068,
+    "sha256": "9829f0f65210456e3328ee9baa1b93f63e68fdb0f45ac1b2f750fb435e2bf553"
+  }
+}
