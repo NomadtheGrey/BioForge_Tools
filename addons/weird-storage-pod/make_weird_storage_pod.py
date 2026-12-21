@@ -1,4 +1,10 @@
-# BioForge Weird Storage Pod -- Blender addon v0.1.0 (proof)
+# BioForge Weird Storage Pod -- Blender addon v0.2.0 (organic pass)
+# v0.2.0 (Adam, 2026-12-20): every piece more organic -- irregular/
+# asymmetric forms, woven variation + stray strands, shell ribs/
+# growth rings/bumps, sac veins/bulge, resin drips/blobs, lashing
+# twist/knot loops/tails, branch taper/root toes/knots, lumpy glow
+# core with satellites/tendrils. Per-piece "Organic amount" slider
+# (0 = proof-clean, 1.5 = full gnarl); datums/mating untouched.
 # Adam mashup #4 (2026-12-20): woven nest cradle + clam shell top/bottom
 # + stomach sac membrane, resin seal, lashings, glow core, branch
 # supports. Piecewise on purpose: each of the 8 pieces builds alone in
@@ -20,7 +26,7 @@ from bpy_extras.io_utils import ExportHelper
 bl_info = {
     "name": "BioForge Weird Storage Pod",
     "author": "BioForge Tools",
-    "version": (0, 1, 0),
+    "version": (0, 2, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Storage Pod",
     "description": "Piecewise grown storage pod: branch supports, woven "
@@ -1125,7 +1131,7 @@ def bf_draw_materials(layout, props, recipes=None, owner="", context=None,
 # === BIOFORGE MATERIALS END ===
 
 BF_OWNER = "weird_storage_pod"
-POD_VERSION = "0.1.0"
+POD_VERSION = "0.2.0"
 
 # piece key -> (collection, component, feels, recipe, material name)
 PIECES = {
@@ -1221,8 +1227,25 @@ def _variation(seed=0, amount=0.16):
     return shade
 
 
-def tube(points, radius, sides=8, taper=1.0):
-    """Tube along a 3D path. Returns (verts, faces), capped ends."""
+def _noise(a, z, seed=0.0):
+    """Deterministic multi-frequency organic noise, roughly -1..1."""
+    return (0.55 * math.sin(a * 3.0 + seed + z * 5.0)
+            + 0.30 * math.sin(a * 7.0 - seed * 1.7 + z * 11.0)
+            + 0.15 * math.sin(a * 13.0 + seed * 3.1 - z * 23.0))
+
+
+def _band_shade(seed=0, amount=0.16, bands=26.0):
+    """Variation + growth-ring banding by height (shells)."""
+    base = _variation(seed, amount)
+    def shade(v, i):
+        return base(v, i) * (1.0 + 0.13 * math.sin(v[2] * bands + seed))
+    return shade
+
+
+def tube(points, radius, sides=8, taper=1.0, lump=0.0, seed=0.0):
+    """Tube along a 3D path. Returns (verts, faces), capped ends.
+    lump > 0: radius swells/necks along the path and around it, so
+    strands read grown, not extruded."""
     verts, faces = [], []
     n = len(points)
     for i, pt in enumerate(points):
@@ -1244,11 +1267,16 @@ def tube(points, radius, sides=8, taper=1.0):
                 side[2] * tang[0] - side[0] * tang[2],
                 side[0] * tang[1] - side[1] * tang[0]]
         r = radius * (1.0 + (taper - 1.0) * (i / max(1, n - 1)))
+        if lump:
+            r *= 1.0 + lump * 0.22 * math.sin(i * 1.9 + seed) \
+                + lump * 0.10 * math.sin(i * 4.7 - seed)
         for j in range(sides):
             a = 2 * math.pi * j / sides
             d = [side[k] * math.cos(a) + norm[k] * math.sin(a)
                  for k in range(3)]
-            verts.append(tuple(pt[k] + d[k] * r for k in range(3)))
+            rr = r * (1.0 + lump * 0.14
+                      * math.sin(a * 3.0 + i * 1.3 + seed)) if lump else r
+            verts.append(tuple(pt[k] + d[k] * rr for k in range(3)))
     for i in range(n - 1):
         for j in range(sides):
             j2 = (j + 1) % sides
@@ -1273,7 +1301,8 @@ def merge(parts):
     return verts, faces
 
 
-def lathe(profile, segments=40, lopsided=0.0, wrinkle=0.0, seed=0):
+def lathe(profile, segments=40, lopsided=0.0, wrinkle=0.0, seed=0,
+          organic=0.0):
     """Surface of revolution. profile = [(radius, z), ...] bottom-up.
     Open surface; give it a closed-ish profile for solid reads."""
     verts, faces = [], []
@@ -1283,7 +1312,15 @@ def lathe(profile, segments=40, lopsided=0.0, wrinkle=0.0, seed=0):
             rr = r * (1.0 + lopsided * math.cos(a - 0.7))
             if wrinkle:
                 rr *= 1.0 + wrinkle * math.sin(a * 9 + seed + z * 14.0)
-            verts.append((rr * math.cos(a), rr * math.sin(a), z))
+            zz = z
+            if organic:
+                # damp at profile ends so rims/mouths still mate
+                damp = math.sin(math.pi * ri
+                                / max(1, len(profile) - 1)) ** 0.5
+                rr *= 1.0 + organic * 0.05 * damp * _noise(a, z, seed)
+                zz = z + organic * 0.012 * damp \
+                    * math.sin(a * 3.0 + seed * 2.0 + z * 9.0)
+            verts.append((rr * math.cos(a), rr * math.sin(a), zz))
     for ri in range(len(profile) - 1):
         for j in range(segments):
             j2 = (j + 1) % segments
@@ -1293,15 +1330,16 @@ def lathe(profile, segments=40, lopsided=0.0, wrinkle=0.0, seed=0):
     return verts, faces
 
 
-def ellipsoid(center, radii, segments=24, rings=16):
+def ellipsoid(center, radii, segments=24, rings=16, lump=0.0, seed=0.0):
     verts, faces = [], []
     for i in range(rings + 1):
         phi = math.pi * i / rings
         for j in range(segments):
             a = 2 * math.pi * j / segments
-            verts.append((center[0] + radii[0] * math.sin(phi) * math.cos(a),
-                          center[1] + radii[1] * math.sin(phi) * math.sin(a),
-                          center[2] + radii[2] * math.cos(phi)))
+            f = 1.0 + lump * 0.16 * _noise(a, phi * 1.7, seed) if lump else 1.0
+            verts.append((center[0] + radii[0] * f * math.sin(phi) * math.cos(a),
+                          center[1] + radii[1] * f * math.sin(phi) * math.sin(a),
+                          center[2] + radii[2] * f * math.cos(phi)))
     for i in range(rings):
         for j in range(segments):
             j2 = (j + 1) % segments
@@ -1310,11 +1348,15 @@ def ellipsoid(center, radii, segments=24, rings=16):
     return verts, faces
 
 
-def ring_tube(radius, z, tube_r, segments=44, squash=1.0):
-    pts = [(radius * math.cos(2 * math.pi * i / segments),
-            radius * math.sin(2 * math.pi * i / segments), z)
-           for i in range(segments + 1)]
-    verts, faces = tube(pts, tube_r, sides=8)
+def ring_tube(radius, z, tube_r, segments=44, squash=1.0, wobble=0.0,
+              seed=0.0):
+    pts = []
+    for i in range(segments + 1):
+        a = 2 * math.pi * i / segments
+        rr = radius * (1.0 + wobble * 0.035 * _noise(a, z, seed))
+        zz = z + wobble * 0.014 * math.sin(a * 4.0 + seed + z * 7.0)
+        pts.append((rr * math.cos(a), rr * math.sin(a), zz))
+    verts, faces = tube(pts, tube_r, sides=8, lump=wobble, seed=seed)
     if squash != 1.0:
         verts = [(x, y, z + (zz - z) * squash) for (x, y, zz) in verts]
     return verts, faces
@@ -1340,42 +1382,71 @@ def _material(p, piece):
 
 def build_supports(p, coll, root, d):
     s, rim_r, rim_z = d["s"], d["rim_r"], d["rim_z"]
+    org = p.organic_supports
     mat = _material(p, "supports")
     ring_z = rim_z - 0.20 * s
+    rng = random.Random(p.seed + 31)
     parts = []
     for i in range(p.leg_count):
-        a = 2 * math.pi * i / p.leg_count + 0.4
-        foot_r = rim_r * p.leg_splay
+        a = 2 * math.pi * i / p.leg_count + 0.4 \
+            + rng.uniform(-1, 1) * 0.10 * org
+        foot_r = rim_r * p.leg_splay * (1.0 + rng.uniform(-0.08, 0.08) * org)
+        lean = rng.uniform(-1, 1) * 0.06 * org
         pts = []
-        for k in range(7):
-            t = k / 6
+        for k in range(9):
+            t = k / 8
             r = foot_r + (rim_r * 0.84 - foot_r) * t \
-                + 0.03 * s * math.sin(t * math.pi)
-            pts.append((r * math.cos(a), r * math.sin(a),
+                + 0.03 * s * math.sin(t * math.pi) \
+                + org * 0.02 * s * math.sin(t * 5.0 + i * 2.1)
+            aa = a + lean * math.sin(t * math.pi)
+            pts.append((r * math.cos(aa), r * math.sin(aa),
                         ring_z * t * t * (3 - 2 * t)))
-        parts.append(tube(pts, 0.046 * s * p.leg_thickness, sides=8,
-                          taper=0.75))
-        # root flare: squashed cone blob at the foot
+        thick = 0.046 * s * p.leg_thickness * rng.uniform(0.85, 1.2)
+        parts.append(tube(pts, thick, sides=9, taper=0.62,
+                          lump=org, seed=i * 1.7))
+        # knot bumps along the leg
+        for k in range(2):
+            t = rng.uniform(0.25, 0.8)
+            idx = min(8, int(t * 8))
+            cx, cy, cz = pts[idx]
+            kr = thick * rng.uniform(1.15, 1.5) * (0.4 + 0.6 * org)
+            parts.append(ellipsoid((cx, cy, cz), (kr, kr, kr * 0.8),
+                                   segments=12, rings=8,
+                                   lump=org, seed=i + k))
+        # root flare + toes gripping the ground
         fx, fy = foot_r * math.cos(a), foot_r * math.sin(a)
         parts.append(ellipsoid(
             (fx, fy, 0.02 * s),
             (0.075 * s * p.root_flare, 0.075 * s * p.root_flare,
-             0.026 * s), segments=14, rings=8))
-    parts.append(ring_tube(rim_r * 0.84, ring_z, 0.030 * s))
+             0.026 * s), segments=16, rings=9, lump=org, seed=i * 3.0))
+        for k in range(3):
+            ta = a + (k - 1) * 0.55 + rng.uniform(-0.15, 0.15) * org
+            toe_len = 0.13 * s * p.root_flare * rng.uniform(0.7, 1.25)
+            tpts = [(fx, fy, 0.035 * s),
+                    (fx + toe_len * 0.55 * math.cos(ta),
+                     fy + toe_len * 0.55 * math.sin(ta), 0.018 * s),
+                    (fx + toe_len * math.cos(ta),
+                     fy + toe_len * math.sin(ta), 0.004 * s)]
+            parts.append(tube(tpts, 0.020 * s * p.leg_thickness,
+                              sides=7, taper=0.35, lump=org, seed=k + i))
+    parts.append(ring_tube(rim_r * 0.84, ring_z, 0.030 * s,
+                           wobble=org, seed=4.0))
     verts, faces = merge(parts)
     _mesh_obj("Pod_BranchSupports", verts, faces, coll, root, mat,
-              "supports", shade=_variation(1, 0.22))
+              "supports", shade=_variation(1, 0.22 + 0.18 * org))
 
 
 def build_nest(p, coll, root, d):
     s, rim_r, rim_z = d["s"], d["rim_r"], d["rim_z"]
+    org = p.organic_nest
     mat = _material(p, "nest")
     bowl_r = rim_r * p.bowl_width
     top_z = rim_z - 0.15 * s
     depth = p.bowl_depth * s
     sag_z = top_z - depth - p.sag * s
+    rng = random.Random(p.seed + 37)
 
-    def bowl_r_at(t):  # t: 0 bottom centre -> 1 rim
+    def bowl_r_at(t):
         return bowl_r * math.sin(t * math.pi / 2) ** 0.8
 
     def bowl_z_at(t):
@@ -1386,24 +1457,41 @@ def build_nest(p, coll, root, d):
     rings = max(3, int(p.weave_density))
     for i in range(rings):
         t = 0.18 + 0.82 * i / max(1, rings - 1)
-        parts.append(ring_tube(max(0.03 * s, bowl_r_at(t)), bowl_z_at(t),
-                               strand, segments=40))
+        t += rng.uniform(-0.02, 0.02) * org
+        parts.append(ring_tube(
+            max(0.03 * s, bowl_r_at(t)), bowl_z_at(t),
+            strand * rng.uniform(0.75, 1.3), segments=44,
+            wobble=org, seed=i * 2.3))
     spokes = rings * 2
     for i in range(spokes):
-        a = 2 * math.pi * i / spokes
+        a = 2 * math.pi * i / spokes + rng.uniform(-1, 1) * 0.05 * org
         pts = []
-        for k in range(7):
-            t = 0.08 + 0.92 * k / 6
-            # over-under weave wobble against the rings
+        for k in range(9):
+            t = 0.08 + 0.92 * k / 8
             wob = 0.012 * s * math.sin(t * rings * math.pi + i * math.pi)
-            r = bowl_r_at(t) + wob
+            r = bowl_r_at(t) + wob \
+                + org * 0.008 * s * math.sin(t * 9.0 + i * 1.9)
             pts.append((r * math.cos(a), r * math.sin(a), bowl_z_at(t)))
-        parts.append(tube(pts, strand * 0.9, sides=6))
+        parts.append(tube(pts, strand * rng.uniform(0.7, 1.15), sides=7,
+                          lump=org, seed=i * 1.3))
+    # stray strands escaping the rim, drooping outward
+    for i in range(int(10 * org) + 2):
+        a = rng.uniform(0, 2 * math.pi)
+        ln = rng.uniform(0.08, 0.20) * s * (0.4 + org)
+        x0, y0 = bowl_r * math.cos(a), bowl_r * math.sin(a)
+        pts = [(x0, y0, top_z),
+               (x0 + ln * 0.6 * math.cos(a + 0.3),
+                y0 + ln * 0.6 * math.sin(a + 0.3), top_z + 0.02 * s),
+               (x0 + ln * math.cos(a + 0.55),
+                y0 + ln * math.sin(a + 0.55),
+                top_z - rng.uniform(0.02, 0.09) * s)]
+        parts.append(tube(pts, strand * 0.55, sides=6, taper=0.4,
+                          lump=org, seed=i * 2.9))
     parts.append(ring_tube(bowl_r, top_z, 0.034 * s * p.rim_roll,
-                           segments=44))
+                           segments=48, wobble=org, seed=9.0))
     verts, faces = merge(parts)
     _mesh_obj("Pod_NestCradle", verts, faces, coll, root, mat, "nest",
-              shade=_variation(2, 0.20))
+              shade=_variation(2, 0.20 + 0.20 * org))
 
 
 def _shell_profile(p, d, top=False):
@@ -1431,25 +1519,60 @@ def _shell_profile(p, d, top=False):
     return prof, r_out
 
 
+def _shell_detail(parts, prof, rib_count, org, s, seed, rng):
+    """Ribs (irregular), growth rings, bumps on a shell profile."""
+    for i in range(rib_count):
+        a = 2 * math.pi * i / max(1, rib_count) \
+            + rng.uniform(-1, 1) * 0.05 * org
+        pts = [(r * 1.012 * math.cos(a), r * 1.012 * math.sin(a), z)
+               for (r, z) in prof[1:-1]]
+        if len(pts) >= 2:
+            parts.append(tube(pts, 0.014 * s * rng.uniform(0.7, 1.45),
+                              sides=7, lump=org, seed=seed + i))
+    # growth rings following the profile, unevenly spaced
+    for k in range(2, len(prof) - 1):
+        if k % 2 and org < 0.4:
+            continue
+        r, z = prof[k]
+        if r < 0.05 * s:
+            continue
+        parts.append(ring_tube(r * 1.006, z,
+                               0.0075 * s * (0.5 + org),
+                               segments=48, wobble=org, seed=seed + k * 3.1))
+    # bumps / barnacle knobs scattered on the surface
+    for i in range(int(16 * org) + 3):
+        k = rng.randrange(1, len(prof) - 1)
+        r, z = prof[k]
+        if r < 0.06 * s:
+            continue
+        a = rng.uniform(0, 2 * math.pi)
+        br = rng.uniform(0.012, 0.030) * s * (0.5 + org)
+        parts.append(ellipsoid(
+            (r * 1.01 * math.cos(a), r * 1.01 * math.sin(a), z),
+            (br, br, br * 0.65), segments=12, rings=8,
+            lump=org, seed=seed + i * 1.9))
+    return parts
+
+
 def build_shell_bottom(p, coll, root, d):
     s = d["s"]
+    org = p.organic_shell_bottom
     mat = _material(p, "shell_bottom")
     prof, _r = _shell_profile(p, d)
-    parts = [lathe(prof, segments=44, lopsided=p.lopsidedness)]
-    for i in range(p.rib_count_bottom):
-        a = 2 * math.pi * i / p.rib_count_bottom
-        pts = [(r * 1.01 * math.cos(a), r * 1.01 * math.sin(a), z)
-               for (r, z) in prof[1:-1]]
-        parts.append(tube(pts, 0.014 * s, sides=6))
+    rng = random.Random(p.seed + 41)
+    parts = [lathe(prof, segments=52, lopsided=p.lopsidedness,
+                   organic=org, seed=2.0)]
+    _shell_detail(parts, prof, p.rib_count_bottom, org, s, 3.0, rng)
     verts, faces = merge(parts)
     _mesh_obj("Pod_ShellBottom", verts, faces, coll, root, mat,
-              "shell_bottom", shade=_variation(3, 0.14))
+              "shell_bottom",
+              shade=_band_shade(3, 0.14 + 0.16 * org, bands=30.0 / s))
 
 
 def build_sac(p, coll, root, d):
     s, rim_r, rim_z = d["s"], d["rim_r"], d["rim_z"]
+    org = p.organic_sac
     mat = _material(p, "sac")
-    # show-through: constant alpha on the membrane (export-safe)
     bsdf = next((n for n in mat.node_tree.nodes
                  if n.type == "BSDF_PRINCIPLED"), None)
     if bsdf is not None and "Alpha" in bsdf.inputs:
@@ -1457,25 +1580,64 @@ def build_sac(p, coll, root, d):
             max(0.35, 1.0 - 0.55 * p.show_through)
     belly_r = rim_r * 0.88 * p.belly_bulge
     prof = []
-    for i in range(11):
-        t = i / 10  # base -> mouth
+    for i in range(13):
+        t = i / 12
         r = belly_r * math.sin(math.pi * (0.12 + 0.72 * t)) ** 0.9
-        if t > 0.85:  # mouth folds over the shell lip
+        # asymmetric belly: one side swells lower, one higher
+        r *= 1.0 + org * 0.05 * math.sin(t * 6.0 + 1.0)
+        if t > 0.85:
             r = belly_r * 0.92 + (rim_r * 1.02 - belly_r * 0.92) \
                 * (t - 0.85) / 0.15
         prof.append((max(0.02 * s, r),
                      rim_z - 0.34 * s + 0.40 * s * t ** 1.25))
-    verts, faces = lathe(prof, segments=40,
-                         wrinkle=0.05 * p.wrinkle_amount, seed=1.3)
+    parts = [lathe(prof, segments=48,
+                   wrinkle=0.05 * p.wrinkle_amount * (0.6 + org),
+                   seed=1.3, organic=org * 1.2)]
+    # veins crawling base -> mouth, with diagonal branches
+    rng = random.Random(p.seed + 43)
+    for i in range(9):
+        a0 = 2 * math.pi * i / 9 + rng.uniform(-0.15, 0.15) * org
+        pts = []
+        for k in range(9):
+            t = k / 8
+            idx = min(len(prof) - 1, int(t * (len(prof) - 1)))
+            r, z = prof[idx]
+            a = a0 + org * 0.18 * math.sin(t * 4.0 + i * 2.0)
+            pts.append((r * 1.015 * math.cos(a),
+                        r * 1.015 * math.sin(a), z))
+        parts.append(tube(pts, 0.0085 * s * (0.6 + 0.7 * org),
+                          sides=6, taper=0.55, lump=org, seed=i * 1.7))
+        # branch vein splitting off mid-belly
+        if org > 0.25:
+            bpts = []
+            for k in range(5):
+                t = 0.35 + 0.45 * k / 4
+                idx = min(len(prof) - 1, int(t * (len(prof) - 1)))
+                r, z = prof[idx]
+                a = a0 + 0.12 + 0.35 * (k / 4) * (1 if i % 2 else -1)
+                bpts.append((r * 1.015 * math.cos(a),
+                             r * 1.015 * math.sin(a), z))
+            parts.append(tube(bpts, 0.005 * s, sides=5, taper=0.4,
+                              lump=org, seed=i * 3.3))
+    # soft lumps under the skin
+    for i in range(int(8 * org) + 2):
+        k = rng.randrange(2, len(prof) - 3)
+        r, z = prof[k]
+        a = rng.uniform(0, 2 * math.pi)
+        br = rng.uniform(0.025, 0.05) * s
+        parts.append(ellipsoid(
+            (r * 0.99 * math.cos(a), r * 0.99 * math.sin(a), z),
+            (br, br, br * 0.7), segments=14, rings=9,
+            lump=org, seed=i * 2.7))
+    verts, faces = merge(parts)
     obj = _mesh_obj("Pod_StomachSac", verts, faces, coll, root, mat,
-                    "sac", shade=_variation(4, 0.12))
-    # mouth rim roll (sac thickness reads here)
+                    "sac", shade=_variation(4, 0.12 + 0.18 * org))
     mouth_r = rim_r * (0.55 + 0.45 * p.mouth_opening)
     mv, mf = ring_tube(mouth_r, rim_z + 0.055 * s,
-                       0.028 * s * p.sac_thickness, segments=40)
+                       0.028 * s * p.sac_thickness, segments=48,
+                       wobble=org, seed=6.0)
     _mesh_obj("Pod_SacMouth", mv, mf, coll, root, mat, "sac",
-              shade=_variation(5, 0.10))
-    # pod_open shape key: mouth widens + belly swells (follows lid)
+              shade=_variation(5, 0.10 + 0.14 * org))
     obj.shape_key_add(name="Basis")
     key = obj.shape_key_add(name="pod_open")
     for i, v in enumerate(verts):
@@ -1494,23 +1656,27 @@ def _sac_phase(pod_open):
 
 def build_shell_top(p, coll, root, d):
     s, rim_r, rim_z = d["s"], d["rim_r"], d["rim_z"]
+    org = p.organic_shell_top
     mat = _material(p, "shell_top")
     hinge = _empty("Pod_LidHinge", coll, root, "shell_top",
                    location=(0.0, rim_r * p.lid_overhang, rim_z))
     hinge["bf_hinge"] = "back_rim"
     prof, _r = _shell_profile(p, d, top=True)
-    # verts relative to hinge so rotation opens the lid
     hy = rim_r * p.lid_overhang
-    parts = [lathe(prof, segments=44, lopsided=p.lopsidedness_top)]
-    for i in range(p.rib_count_top):
-        a = 2 * math.pi * i / p.rib_count_top
-        pts = [(r * 1.01 * math.cos(a), r * 1.01 * math.sin(a), z)
-               for (r, z) in prof[:-1]]
-        parts.append(tube(pts, 0.014 * s, sides=6))
+    rng = random.Random(p.seed + 47)
+    parts = [lathe(prof, segments=52, lopsided=p.lopsidedness_top,
+                   organic=org, seed=5.0)]
+    _shell_detail(parts, prof, p.rib_count_top, org, s, 6.0, rng)
+    # crown knob: grown handle-ish bump at the top
+    crown_r, crown_z = prof[-1]
+    parts.append(ellipsoid((0.02 * s * org, -0.01 * s, crown_z + 0.01 * s),
+                           (0.045 * s, 0.045 * s, 0.035 * s),
+                           segments=16, rings=10, lump=org, seed=8.0))
     verts, faces = merge(parts)
     verts = [(x, y - hy, z - rim_z) for (x, y, z) in verts]
     _mesh_obj("Pod_ShellTop", verts, faces, coll, hinge, mat,
-              "shell_top", shade=_variation(6, 0.14))
+              "shell_top",
+              shade=_band_shade(6, 0.14 + 0.16 * org, bands=30.0 / s))
     _pose_lid(p, hinge)
 
 
@@ -1522,6 +1688,7 @@ def _pose_lid(p, hinge):
 
 def build_seal(p, coll, root, d):
     s, rim_r, rim_z = d["s"], d["rim_r"], d["rim_z"]
+    org = p.organic_seal
     mat = _material(p, "seal")
     bsdf = next((n for n in mat.node_tree.nodes
                  if n.type == "BSDF_PRINCIPLED"), None)
@@ -1530,38 +1697,59 @@ def build_seal(p, coll, root, d):
             max(0.03, 1.0 - p.shininess)
     bead_r = rim_r * (1.0 + 0.03 * p.seal_squeeze)
     parts = [ring_tube(bead_r, rim_z + 0.01 * s,
-                       0.032 * s * p.bead_thickness, segments=48,
-                       squash=1.0 - 0.45 * p.seal_squeeze)]
+                       0.032 * s * p.bead_thickness, segments=56,
+                       squash=1.0 - 0.45 * p.seal_squeeze,
+                       wobble=org, seed=7.0)]
     rng = random.Random(p.seed + 7)
     for i in range(p.drip_count):
-        a = 2 * math.pi * (i + rng.uniform(-0.3, 0.3)) / p.drip_count
-        length = p.drip_length * s * rng.uniform(0.5, 1.15)
+        a = 2 * math.pi * (i + rng.uniform(-0.45, 0.45)) / max(1, p.drip_count)
+        length = p.drip_length * s * rng.uniform(0.35, 1.35)
         x, y = bead_r * math.cos(a), bead_r * math.sin(a)
-        pts = [(x, y, rim_z), (x * 1.01, y * 1.01, rim_z - length * 0.6),
+        sway = rng.uniform(-1, 1) * 0.02 * s * org
+        pts = [(x, y, rim_z),
+               (x * 1.01 - sway * math.sin(a),
+                y * 1.01 + sway * math.cos(a), rim_z - length * 0.55),
                (x * 1.015, y * 1.015, rim_z - length)]
-        parts.append(tube(pts, 0.016 * s * p.bead_thickness, sides=7,
-                          taper=1.5))
+        parts.append(tube(pts, 0.016 * s * p.bead_thickness
+                          * rng.uniform(0.7, 1.3), sides=7,
+                          taper=1.5, lump=org, seed=i * 1.9))
+        br = rng.uniform(0.016, 0.032) * s
         parts.append(ellipsoid((x * 1.015, y * 1.015, rim_z - length),
-                               (0.022 * s, 0.022 * s, 0.030 * s),
-                               segments=12, rings=8))
+                               (br, br, br * 1.4),
+                               segments=12, rings=8, lump=org, seed=i))
+        # secondary baby drip beside some main drips
+        if org > 0.3 and rng.random() < 0.6:
+            a2 = a + rng.uniform(0.06, 0.16)
+            x2, y2 = bead_r * math.cos(a2), bead_r * math.sin(a2)
+            l2 = length * rng.uniform(0.3, 0.6)
+            parts.append(tube([(x2, y2, rim_z),
+                               (x2 * 1.012, y2 * 1.012, rim_z - l2)],
+                              0.009 * s, sides=6, taper=1.4,
+                              lump=org, seed=i * 3.7))
+    # resin blobs pooling on the bead
+    for i in range(int(10 * org) + 2):
+        a = rng.uniform(0, 2 * math.pi)
+        br = rng.uniform(0.018, 0.038) * s
+        parts.append(ellipsoid(
+            (bead_r * math.cos(a), bead_r * math.sin(a),
+             rim_z + 0.02 * s),
+            (br, br, br * 0.6), segments=12, rings=8,
+            lump=org, seed=i * 2.3))
     verts, faces = merge(parts)
     _mesh_obj("Pod_ResinSeal", verts, faces, coll, root, mat, "seal",
-              shade=_variation(7, 0.18))
+              shade=_variation(7, 0.18 + 0.16 * org))
 
 
 def build_lashings(p, coll, root, d):
     s, rim_r, rim_z = d["s"], d["rim_r"], d["rim_z"]
+    org = p.organic_lashings
     mat = _material(p, "lashings")
     rng = random.Random(p.seed + 13)
-    dome_top = rim_z + p.dome_height * s
     nest_z = rim_z - 0.30 * s
     parts = []
     for i in range(p.lashing_count):
         a = 2 * math.pi * i / p.lashing_count \
             + rng.uniform(-1, 1) * 0.06 * p.spacing_wobble
-        # rope over the dome, down the sides, under the nest
-        # path: under nest -> up the side -> over the dome following
-        # its profile (offset out by tightness) -> down the back
         off = (0.035 - 0.025 * p.tightness) * s
         side_r = rim_r * p.lid_overhang + off
         half = [(side_r * 0.92, nest_z), (side_r, rim_z - 0.10 * s),
@@ -1569,33 +1757,98 @@ def build_lashings(p, coll, root, d):
         prof, _r = _shell_profile(p, d, top=True)
         half += [(r + off, z + off * 0.6) for (r, z) in prof[1:]]
         path = half + [(-r, z) for (r, z) in reversed(half[:-1])]
-        pts = [(r * math.cos(a), r * math.sin(a), z) for (r, z) in path]
-        parts.append(tube(pts, 0.015 * s * p.rope_thickness, sides=7))
-        # knot at the front of each lashing
+        rope_r = 0.015 * s * p.rope_thickness
+        pts = []
+        for k, (r, z) in enumerate(path):
+            aa = a + org * 0.03 * math.sin(k * 1.7 + i * 2.4)
+            pts.append((r * math.cos(aa), r * math.sin(aa), z))
+        parts.append(tube(pts, rope_r, sides=8, lump=org, seed=i * 1.5))
+        # twisted second strand spiralling around the main rope
+        if org > 0.15:
+            tpts = []
+            for k, (x, y, z) in enumerate(pts):
+                ph = k * 2.4 + i
+                tpts.append((x + rope_r * 0.75 * math.cos(ph) * math.cos(a),
+                             y + rope_r * 0.75 * math.cos(ph) * math.sin(a),
+                             z + rope_r * 0.75 * math.sin(ph)))
+            parts.append(tube(tpts, rope_r * 0.45, sides=6,
+                              lump=org, seed=i * 2.9))
+        # knot: lump + two loops + hanging tails at the front
         kx = (rim_r * 1.08) * math.cos(a)
         ky = (rim_r * 1.08) * math.sin(a)
-        parts.append(ellipsoid((kx, ky, rim_z - 0.05 * s),
+        kz = rim_z - 0.05 * s
+        parts.append(ellipsoid((kx, ky, kz),
                                (0.035 * s * p.knot_size,) * 3,
-                               segments=12, rings=8))
+                               segments=14, rings=9, lump=org, seed=i))
+        for loop in range(2):
+            la = a + (loop - 0.5) * 0.9
+            cx = kx + 0.045 * s * p.knot_size * math.cos(la)
+            cy = ky + 0.045 * s * p.knot_size * math.sin(la)
+            lpts = []
+            for k in range(13):
+                t = 2 * math.pi * k / 12
+                lpts.append((cx + 0.032 * s * p.knot_size
+                             * math.cos(t) * math.cos(a),
+                             cy + 0.032 * s * p.knot_size
+                             * math.cos(t) * math.sin(a),
+                             kz + 0.032 * s * p.knot_size * math.sin(t)))
+            parts.append(tube(lpts, rope_r * 0.7, sides=6,
+                              lump=org, seed=i + loop))
+        for tail in range(2):
+            ta = a + (tail - 0.5) * 0.5
+            tlen = rng.uniform(0.08, 0.16) * s * (0.5 + org)
+            tpts = [(kx, ky, kz),
+                    (kx + 0.03 * s * math.cos(ta),
+                     ky + 0.03 * s * math.sin(ta), kz - tlen * 0.55),
+                    (kx + 0.05 * s * math.cos(ta + 0.4),
+                     ky + 0.05 * s * math.sin(ta + 0.4), kz - tlen)]
+            parts.append(tube(tpts, rope_r * 0.8, sides=6, taper=0.45,
+                              lump=org, seed=i * 4.1 + tail))
     verts, faces = merge(parts)
     _mesh_obj("Pod_Lashings", verts, faces, coll, root, mat, "lashings",
-              shade=_variation(8, 0.20))
+              shade=_variation(8, 0.20 + 0.18 * org))
 
 
 def build_core(p, coll, root, d):
     s, rim_z = d["s"], d["rim_z"]
+    org = p.organic_core
     mat = _material(p, "core")
-    # constant dim emission only; brightness dials the dim factor,
-    # pulse itself is Godot feel_office's job (bf_pulse_speed tag)
     mat["bf_emission_dim"] = 0.08 + 0.35 * p.brightness
     _bf_apply(mat, "vein", p)
     r = 0.13 * s * p.core_size
-    verts, faces = ellipsoid((0, 0, rim_z - 0.16 * s), (r, r, r * 0.9),
-                             segments=24, rings=16)
+    cz = rim_z - 0.16 * s
+    rng = random.Random(p.seed + 53)
+    parts = [ellipsoid((0.01 * s * org, -0.008 * s, cz),
+                       (r, r * (1.0 - 0.08 * org), r * 0.9),
+                       segments=28, rings=20, lump=org * 1.2, seed=3.0)]
+    # satellite glow blobs budding off the core
+    for i in range(int(6 * org) + 2):
+        a = rng.uniform(0, 2 * math.pi)
+        dist = r * rng.uniform(0.85, 1.25)
+        br = r * rng.uniform(0.22, 0.45)
+        parts.append(ellipsoid(
+            (dist * math.cos(a), dist * math.sin(a),
+             cz + rng.uniform(-0.5, 0.5) * r),
+            (br, br, br * 0.85), segments=16, rings=11,
+            lump=org, seed=i * 2.1))
+    # tendrils curling down into the sac
+    for i in range(5):
+        a = 2 * math.pi * i / 5 + rng.uniform(-0.3, 0.3) * org
+        pts = []
+        for k in range(7):
+            t = k / 6
+            rr = r * (0.7 + 0.9 * t)
+            aa = a + org * 0.7 * t * (1 if i % 2 else -1)
+            pts.append((rr * math.cos(aa), rr * math.sin(aa),
+                        cz - r * 0.5 - 0.14 * s * t))
+        parts.append(tube(pts, 0.012 * s * p.core_size, sides=7,
+                          taper=0.35, lump=org, seed=i * 1.9))
+    verts, faces = merge(parts)
     warm = p.warmth
 
     def shade(v, i):
-        f = 1.0 + 0.25 * math.sin(v[2] * 40.0)
+        f = 1.0 + 0.25 * math.sin(v[2] * 40.0) \
+            + org * 0.30 * _noise(math.atan2(v[1], v[0]), v[2] * 3.0, 3.0)
         return (f * (0.8 + 0.7 * warm), f, f * (1.3 - 0.8 * warm))
     obj = _mesh_obj("Pod_GlowCore", verts, faces, coll, root, mat,
                     "core", shade=shade)
@@ -1744,11 +1997,15 @@ class WeirdStoragePodProps(bpy.types.PropertyGroup):
         "seed": IntProperty(name="Seed", default=20261220,
                             update=_update_all),
         # 1 branch supports
+        "organic_supports": _f("Organic amount", 0.7, 0.0, 1.5, "supports",
+                              desc="0 proof-clean, 1.5 full gnarl"),
         "leg_count": _i("Leg count", 5, 3, 9, "supports"),
         "leg_splay": _f("Leg splay", 1.15, 0.8, 1.6, "supports"),
         "leg_thickness": _f("Leg thickness", 1.0, 0.5, 2.0, "supports"),
         "root_flare": _f("Root flare", 1.0, 0.3, 2.2, "supports"),
         # 2 woven nest cradle
+        "organic_nest": _f("Organic amount", 0.7, 0.0, 1.5, "nest",
+                              desc="0 proof-clean, 1.5 full gnarl"),
         "bowl_width": _f("Bowl width", 1.03, 0.85, 1.35, "nest"),
         "bowl_depth": _f("Bowl depth", 0.30, 0.15, 0.5, "nest"),
         "weave_density": _f("Weave density", 7, 3, 14, "nest"),
@@ -1756,6 +2013,8 @@ class WeirdStoragePodProps(bpy.types.PropertyGroup):
         "rim_roll": _f("Rim roll", 1.0, 0.4, 2.0, "nest"),
         "sag": _f("Sag", 0.03, 0.0, 0.15, "nest"),
         # 3 bottom clam shell
+        "organic_shell_bottom": _f("Organic amount", 0.7, 0.0, 1.5, "shell_bottom",
+                              desc="0 proof-clean, 1.5 full gnarl"),
         "shell_width": _f("Shell width", 1.0, 0.85, 1.2, "shell_bottom"),
         "cup_depth": _f("Cup depth", 0.36, 0.2, 0.55, "shell_bottom"),
         "rib_count_bottom": _i("Rib count", 14, 0, 28, "shell_bottom"),
@@ -1763,12 +2022,16 @@ class WeirdStoragePodProps(bpy.types.PropertyGroup):
         "lopsidedness": _f("Lopsidedness", 0.03, 0.0, 0.15,
                            "shell_bottom"),
         # 4 stomach sac
+        "organic_sac": _f("Organic amount", 0.7, 0.0, 1.5, "sac",
+                              desc="0 proof-clean, 1.5 full gnarl"),
         "belly_bulge": _f("Belly bulge", 1.0, 0.7, 1.3, "sac"),
         "sac_thickness": _f("Sac thickness", 1.0, 0.4, 2.2, "sac"),
         "wrinkle_amount": _f("Wrinkle amount", 0.6, 0.0, 1.5, "sac"),
         "mouth_opening": _f("Mouth opening", 0.7, 0.1, 1.0, "sac"),
         "pulse_amount": _f("Pulse amount", 0.5, 0.0, 1.0, "sac"),
         # 5 top clam shell lid
+        "organic_shell_top": _f("Organic amount", 0.7, 0.0, 1.5, "shell_top",
+                              desc="0 proof-clean, 1.5 full gnarl"),
         "dome_height": _f("Dome height", 0.35, 0.18, 0.6, "shell_top"),
         "rib_count_top": _i("Rib count", 14, 0, 28, "shell_top"),
         "lid_overhang": _f("Lid overhang", 1.05, 0.95, 1.25, "shell_top"),
@@ -1777,12 +2040,16 @@ class WeirdStoragePodProps(bpy.types.PropertyGroup):
         "lopsidedness_top": _f("Lopsidedness", 0.03, 0.0, 0.15,
                                "shell_top"),
         # 6 resin seal
+        "organic_seal": _f("Organic amount", 0.7, 0.0, 1.5, "seal",
+                              desc="0 proof-clean, 1.5 full gnarl"),
         "bead_thickness": _f("Bead thickness", 1.0, 0.4, 2.2, "seal"),
         "drip_length": _f("Drip length", 0.16, 0.0, 0.4, "seal"),
         "drip_count": _i("Drip count", 9, 0, 24, "seal"),
         "shininess": _f("Shininess", 0.88, 0.0, 1.0, "seal"),
         "seal_squeeze": _f("Seal squeeze", 0.4, 0.0, 1.0, "seal"),
         # 7 lashings
+        "organic_lashings": _f("Organic amount", 0.7, 0.0, 1.5, "lashings",
+                              desc="0 proof-clean, 1.5 full gnarl"),
         "lashing_count": _i("Lashing count", 6, 2, 14, "lashings"),
         "rope_thickness": _f("Rope thickness", 1.0, 0.5, 2.2,
                              "lashings"),
@@ -1791,6 +2058,8 @@ class WeirdStoragePodProps(bpy.types.PropertyGroup):
         "spacing_wobble": _f("Spacing wobble", 0.5, 0.0, 1.5,
                              "lashings"),
         # 8 glow core
+        "organic_core": _f("Organic amount", 0.7, 0.0, 1.5, "core",
+                              desc="0 proof-clean, 1.5 full gnarl"),
         "core_size": _f("Core size", 1.0, 0.4, 1.8, "core"),
         "brightness": _f("Brightness", 0.6, 0.0, 1.0, "core"),
         "warmth": _f("Warmth", 0.7, 0.0, 1.0, "core"),
@@ -1883,28 +2152,28 @@ def _piece_panel(idname, label, props):
 
 _PANELS = [
     _piece_panel("WEIRDPOD_PT_supports", "1 Branch supports",
-                 ("leg_count", "leg_splay", "leg_thickness",
+                 ("organic_supports", "leg_count", "leg_splay", "leg_thickness",
                   "pod_height", "root_flare")),
     _piece_panel("WEIRDPOD_PT_nest", "2 Woven nest cradle",
-                 ("bowl_width", "bowl_depth", "weave_density",
+                 ("organic_nest", "bowl_width", "bowl_depth", "weave_density",
                   "strand_thickness", "rim_roll", "sag")),
     _piece_panel("WEIRDPOD_PT_shell_bottom", "3 Bottom clam shell",
-                 ("shell_width", "cup_depth", "rib_count_bottom",
+                 ("organic_shell_bottom", "shell_width", "cup_depth", "rib_count_bottom",
                   "lip_flare", "lopsidedness")),
     _piece_panel("WEIRDPOD_PT_sac", "4 Stomach sac membrane",
-                 ("belly_bulge", "sac_thickness", "wrinkle_amount",
+                 ("organic_sac", "belly_bulge", "sac_thickness", "wrinkle_amount",
                   "mouth_opening", "pulse_amount")),
     _piece_panel("WEIRDPOD_PT_shell_top", "5 Top clam shell (lid)",
-                 ("dome_height", "rib_count_top", "lid_overhang",
+                 ("organic_shell_top", "dome_height", "rib_count_top", "lid_overhang",
                   "open_angle", "lopsidedness_top")),
     _piece_panel("WEIRDPOD_PT_seal", "6 Resin seal ring",
-                 ("bead_thickness", "drip_length", "drip_count",
+                 ("organic_seal", "bead_thickness", "drip_length", "drip_count",
                   "shininess", "seal_squeeze")),
     _piece_panel("WEIRDPOD_PT_lashings", "7 Lashings",
-                 ("lashing_count", "rope_thickness", "tightness",
+                 ("organic_lashings", "lashing_count", "rope_thickness", "tightness",
                   "knot_size", "spacing_wobble")),
     _piece_panel("WEIRDPOD_PT_core", "8 Glow core",
-                 ("core_size", "brightness", "warmth", "pulse_speed",
+                 ("organic_core", "core_size", "brightness", "warmth", "pulse_speed",
                   "show_through")),
 ]
 
