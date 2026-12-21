@@ -1,6 +1,7 @@
 # BioForge Weird Homestead -- Blender add-on / script (v1.4.1 CSG socket, centre drop)
 # Sibling to Weird Iris Portal, Weird Gauntlet, Weird Overgrowth,
-# Weird Forge. 1 m building tiles for a grown homestead:
+# Weird Forge. Grown homestead pieces on the 2.5 m
+# building increment (Adam 2026-12-17/21):
 #   * Root Floor Tile   -- bark slab, root network whose edge anchors sit
 #                          at fixed fractions so neighbouring tiles' roots
 #                          meet, moss cushions, vine tendrils, leaves.
@@ -30,10 +31,13 @@
 #                          edge all round instead of butting it.
 # v1.3: dedicated Chitin-Glass Wall sliders (frame width/gloss, pane
 # clear/tint, vein density/glow, moss/vine, corner posts) + socket.
-# Every piece is exactly 1.000 m in its tiling footprint (floor 1x1 m,
-# walls 1 m wide, height slider defaulting to 1 m) and decoration is
-# clamped inside that footprint, so tiles snap edge-to-edge on a 1 m
-# grid with no overlap or gap. Build origin snaps to the 1 m grid.
+# The building increment is 2.5 m (Adam 2026-12-17, reflected
+# in the Godot world 2026-12-21): floor slab 2.5x2.5x0.1 m
+# (top y=0), wall/socket panels 2.5x2.5 m, story 2.5 m,
+# caulk vine junctions. Decoration is clamped inside the
+# panel footprint, so pieces snap edge-to-edge on the 2.5 m
+# grid with no overlap or gap. (Briar fence still deals on
+# its own 1 m tile until it joins the module.)
 # Scale references: a 1.7 m human figure and a 1 m ground grid, each
 # with its own toggle. v1.5.3 (Adam GUI export 2026-12-18: sample guy
 # rode along in the .glb): references default OFF and are render-hidden
@@ -48,10 +52,10 @@
 bl_info = {
     "name": "BioForge Weird Homestead",
     "author": "Marlowe for Adam Bailey",
-    "version": (1, 5, 4),
+    "version": (1, 5, 5),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Weird Homestead",
-    "description": "1 m grown building tiles: root floor, chitin-glass "
+    "description": "2.5 m grown building pieces: root floor, chitin-glass "
                    "wall, briar wall/fence, iris wall socket, scale references",
     "category": "Add Mesh",
 }
