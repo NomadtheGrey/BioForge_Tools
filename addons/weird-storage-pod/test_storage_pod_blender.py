@@ -1,4 +1,4 @@
-# Headless proof for Weird Storage Pod v0.1.0.
+# Headless proof for Weird Storage Pod v0.2.0 organic pass.
 # ~/workspace/tools/blender-4.2/blender -b --factory-startup -noaudio \
 #   --python addons/weird-storage-pod/test_storage_pod_blender.py
 import bpy, importlib.util, json, math, os, struct, sys
@@ -65,6 +65,15 @@ for prop, value in (("leg_count", 5), ("bowl_width", 1.08),
                     ("dome_height", 0.35), ("drip_count", 9),
                     ("lashing_count", 6), ("core_size", 1.0)):
     setattr(p, prop, value)
+
+# organic amount slider moves every piece (0 clean vs 1.4 gnarl)
+for piece in m.PIECE_ORDER:
+    prop = f"organic_{piece}"
+    setattr(p, prop, 0.0)
+    clean = signature(piece)
+    setattr(p, prop, 1.4)
+    check(signature(piece) != clean, f"{piece}: Organic amount live")
+    setattr(p, prop, 0.7)
 
 # pod_open: lid rotates, sac mouth follows (overlap timers)
 hinge = bpy.data.objects["Pod_LidHinge"]
